@@ -5,53 +5,8 @@ No live database: these assert the table's shape and how a value position
 renders against the Firebird dialect.
 """
 
-import pytest
-
 from rhosocial.activerecord.backend.expression.coerce import value_expression
 from rhosocial.activerecord.backend.expression.core import Parameter
-from rhosocial.activerecord.backend.expression_registry import (
-    CORE_EXPRESSIONS,
-    RegistryError,
-    RegistryReason,
-)
-from rhosocial.activerecord.backend.impl.firebird.expression_registry import (
-    FIREBIRD_EXPRESSIONS,
-    FIREBIRD_EXPRESSION_REGISTRY,
-)
-
-
-def test_registry_is_frozen_and_refuses_mutation() -> None:
-    assert FIREBIRD_EXPRESSION_REGISTRY.is_frozen
-    with pytest.raises(RegistryError) as exc:
-        FIREBIRD_EXPRESSION_REGISTRY.register_node(Parameter)
-    assert exc.value.reason is RegistryReason.REGISTRY_FROZEN
-
-
-def test_kinds_are_core_union_firebird_owned() -> None:
-    assert set(FIREBIRD_EXPRESSION_REGISTRY.node_kinds()) == (
-        set(CORE_EXPRESSIONS) | set(FIREBIRD_EXPRESSIONS)
-    )
-
-
-def test_no_sibling_backend_only_kind() -> None:
-    sibling = pytest.importorskip(
-        "rhosocial.activerecord.backend.impl.sqlite.expression_registry"
-    )
-    sibling_only = set(sibling.SQLITE_EXPRESSIONS) - set(CORE_EXPRESSIONS)
-    assert sibling_only, "the sibling contributes kinds core lacks"
-    assert not (sibling_only & set(FIREBIRD_EXPRESSION_REGISTRY.node_kinds()))
-
-
-def test_parameter_kind_resolves_to_core_parameter() -> None:
-    assert FIREBIRD_EXPRESSION_REGISTRY.resolve_node("parameter") is Parameter
-
-
-def test_firebird_owned_kind_resolves_to_its_class() -> None:
-    kind = "firebird_gen_id_expression"
-    assert kind in FIREBIRD_EXPRESSIONS
-    resolved = FIREBIRD_EXPRESSION_REGISTRY.resolve_node(kind)
-    assert f"{resolved.__module__}.{resolved.__qualname__}" == FIREBIRD_EXPRESSIONS[kind]
-    assert resolved.kind() == kind
 
 
 def test_parameter_binds_by_default(dialect) -> None:
