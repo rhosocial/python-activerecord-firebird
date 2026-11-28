@@ -1,12 +1,13 @@
 # tests/rhosocial/activerecord_firebird_test/feature/backend/construct/firebird/types/test_firebird_literals.py
 """Firebird's spellings for the inline value literals.
 
-Core's one ``Literal`` node carries every value, and ``inline`` is the
+Core's one ``Parameter`` node carries every value, and ``inline`` is the
 per-position answer to "bind or write as text" (core ``239678e5``): a data
 position binds the host value behind a placeholder, a DDL syntax position
-writes it through the dialect's ``format_literal``. The twelve kinds the
-wire still names are a property of the value (``LiteralKind``), not a
-class each, so the offline classes below assert the two paths directly.
+writes it through the dialect's ``format_literal``. The wire spellings those
+values still travel as are the serializer's decision
+(``backend.expression_registry.wire_values``), not a class each, so the
+offline classes below assert the two paths directly.
 
 The literal forms asserted by the offline classes are from the Firebird
 language reference, not from a live server: the machine this wave was
@@ -42,7 +43,7 @@ import uuid
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
 
@@ -55,12 +56,12 @@ class TestBinary:
     """``X'0102FF'`` -- the hex binary string literal."""
 
     def test_data_position_binds_the_bytes(self, dialect):
-        sql, params = Literal(dialect, b"\x01\x02").to_sql()
+        sql, params = Parameter(dialect, b"\x01\x02").to_sql()
         assert sql == "?"
         assert params == (b"\x01\x02",)
 
     def test_inline_position_spells_hex(self, dialect):
-        sql, params = Literal(dialect, b"\x01\x02\xff", inline=True).to_sql()
+        sql, params = Parameter(dialect, b"\x01\x02\xff", inline=True).to_sql()
         assert sql == "X'0102FF'"
         assert params == ()
 
@@ -81,13 +82,13 @@ class TestUUID:
 
     def test_data_position_binds_the_uuid(self, dialect):
         value = uuid.UUID(self.CANONICAL)
-        sql, params = Literal(dialect, value).to_sql()
+        sql, params = Parameter(dialect, value).to_sql()
         assert sql == "?"
         assert params == (value,)
 
     def test_inline_position_is_the_quoted_canonical_text(self, dialect):
         value = uuid.UUID(self.CANONICAL)
-        sql, params = Literal(dialect, value, inline=True).to_sql()
+        sql, params = Parameter(dialect, value, inline=True).to_sql()
         assert sql == f"'{self.CANONICAL}'"
         assert params == ()
 
@@ -103,13 +104,13 @@ class TestIntervalStaysRefused:
 
     def test_data_position_still_binds(self, dialect):
         span = datetime.timedelta(days=2, hours=3)
-        sql, params = Literal(dialect, span).to_sql()
+        sql, params = Parameter(dialect, span).to_sql()
         assert sql == "?"
         assert params == (span,)
 
     def test_inline_position_keeps_the_base_refusal(self, dialect):
         with pytest.raises(TypeError, match="no inline SQL literal form"):
-            Literal(dialect, datetime.timedelta(days=1), inline=True).to_sql()
+            Parameter(dialect, datetime.timedelta(days=1), inline=True).to_sql()
 
 
 class TestTierOneAgreesWithTheBase:
@@ -176,7 +177,7 @@ class TestMROOrder:
         # untouched by this backend: only the spelling of a tier-2 value
         # differs here, not how a position decides to bind or inline.
         assert (
-            dialect.format_literal_expression.__func__.__qualname__.startswith(
+            dialect.format_parameter_expression.__func__.__qualname__.startswith(
                 "ExpressionMixin"
             )
         )

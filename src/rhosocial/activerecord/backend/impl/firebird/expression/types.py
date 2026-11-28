@@ -439,9 +439,10 @@ def _parse_firebird_data_type_name(value: str) -> DataType:
 
 
 # No registration calls: the class-path index they fed was removed with the
-# kind-based artifact format (core ``ee5f4b55``). A registry is assembled from
-# the framework's packages at first deserialization; a deployment that wants
-# to read this backend's own kinds registers them into a registry of its own.
+# kind-based artifact format (core ``ee5f4b55``). What this package declares is
+# collected by ``collect_expressions`` in ``impl/firebird/expression_registry``
+# and merged onto core's table there, so importing this module is all a reader
+# needs.
 
 
 __all__ = [

@@ -572,15 +572,15 @@ class TestReturningBranches:
     def test_insert_without_returning_has_no_clause(self, dialect):
         insert = InsertStatement(
             dialect, Table(dialect, "users"),
-            ValuesSource(dialect, [[E.Literal(dialect, "Bob")]]),
+            ValuesSource(dialect, [[E.Parameter(dialect, "Bob")]]),
             columns=["name"],
         )
         assert insert.to_sql() == ('INSERT INTO "USERS" ("NAME") VALUES (?)', ("Bob",))
 
     def test_update_returning_snapshot(self, dialect):
         update = UpdateStatement(
-            dialect, Table(dialect, "users"), {"name": E.Literal(dialect, "Bob")},
-            where=E.ComparisonPredicate(dialect, "=", E.Column(dialect, "id"), E.Literal(dialect, 7)),
+            dialect, Table(dialect, "users"), {"name": E.Parameter(dialect, "Bob")},
+            where=E.ComparisonPredicate(dialect, "=", E.Column(dialect, "id"), E.Parameter(dialect, 7)),
             returning=ReturningClause(dialect, expressions=[E.Column(dialect, "id")]),
         )
         assert update.to_sql() == (
@@ -591,7 +591,7 @@ class TestReturningBranches:
     def test_delete_returning_wildcard_snapshot(self, dialect):
         delete = DeleteStatement(
             dialect, Table(dialect, "users"),
-            where=E.ComparisonPredicate(dialect, "=", E.Column(dialect, "id"), E.Literal(dialect, 7)),
+            where=E.ComparisonPredicate(dialect, "=", E.Column(dialect, "id"), E.Parameter(dialect, 7)),
             returning=ReturningClause(dialect, expressions=[E.RawSQL(dialect, "*")]),
         )
         assert delete.to_sql() == ('DELETE FROM "USERS" WHERE "ID" = ? RETURNING *', (7,))
@@ -999,7 +999,7 @@ class TestCreateTableRebuildSnapshots:
             ColumnConstraint(
                 dialect,
                 branch=ColumnDefaultConstraint(
-                    dialect, E.Literal(dialect, "CURRENT_TIMESTAMP", inline=True)
+                    dialect, E.Parameter(dialect, "CURRENT_TIMESTAMP", inline=True)
                 ),
             ),
         )
@@ -1035,7 +1035,7 @@ class TestCreateTableRebuildSnapshots:
             branch=TableCheckConstraint(
                 dialect,
                 E.ComparisonPredicate(
-                    dialect, ">=", E.Column(dialect, "amount"), E.Literal(dialect, 0, inline=True)
+                    dialect, ">=", E.Column(dialect, "amount"), E.Parameter(dialect, 0, inline=True)
                 ),
             ),
         )
@@ -1164,7 +1164,7 @@ class TestClassedFunctionEntryPoints:
         # ``format_binary_arithmetic_expression`` entry point and never
         # dispatched; the rename is what makes the wrapping reach the SQL.
         operation = E.ArithmeticOperation(
-            dialect, "add", E.Column(dialect, "qty"), E.Literal(dialect, 1)
+            dialect, "add", E.Column(dialect, "qty"), E.Parameter(dialect, 1)
         )
         assert operation.to_sql() == ('"QTY" + CAST(? AS INTEGER)', (1,))
 
@@ -1195,7 +1195,7 @@ class TestInsertBareHostValues:
         insert = InsertStatement(
             dialect,
             Table(dialect, "users"),
-            ValuesSource(dialect, [[E.Literal(dialect, "Bob")]]),
+            ValuesSource(dialect, [[E.Parameter(dialect, "Bob")]]),
             columns=["name"],
         )
         assert insert.to_sql() == ('INSERT INTO "USERS" ("NAME") VALUES (?)', ("Bob",))
@@ -1204,7 +1204,7 @@ class TestInsertBareHostValues:
         insert = InsertStatement(
             dialect,
             Table(dialect, "users"),
-            ValuesSource(dialect, [["Bob", E.Literal(dialect, 30)]]),
+            ValuesSource(dialect, [["Bob", E.Parameter(dialect, 30)]]),
             columns=["name", "age"],
         )
         assert insert.to_sql() == (

@@ -6,8 +6,7 @@ suitable for DDL.  ``FirebirdBlobLiteralExpression`` renders an inline hex liter
 for DML (``X'…'``).
 """
 
-import base64
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 
@@ -47,32 +46,29 @@ class FirebirdBlobLiteralExpression(BaseExpression):
     def __init__(
         self,
         dialect: "SQLDialectBase",
-        value: bytes,
+        value: Any,
         sub_type: int = 0,
     ):
         super().__init__(dialect)
-        # The artifact writes bytes as base64 text -- the binary_value
-        # spelling -- so the constructor accepts that spelling back and
-        # normalizes it: wide at the entry, one host type in storage.  A str
-        # that is not valid base64 fails here, by name, instead of at render
-        # time inside the formatter.
-        if isinstance(value, str):
-            # binascii.Error is a ValueError, so one except covers both.
-            try:
-                value = base64.b64decode(value, validate=True)
-            except ValueError as exc:
-                raise ValueError(
-                    f"blob value arrives as base64 text in an artifact; "
-                    f"{value[:8]!r}... is not decodable base64"
-                ) from exc
-        elif isinstance(value, (bytearray, memoryview)):
-            value = bytes(value)
-        if not isinstance(value, bytes):
-            raise TypeError(
-                f"blob value must be bytes (or the base64 spelling an "
-                f"artifact carries), got {type(value).__name__}"
-            )
-        self.value = value
+        # A value reaches SQL through one node, ``Parameter``: a raw bytes
+        # argument becomes the node's inline form (the ``X'…'`` hex literal),
+        # and an artifact hands the node back the way it wrote it. Storing the
+        # node rather than the bytes is what lets this class round-trip --
+        # the serializer names a value's type through ``Parameter`` and refuses
+        # a bare Python value.
+        if isinstance(value, BaseExpression):
+            self.value = value
+        else:
+            if isinstance(value, (bytearray, memoryview)):
+                value = bytes(value)
+            if not isinstance(value, bytes):
+                raise TypeError(
+                    f"blob value must be bytes or a value node, got "
+                    f"{type(value).__name__}"
+                )
+            from rhosocial.activerecord.backend.expression.core import Parameter
+
+            self.value = Parameter(dialect, value, inline=True)
         self.sub_type = sub_type
 
     @property

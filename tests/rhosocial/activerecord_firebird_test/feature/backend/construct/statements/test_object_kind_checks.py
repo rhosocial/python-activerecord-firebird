@@ -26,7 +26,7 @@ every one of these.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.core import Column, Parameter
 from rhosocial.activerecord.backend.expression.objects import (
     Domain,
     Function,
@@ -95,7 +95,7 @@ WRONG_KIND_CASES = [
     (
         "insert",
         lambda d, obj: dml.InsertStatement(
-            d, into=obj, source=dml.ValuesSource(d, [[Literal(d, 1)]])
+            d, into=obj, source=dml.ValuesSource(d, [[Parameter(d, 1)]])
         ),
         lambda d: Table(d, "users"),
         lambda d: Sequence(d, "gen"),
@@ -103,7 +103,7 @@ WRONG_KIND_CASES = [
     ),
     (
         "update",
-        lambda d, obj: dml.UpdateStatement(d, obj, {"a": Literal(d, 1)}),
+        lambda d, obj: dml.UpdateStatement(d, obj, {"a": Parameter(d, 1)}),
         lambda d: Table(d, "users"),
         lambda d: Sequence(d, "gen"),
         "UpdateStatement.table",
@@ -304,14 +304,14 @@ class TestRightObjectKindStillRenders:
         sql, params = dml.InsertStatement(
             dialect,
             into=Table(dialect, "users"),
-            source=dml.ValuesSource(dialect, [[Literal(dialect, 1)]]),
+            source=dml.ValuesSource(dialect, [[Parameter(dialect, 1)]]),
         ).to_sql()
         assert sql == 'INSERT INTO "USERS"  VALUES (?)'
         assert params == (1,)
 
     def test_update(self, dialect):
         sql, params = dml.UpdateStatement(
-            dialect, Table(dialect, "users"), {"a": Literal(dialect, 1)}
+            dialect, Table(dialect, "users"), {"a": Parameter(dialect, 1)}
         ).to_sql()
         assert sql == 'UPDATE "USERS" SET "A" = ?'
         assert params == (1,)

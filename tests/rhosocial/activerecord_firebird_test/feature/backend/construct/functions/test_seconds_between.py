@@ -14,7 +14,7 @@ from datetime import datetime
 
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     QueryStatement,
     seconds_between,
 )
@@ -58,8 +58,8 @@ class TestSpelling:
         dialect = FirebirdDialect()
         sql, params = seconds_between(
             dialect,
-            Literal(dialect, datetime(2026, 6, 4, 10, 0, 0)),
-            Literal(dialect, datetime(2026, 6, 4, 11, 0, 0)),
+            Parameter(dialect, datetime(2026, 6, 4, 10, 0, 0)),
+            Parameter(dialect, datetime(2026, 6, 4, 11, 0, 0)),
         ).as_("elapsed").to_sql()
         assert sql == '(CAST(DATEDIFF(MILLISECOND FROM ? TO ?) * 0.001 AS NUMERIC(18, 4))) AS "ELAPSED"'
         assert params == (datetime(2026, 6, 4, 10, 0, 0), datetime(2026, 6, 4, 11, 0, 0))
@@ -74,8 +74,8 @@ class TestBindOrder:
         end = datetime(2026, 6, 4, 11, 0, 0)
         sql, params = seconds_between(
             dialect,
-            Literal(dialect, start),
-            Literal(dialect, end),
+            Parameter(dialect, start),
+            Parameter(dialect, end),
         ).to_sql()
         assert sql == '(CAST(DATEDIFF(MILLISECOND FROM ? TO ?) * 0.001 AS NUMERIC(18, 4)))'
         assert params == (start, end)
@@ -86,8 +86,8 @@ class TestBindOrder:
         end = datetime(2026, 2, 1, 0, 0, 0, 100_000)
         _sql, params = seconds_between(
             dialect,
-            Literal(dialect, start),
-            Literal(dialect, end),
+            Parameter(dialect, start),
+            Parameter(dialect, end),
         ).to_sql()
         assert params[0] == start
         assert params[1] == end

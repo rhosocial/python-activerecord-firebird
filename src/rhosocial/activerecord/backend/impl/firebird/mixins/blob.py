@@ -36,5 +36,6 @@ class FirebirdBlobMixin:
         return True
 
     def format_blob_literal_expression(self, expr: "FirebirdBlobLiteralExpression") -> Tuple[str, tuple]:
-        escaped = expr.value.hex()
-        return f"X'{escaped}'", ()
+        # The value is a node; its own rendering is the one place that decides
+        # how a value reaches SQL (here: the dialect's inline hex spelling).
+        return expr.value.to_sql()

@@ -47,7 +47,9 @@ class TestBlobLiteralExpression:
         sql, params = FirebirdBlobLiteralExpression(
             dialect, b"\xde\xad\xbe\xef",
         ).to_sql()
-        assert sql == "X'deadbeef'"
+        # The node holds a value node (``Parameter``) and renders through it,
+        # so the hex spelling is the dialect's -- upper-cased, not ``bytes.hex()``.
+        assert sql == "X'DEADBEEF'"
         assert params == ()
 
     def test_blob_literal_expression_empty(self):

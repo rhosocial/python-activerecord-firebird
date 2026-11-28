@@ -31,7 +31,7 @@ from rhosocial.activerecord.backend.dialect.protocols import ExplainSupport
 from rhosocial.activerecord.backend.expression import (
     ExplainFormat,
     ExplainOptions,
-    Literal,
+    Parameter,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
@@ -49,7 +49,7 @@ def _explain_of(dialect, options=None):
     """Build an EXPLAIN over ``SELECT * FROM "USERS"`` without touching a DB."""
     select = QueryStatement(
         dialect=dialect,
-        select=[Literal(dialect, "*")],
+        select=[Parameter(dialect, "*")],
         from_=NamedRelationRef(dialect, Table(dialect, "USERS")),
     )
     return ExplainStatement(dialect, statement=select, options=options)

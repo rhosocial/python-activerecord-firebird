@@ -1700,7 +1700,7 @@ class FirebirdIntrospectionMixin:
     def _profile_label(self, text: Optional[str], alias: str):
         """A constant label as a named projection.
 
-        A :class:`~...expression.core.Literal` is deliberately unaliasable -- a
+        A :class:`~...expression.core.Parameter` is deliberately unaliasable -- a
         value has nothing to name -- so the constant is cast to ``VARCHAR``, the
         smallest node that carries a result name. ``None`` is the same node
         holding SQL ``NULL``, which projects an absent figure without inventing

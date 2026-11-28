@@ -373,10 +373,9 @@ class FirebirdDropDomainExpression(DropDomainStatement):
 
 # No registration calls: the class-path index they fed was removed with the
 # kind-based artifact format (core ``ee5f4b55``), and nothing replaces them
-# here -- a registry is assembled from the framework's packages at first
-# deserialization, and a deployment that wants to read this backend's own
-# kinds registers them into a registry of its own. Importing this module is
-# what makes the classes available to that walk.
+# here -- this package's declarations are collected by ``collect_expressions``
+# in ``impl/firebird/expression_registry`` and merged onto core's table there.
+# Importing this module is what makes the classes available to that walk.
 
 
 __all__ = [

@@ -65,10 +65,10 @@ parameters are collected in that order:
 ```python
 from datetime import datetime
 
-from rhosocial.activerecord.backend.expression import Literal, seconds_between
+from rhosocial.activerecord.backend.expression import Parameter, seconds_between
 
-start = Literal(dialect, datetime(2026, 6, 4, 10, 0))
-end = Literal(dialect, datetime(2026, 6, 4, 11, 0))
+start = Parameter(dialect, datetime(2026, 6, 4, 10, 0))
+end = Parameter(dialect, datetime(2026, 6, 4, 11, 0))
 expr = seconds_between(dialect, start, end).as_("queue_seconds")
 sql, params = expr.to_sql()
 # sql:    '(CAST(DATEDIFF(MILLISECOND FROM ? TO ?) * 0.001 AS NUMERIC(18, 4))) AS "QUEUE_SECONDS"'

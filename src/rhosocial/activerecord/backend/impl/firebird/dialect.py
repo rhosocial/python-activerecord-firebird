@@ -260,7 +260,7 @@ class FirebirdDialect(
     FirebirdUserMixin,
     FirebirdDatabaseMixin,
     # Value literals: ``format_literal`` is the one entry point (core
-    # 239678e5 collapsed the twelve value nodes into Literal + LiteralKind),
+    # 239678e5 collapsed the twelve value nodes into Parameter),
     # and Firebird's tier-2 spellings -- the binary hex literal and the
     # bare quoted UUID text -- sit ahead of the base by this position.
     # INTERVAL stays refused: the base's explicit failure is the answer.
@@ -391,19 +391,6 @@ class FirebirdDialect(
         self._reserved_words = FIREBIRD_RESERVED_WORDS
         if version is not None:
             self.version = version
-
-    def artifact_registry(self):
-        """The kinds this backend can read: core's kinds plus Firebird's own.
-
-        Firebird owns its expression package, so the composition lives here
-        rather than in core: ``backend_registry()`` is
-        ``registry_for_packages("...impl.firebird.expression", base=core_registry())``,
-        frozen and cached. No other backend's kinds are present, and a read
-        through this dialect resolves exactly what this backend can rebuild.
-        """
-        from .registry import backend_registry
-
-        return backend_registry()
 
     # region Version-based feature detection
 

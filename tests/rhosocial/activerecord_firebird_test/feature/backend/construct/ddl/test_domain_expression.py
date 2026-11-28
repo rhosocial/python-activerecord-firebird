@@ -9,21 +9,8 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     CreateDomainSupport,
     DropDomainSupport,
 )
-from rhosocial.activerecord.backend.expression import Literal
+from rhosocial.activerecord.backend.expression import Parameter
 from rhosocial.activerecord.backend.expression.objects import Domain
-from rhosocial.activerecord.backend.expression.operators import RawSQLPredicate
-from rhosocial.activerecord.backend.expression.registry import (
-    RegistryError,
-    RegistryReason,
-)
-from rhosocial.activerecord.backend.expression.serialization import (
-    deserialize,
-    deserialize_json,
-    deserialize_xml,
-    serialize,
-    serialize_json,
-    serialize_xml,
-)
 from rhosocial.activerecord.backend.expression.statements import (
     AddDomainCheckAction,
     AlterDomainStatement,
@@ -41,10 +28,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.types import (
     ArrayType,
     DecimalType,
-    DoubleType,
-    FloatType,
     IntegerType,
-    TextType,
     VarCharType,
 )
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
@@ -56,39 +40,11 @@ from rhosocial.activerecord.backend.impl.firebird.expression import (
     FirebirdSetDomainDataTypeAction,
 )
 from rhosocial.activerecord.backend.impl.firebird.expression.types import (
-    FirebirdCharType,
     FirebirdDecFloatType,
-    FirebirdInt128Type,
-    FirebirdTimeStampTzType,
-    FirebirdTimeWithoutTimeZoneType,
-    FirebirdTimeTzType,
-    FirebirdVarCharType,
 )
 from rhosocial.activerecord.backend.impl.firebird.mixins.domain import FirebirdDomainMixin
 from rhosocial.activerecord.backend.impl.firebird.protocols import FirebirdDomainSupport
-from rhosocial.activerecord.backend.impl.firebird.registry import backend_registry
 from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
-
-
-def trusted_registry():
-    """This module's read table: the backend's kinds plus the raw-SQL opt-in.
-
-    The class-path index these Firebird classes were once registered into was
-    removed with the kind-based artifact format (core ``ee5f4b55``). Each owner
-    now publishes its own registry: ``backend_registry()`` holds this backend's
-    kinds composed onto core's, frozen and cached, so the round-trip cases below
-    read this backend's own nodes without registering anything.
-
-    ``RawSQLPredicate`` is carried by this backend's DOMAIN payload: the CHECK
-    condition is caller-vouched text, so the class opts out of a published
-    table (an artifact must not choose its own SQL). The artifacts here are
-    trusted -- this module wrote them -- so the reader admits it explicitly,
-    on a *twin*: the published table stays untouched for every other reader,
-    and nothing process-global changes.
-    """
-    registry = backend_registry().twin()
-    registry.register_node(RawSQLPredicate)
-    return registry
 
 
 def _check(dialect, condition, *, name=None):
@@ -96,7 +52,7 @@ def _check(dialect, condition, *, name=None):
 
 
 def _positive_check(dialect):
-    return _check(dialect, DomainValueExpression(dialect) > Literal(dialect, 0, inline=True))
+    return _check(dialect, DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True))
 
 
 class TestCreateDomain:
@@ -121,12 +77,12 @@ class TestCreateDomain:
 
     def test_core_expression_uses_firebird_clause_order(self):
         dialect = FirebirdDialect((5, 0, 0))
-        condition = DomainValueExpression(dialect) > Literal(dialect, 0, inline=True)
+        condition = DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True)
         expression = CreateDomainStatement(
             dialect,
             Domain(dialect, "positive_code"),
             VarCharType(length=8),
-            default=Literal(dialect, "A", inline=True),
+            default=Parameter(dialect, "A", inline=True),
             nullability=DomainNullability.NOT_NULL,
             checks=[_check(dialect, condition)],
             collation="UNICODE_FS",
@@ -168,7 +124,7 @@ class TestCreateDomain:
             checks=[
                 _check(
                     dialect,
-                    DomainValueExpression(dialect) > Literal(dialect, 0, inline=True),
+                    DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True),
                     name="positive_check",
                 )
             ],
@@ -424,7 +380,7 @@ class TestAlterDomain:
         dialect = FirebirdDialect((4, 0, 0))
         named_check = _check(
             dialect,
-            DomainValueExpression(dialect) > Literal(dialect, 0, inline=True),
+            DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True),
             name="positive_check",
         )
         add_expression = AlterDomainStatement(
@@ -627,159 +583,3 @@ class TestDispatchAndSerialization:
         assert type(dialect).format_alter_domain_statement is FirebirdDomainMixin.format_alter_domain_statement
         assert type(dialect).format_drop_domain_statement is FirebirdDomainMixin.format_drop_domain_statement
         assert type(dialect).format_domain_alter_action is FirebirdDomainMixin.format_domain_alter_action
-
-    def test_backend_domain_classes_are_registered(self):
-        """Each class resolves through the dialect's own published table.
-
-        A dialect answers ``artifact_registry()`` with the kinds its backend
-        can read; ``deserialize(artifact, dialect)`` selects that table. An
-        artifact is read by name, so a class that does not resolve here would
-        round-trip into nothing.
-        """
-        registry = FirebirdDialect((4, 0, 0)).artifact_registry()
-        for expression_class in (
-            FirebirdCreateDomainExpression,
-            FirebirdAlterDomainExpression,
-            FirebirdDropDomainExpression,
-            FirebirdSetDomainDataTypeAction,
-        ):
-            assert registry.resolve_node(expression_class.kind()) is expression_class
-
-    def test_firebird_data_types_are_registered(self):
-        registry = FirebirdDialect((4, 0, 0)).artifact_registry()
-        for expression_class in (
-            FirebirdCharType,
-            FirebirdVarCharType,
-            FirebirdTimeStampTzType,
-            FirebirdTimeWithoutTimeZoneType,
-            FirebirdTimeTzType,
-            FirebirdDecFloatType,
-            FirebirdInt128Type,
-        ):
-            assert registry.resolve_node(expression_class.kind()) is expression_class
-
-    def test_the_backend_registry_is_frozen(self):
-        """A published table cannot be changed by a reader that holds it."""
-        registry = FirebirdDialect((4, 0, 0)).artifact_registry()
-        assert registry.is_frozen
-        with pytest.raises(RegistryError) as caught:
-            registry.register_node(FirebirdCreateDomainExpression)
-        assert caught.value.reason is RegistryReason.REGISTRY_FROZEN
-        assert "frozen" in str(caught.value)
-
-    def test_a_foreign_backend_kind_is_refused(self):
-        """This backend reads its own kinds and core's -- no sibling's."""
-        registry = FirebirdDialect((4, 0, 0)).artifact_registry()
-        with pytest.raises(RegistryError) as caught:
-            registry.resolve_node("sqlite_vacuum_statement")
-        assert "sqlite_vacuum_statement" in str(caught.value)
-
-        # And the raw-SQL opt-in is this module's twin, not the published table.
-        with pytest.raises(RegistryError):
-            registry.resolve_node(RawSQLPredicate.kind())
-        assert RawSQLPredicate.kind() in trusted_registry().node_kinds()
-
-    def test_a_domain_artifact_is_read_through_the_dialects_registry(self):
-        """``deserialize(spec, dialect)`` resolves a Firebird kind by name."""
-        dialect = FirebirdDialect((4, 0, 0))
-        expression = FirebirdAlterDomainExpression(
-            dialect,
-            Domain(dialect, "positive"),
-            FirebirdDomainAlterMode.SET_DEFAULT,
-            value=1,
-        )
-
-        restored = deserialize(serialize(expression), dialect)
-        assert type(restored) is FirebirdAlterDomainExpression
-        assert restored.to_sql() == expression.to_sql()
-
-    def test_firebird_data_types_round_trip_in_all_codecs(self):
-        dialect = FirebirdDialect((4, 0, 0))
-        expressions = (
-            DecimalType(dialect, precision=10, scale=2),
-            FloatType(dialect),
-            DoubleType(dialect),
-            TextType(dialect),
-            FirebirdCharType(dialect, length=5),
-            FirebirdVarCharType(dialect, length=40),
-            # No ``precision`` on the zoned date-times: Firebird's ``TIME`` /
-            # ``TIMESTAMP`` declarations take no such argument (§3.4.2, §3.4.3,
-            # §3.12), so the codecs must not be asked to carry one. See
-            # ``TestFirebirdSetDomainDataTypeAction`` for the refusal.
-            FirebirdTimeStampTzType(dialect),
-            FirebirdTimeWithoutTimeZoneType(dialect),
-            FirebirdTimeTzType(dialect),
-            FirebirdDecFloatType(dialect, precision=16),
-            FirebirdInt128Type(dialect),
-        )
-        codecs = (
-            (serialize, deserialize),
-            (serialize_json, deserialize_json),
-            (serialize_xml, deserialize_xml),
-        )
-
-        for expression in expressions:
-            for encoder, decoder in codecs:
-                payload = encoder(expression)
-                restored = decoder(payload, dialect, registry=dialect.artifact_registry())
-                assert type(restored) is type(expression)
-                assert restored.to_sql() == expression.to_sql()
-                assert encoder(restored) == payload
-
-    def test_backend_domain_classes_round_trip_in_all_codecs(self):
-        dialect = FirebirdDialect((4, 0, 0))
-        expressions = (
-            FirebirdCreateDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                IntegerType(dialect),
-                default=0,
-                not_null=True,
-                check="VALUE >= 0",
-            ),
-            FirebirdAlterDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                FirebirdDomainAlterMode.SET_DEFAULT,
-                value=1,
-            ),
-            FirebirdAlterDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                FirebirdDomainAlterMode.SET_TYPE,
-                data_type_name="DECIMAL(10, 2)",
-            ),
-            FirebirdAlterDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                action=FirebirdSetDomainDataTypeAction(
-                        dialect,
-                        FirebirdDecFloatType(precision=16),
-                    ),
-            ),
-            FirebirdDropDomainExpression(dialect, Domain(dialect, "positive")),
-            FirebirdSetDomainDataTypeAction(
-                dialect,
-                FirebirdDecFloatType(precision=16),
-            ),
-            FirebirdSetDomainDataTypeAction(
-                dialect,
-                data_type_name="VARCHAR(20)",
-            ),
-        )
-        codecs = (
-            (serialize, deserialize),
-            (serialize_json, deserialize_json),
-            (serialize_xml, deserialize_xml),
-        )
-
-        # The CHECK condition travels as ``RawSQLPredicate``: read through the
-        # module's trusted twin, not the backend's published table.
-        trusted = trusted_registry()
-        for expression in expressions:
-            for encoder, decoder in codecs:
-                payload = encoder(expression)
-                restored = decoder(payload, dialect, registry=trusted)
-                assert type(restored) is type(expression)
-                assert restored.to_sql() == expression.to_sql()
-                assert encoder(restored) == payload

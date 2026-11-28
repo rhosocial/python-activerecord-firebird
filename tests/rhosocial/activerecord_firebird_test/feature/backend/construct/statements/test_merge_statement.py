@@ -11,7 +11,7 @@ INSERT. All tests are pure construction — no database connection.
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Literal
+from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
 from rhosocial.activerecord.backend.expression.statements import (
@@ -92,7 +92,7 @@ class TestMergeMatchedBranches:
         dialect = FirebirdDialect((5, 0, 0))
         action = _update_action(dialect, name=True)
         action.condition = ComparisonPredicate(
-            dialect, "=", Column(dialect, "active", "src"), Literal(dialect, True)
+            dialect, "=", Column(dialect, "active", "src"), Parameter(dialect, True)
         )  # noqa: E712
         expr = _make_merge(dialect, when_matched=[action])
         sql, params = expr.to_sql()

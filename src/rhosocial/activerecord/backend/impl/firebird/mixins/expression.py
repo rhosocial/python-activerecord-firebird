@@ -75,7 +75,7 @@ class FirebirdExpressionMixin:
         (``CASE col WHEN val THEN …``) and searched CASE
         (``CASE WHEN cond THEN …``) expressions.
         """
-        from rhosocial.activerecord.backend.expression.core import CastExpression, Literal
+        from rhosocial.activerecord.backend.expression.core import CastExpression, Parameter
 
         value = expr.value
         cases = expr.cases
@@ -90,8 +90,8 @@ class FirebirdExpressionMixin:
             if res_sql.strip() == placeholder and res_params:
                 fb_type = self._python_type_to_firebird_sql(res_params[0])
                 if fb_type:
-                    literal = Literal(self, res_params[0])
-                    wrapped_result = CastExpression(self, literal, fb_type)
+                    parameter = Parameter(self, res_params[0])
+                    wrapped_result = CastExpression(self, parameter, fb_type)
             wrapped_cases.append((condition, wrapped_result))
 
         wrapped_else = else_result
@@ -101,8 +101,8 @@ class FirebirdExpressionMixin:
             if else_sql.strip() == placeholder and else_params:
                 fb_type = self._python_type_to_firebird_sql(else_params[0])
                 if fb_type:
-                    literal = Literal(self, else_params[0])
-                    wrapped_else = CastExpression(self, literal, fb_type)
+                    parameter = Parameter(self, else_params[0])
+                    wrapped_else = CastExpression(self, parameter, fb_type)
 
         from rhosocial.activerecord.backend.expression.advanced_functions import CaseExpression
         wrapped_expr = CaseExpression(self, value=value, cases=wrapped_cases, else_result=wrapped_else, alias=alias)
@@ -133,10 +133,10 @@ class FirebirdExpressionMixin:
         return super().format_arithmetic_operation(wrapped)
 
     def _maybe_cast_operand(self, operand):
-        """Wrap a Literal operand in CastExpression if Firebird needs explicit typing."""
-        from rhosocial.activerecord.backend.expression.core import Literal, CastExpression
+        """Wrap a Parameter operand in CastExpression if Firebird needs explicit typing."""
+        from rhosocial.activerecord.backend.expression.core import Parameter, CastExpression
 
-        if not isinstance(operand, Literal):
+        if not isinstance(operand, Parameter):
             return operand
         value = operand.value
         fb_type = self._python_type_to_firebird_sql(value)
