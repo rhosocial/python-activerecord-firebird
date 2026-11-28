@@ -57,14 +57,14 @@ class FirebirdNamespaceSupport(Protocol):
     have to try.
     """
 
-    def validate_namespace(self, expr: SchemaObject) -> None:
+    def validate_namespace(self, expr: SchemaObject) -> bool:
         """Accept or refuse the namespace levels *expr* carries.
 
         The check the core's ``format_<kind>_object`` methods make before
         spelling a name. Inherited from the core ``NamespaceMixin``; declared
         here so a caller can ask for the capability by name.
 
-        Raises rather than returning a verdict, so a caller cannot ignore it.
+        Returns True on success or raises, so a caller cannot ignore a refusal.
         """
         ...  # pragma: no cover
 
@@ -100,15 +100,15 @@ class FirebirdNamespaceSupport(Protocol):
         """False: Firebird has no ``DROP SCHEMA``."""
         ...  # pragma: no cover
 
-    def validate_schema_name(self, obj: SchemaObject) -> None:
+    def validate_schema_name(self, obj: SchemaObject) -> bool:
         """Reject an inner namespace a name carries.
 
-        Raises rather than returning a verdict, so the refusal cannot be
-        ignored by a caller that never checks the return value.
+        Returns True on success or raises, so a caller that ignores the return
+        value still cannot miss a refusal.
         """
         ...  # pragma: no cover
 
-    def validate_catalog_name(self, obj: SchemaObject) -> None:
+    def validate_catalog_name(self, obj: SchemaObject) -> bool:
         """Reject an outer namespace a name carries."""
         ...  # pragma: no cover
 

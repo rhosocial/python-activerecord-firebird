@@ -99,7 +99,7 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
     # The namespace refusals, under the names callers use directly
     # ------------------------------------------------------------------ #
 
-    def validate_schema_name(self, obj: Any) -> None:
+    def validate_schema_name(self, obj: Any) -> bool:
         """Reject an inner namespace; Firebird has none.
 
         An explicit refusal, so the answer is available under the name callers
@@ -117,8 +117,9 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
                     "be qualified on a name."
                 ),
             )
+        return True
 
-    def validate_catalog_name(self, obj: Any) -> None:
+    def validate_catalog_name(self, obj: Any) -> bool:
         """Reject an outer namespace; there is nothing above the database file."""
         if getattr(obj, "catalog_name", None):
             raise UnsupportedFeatureError(
@@ -129,6 +130,7 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
                     "cannot be qualified on a name."
                 ),
             )
+        return True
 
     def _refuse_namespace(self, expr: SchemaObject) -> None:
         """The refusal both :meth:`format_qualified_name` and the core's
