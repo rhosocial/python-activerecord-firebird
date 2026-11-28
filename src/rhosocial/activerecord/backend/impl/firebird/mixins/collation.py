@@ -17,8 +17,8 @@ class FirebirdCollationMixin:
         """Firebird supports expression-level COLLATE."""
         return True
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate Firebird collation names and return their SQL representation.
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: Firebird accepts this collation name.
 
         The options bag this used to reject no longer exists on the core
         class: schema-qualified COLLATE is the only option any backend reads,
@@ -42,6 +42,13 @@ class FirebirdCollationMixin:
                     "part of this server's grammar"
                 ),
             )
+        validate_firebird_collation_name(
+            expr.collation_name, getattr(self, "version", None)
+        )
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the validated Firebird collation name."""
         return validate_firebird_collation_name(
             expr.collation_name, getattr(self, "version", None)
         )
