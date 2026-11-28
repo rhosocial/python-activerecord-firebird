@@ -224,6 +224,10 @@ class FirebirdInt128Type(DataType):
 _VARCHAR_HEADS = (("VARCHAR",), ("CHARACTER", "VARYING"), ("CHAR", "VARYING"))
 _CHAR_HEADS = (("CHAR",), ("CHARACTER",))
 _DECIMAL_HEADS = (("DECIMAL",), ("NUMERIC",))
+#: The Firebird exact-decimal family has a single declared spelling. Kept as an
+#: explicit set so a DECFLOAT-shaped declaration can be refused by name rather
+#: than by a prefix test on its raw text.
+_DECFLOAT_HEADS = frozenset({("DECFLOAT",)})
 _INTEGER_HEADS = (("INTEGER",), ("INT",), ("BIGINT",), ("SMALLINT",))
 #: ``BLOB`` with no subtype is binary; its two explicit binary spellings carry
 #: the same meaning. ``BLOB SUB_TYPE TEXT`` is the text form, read before this.
@@ -374,7 +378,7 @@ def _parse_firebird_data_type_name(value: str) -> DataType:
                 return FirebirdDecFloatType(precision=34)
             if spelling.arguments in (("16",), ("34",)):
                 return FirebirdDecFloatType(precision=int(spelling.arguments[0]))
-        if upper.startswith("DECFLOAT"):
+        if words in _DECFLOAT_HEADS:
             raise ValueError("DECFLOAT precision must be 16 or 34")
 
         if spelling.arguments is None and words == ("INT128",):
