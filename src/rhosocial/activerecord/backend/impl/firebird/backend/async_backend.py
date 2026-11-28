@@ -64,8 +64,15 @@ from ..query_nodes import (
 )
 
 
-_shared_executor_instance = None
-_shared_executor_lock = None
+class _SharedExecutorState:
+    """Process-wide executor state, mutated through an object, never rebound."""
+
+    def __init__(self) -> None:
+        self.instance: Optional[Executor] = None
+        self.lock = threading.Lock()
+
+
+_shared_executor_state = _SharedExecutorState()
 
 
 def _shared_firebird_executor() -> "Executor":
@@ -78,15 +85,14 @@ def _shared_firebird_executor() -> "Executor":
     serialized process-wide, which avoids the libfbclient crashes seen
     when many worker threads coexist.
     """
-    global _shared_executor_instance, _shared_executor_lock
-    if _shared_executor_instance is None:
+    state = _shared_executor_state
+    if state.instance is None:
         from concurrent.futures import ThreadPoolExecutor
-        if _shared_executor_lock is None:
-            _shared_executor_lock = threading.Lock()
-        with _shared_executor_lock:
-            if _shared_executor_instance is None:
-                _shared_executor_instance = ThreadPoolExecutor(max_workers=1)
-    return _shared_executor_instance
+
+        with state.lock:
+            if state.instance is None:
+                state.instance = ThreadPoolExecutor(max_workers=1)
+    return state.instance
 
 
 class AsyncFirebirdBackend(
