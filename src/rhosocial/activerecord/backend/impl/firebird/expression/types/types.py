@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/types.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/types/types.py
 """Firebird-specific DDL DataType subclasses."""
 
 from rhosocial.activerecord.backend.expression.types import (
@@ -24,7 +24,7 @@ from rhosocial.activerecord.backend.expression.types import (
     VarCharType,
 )
 
-from .._scan import (
+from ..._scan import (
     Spelling,
     is_declaration_text,
     is_qualified_identifier,

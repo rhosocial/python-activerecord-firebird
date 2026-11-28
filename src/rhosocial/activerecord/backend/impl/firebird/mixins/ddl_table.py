@@ -173,7 +173,7 @@ class FirebirdTableMixin:
             # the generic statement has no such clause, and omitting it is the
             # server's own default (ON COMMIT DELETE ROWS). The kind decides
             # whether the question exists, then the field is read.
-            from rhosocial.activerecord.backend.impl.firebird.expression.create_table import (
+            from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
                 FirebirdCreateTableStatement,
             )
 
@@ -199,7 +199,7 @@ class FirebirdTableMixin:
         # ``external_file`` is FirebirdCreateTableStatement's field; the
         # generic statement declares no such clause, so the kind decides
         # whether the question exists, then the field is read.
-        from rhosocial.activerecord.backend.impl.firebird.expression.create_table import (
+        from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
             FirebirdCreateTableStatement,
         )
 
@@ -225,7 +225,7 @@ class FirebirdTableMixin:
             ColumnDefaultConstraint,
             ColumnGeneratedConstraint,
         )
-        from rhosocial.activerecord.backend.impl.firebird.expression.column import (
+        from rhosocial.activerecord.backend.impl.firebird.expression.column_types import (
             FirebirdColumnDefinition,
         )
 

@@ -17,8 +17,8 @@ from rhosocial.activerecord.backend.impl.firebird.expression import (
     FirebirdAutonomousTransactionDoExpression,
     FirebirdExecuteBlockStatement,
 )
-from rhosocial.activerecord.backend.impl.firebird.expression.generator import (
-    FirebirdGenIdExpression,
+from rhosocial.activerecord.backend.impl.firebird.expression.functions import FirebirdGenIdExpression
+from rhosocial.activerecord.backend.impl.firebird.expression.value_types import (
     FirebirdNextValueForExpression,
 )
 

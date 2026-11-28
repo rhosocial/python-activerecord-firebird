@@ -8,7 +8,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from ..collation import validate_firebird_collation_name
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.collation import CollateFunction
+    from rhosocial.activerecord.backend.expression.functions import CollateFunction
 
 
 class FirebirdCollationMixin:

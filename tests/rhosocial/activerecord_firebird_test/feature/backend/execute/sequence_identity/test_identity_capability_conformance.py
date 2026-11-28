@@ -1,4 +1,4 @@
-# tests/rhosocial/activerecord_firebird_test/feature/backend/execute/sequence_identity/test_identity_capability_conformance.py
+# tests/rhosocial/activerecord_firebird_test/feature/backend/execute/sequence_identity/test_identity_capability_conformance.py  # noqa: E501
 """Firebird identity clauses: declared capability, executed against the server.
 
 Firebird executes core's standard ``GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY``
@@ -13,7 +13,7 @@ the core formatter rather than overriding it. This file asserts both halves:
   anything.
 
 Execution confirmation goes through the core helper
-(``backend.expression.execution_testing``). The refused options are also put on
+(``backend.expression.statements.execution_testing``). The refused options are also put on
 the wire through a scratch dialect that answers them ``True``, so the measured
 basis of each ``False`` answer stays asserted in CI: if a future server accepts
 one, that test fails and says which probe needs revisiting.
@@ -22,7 +22,7 @@ one, that test fails and says which probe needs revisiting.
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.execution_testing import (
+from rhosocial.activerecord.backend.expression.statements.execution_testing import (
     ExecutionOutcome,
     classify_execution,
     confirm_expression_execution,

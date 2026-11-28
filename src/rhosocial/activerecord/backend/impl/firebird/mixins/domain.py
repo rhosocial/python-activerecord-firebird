@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins import DomainMixin
 from rhosocial.activerecord.backend.expression.objects import Domain
-from rhosocial.activerecord.backend.expression.statements.ddl_domain import (
+from rhosocial.activerecord.backend.expression.statements import (
     AddDomainCheckAction,
     AlterDomainStatement,
     CreateDomainStatement,
@@ -21,7 +21,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_domain import (
     SetDomainNotNullAction,
 )
 
-from ..expression.ddl.domain import FirebirdSetDomainDataTypeAction, _bind_data_type
+from ..expression.statements.ddl.domain import FirebirdSetDomainDataTypeAction, _bind_data_type
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 
 

@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/create_table.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/create_table.py
 """Firebird-specific CREATE TABLE expression.
 
 Firebird adds two table-creation clauses with no generic equivalent:

@@ -11,10 +11,10 @@ from typing import Tuple, TYPE_CHECKING
 from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-from ..expression.ddl.role import FirebirdRoleAlterClause
+from ..expression.statements.ddl.role import FirebirdRoleAlterClause
 
 if TYPE_CHECKING:
-    from ..expression.ddl.role import (
+    from ..expression.statements.ddl.role import (
         FirebirdCreateRoleStatement,
         FirebirdAlterRoleStatement,
         FirebirdDropRoleStatement,

@@ -16,12 +16,12 @@ if TYPE_CHECKING:
         DeleteStatement,
         MergeStatement,
     )
-    from ..expression.dml import (
-        FirebirdUpdateOrInsertStatement,
+    from ..expression.statements import (
+        FirebirdExecuteStatement,
         FirebirdExecuteBlockStatement,
         FirebirdAutonomousTransactionDoExpression,
+        FirebirdUpdateOrInsertStatement,
     )
-    from ..expression.execute_statement import FirebirdExecuteStatement
 
 
 class FirebirdDMLOperationMixin:

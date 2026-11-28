@@ -1,9 +1,9 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/generator.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/functions/generator.py
 """Firebird GENERATOR/SEQUENCE expressions."""
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

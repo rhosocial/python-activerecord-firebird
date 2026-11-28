@@ -37,7 +37,7 @@ if TYPE_CHECKING:  # pragma: no cover
         BaseExpression,
         SQLPredicate,
     )
-    from rhosocial.activerecord.backend.expression.sources.relation import (
+    from rhosocial.activerecord.backend.expression.sources import (
         NamedRelationRef,
     )
 

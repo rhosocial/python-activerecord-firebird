@@ -5,8 +5,8 @@ No live database: these assert the table's shape and how a value position
 renders against the Firebird dialect.
 """
 
-from rhosocial.activerecord.backend.expression.coerce import value_expression
-from rhosocial.activerecord.backend.expression.core import Parameter
+from rhosocial.activerecord.backend.expression.bases.coerce import value_expression
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
 
 def test_parameter_binds_by_default(dialect) -> None:

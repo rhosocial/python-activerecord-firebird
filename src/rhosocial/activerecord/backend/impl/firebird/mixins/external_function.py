@@ -13,7 +13,7 @@ from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.ddl.external_function import (
+    from ..expression.statements.ddl.external_function import (
         FirebirdCreateExternalFunctionStatement,
         FirebirdAlterExternalFunctionStatement,
         FirebirdDropExternalFunctionStatement,

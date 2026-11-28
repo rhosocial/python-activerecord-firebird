@@ -86,7 +86,7 @@ the exact SQL spelling that was requested.
 from typing import Any, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+    from rhosocial.activerecord.backend.expression.statements import (
         ColumnConstraint,
         ReferencesClause,
         TableConstraint,
@@ -688,7 +688,7 @@ class FirebirdConstraintMixin:
         certainly *does* have character sets -- it has a database-level
         ``DEFAULT CHARACTER SET``, per-column sets, and ``OCTETS`` -- and the
         backend already renders ``CHARACTER SET`` in
-        :class:`~....expression.column.FirebirdColumnDefinition`.  What it does
+        :class:`~....expression.column_types.FirebirdColumnDefinition`.  What it does
         not have is a standalone ``<col_clause>`` slot for it.  In
         ``<regular_col_def>`` the only clause after the constraints is
         ``[COLLATE collation_name]``; the charset belongs inside ``<datatype>``::

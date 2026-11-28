@@ -6,7 +6,9 @@ from typing import Any, Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.types import DataType
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.advanced_functions import CaseExpression
+    from rhosocial.activerecord.backend.expression.functions import (
+        CaseExpression,
+    )
     from rhosocial.activerecord.backend.expression.operators import ArithmeticOperation
 
 
@@ -75,7 +77,8 @@ class FirebirdExpressionMixin:
         (``CASE col WHEN val THEN …``) and searched CASE
         (``CASE WHEN cond THEN …``) expressions.
         """
-        from rhosocial.activerecord.backend.expression.core import CastExpression, Parameter
+        from rhosocial.activerecord.backend.expression.functions import CastExpression
+        from rhosocial.activerecord.backend.expression.value_types import Parameter
 
         value = expr.value
         cases = expr.cases
@@ -104,7 +107,9 @@ class FirebirdExpressionMixin:
                     parameter = Parameter(self, else_params[0])
                     wrapped_else = CastExpression(self, parameter, fb_type)
 
-        from rhosocial.activerecord.backend.expression.advanced_functions import CaseExpression
+        from rhosocial.activerecord.backend.expression.functions import (
+            CaseExpression,
+        )
         wrapped_expr = CaseExpression(self, value=value, cases=wrapped_cases, else_result=wrapped_else, alias=alias)
         return super().format_case_expression(wrapped_expr)
 
@@ -134,7 +139,8 @@ class FirebirdExpressionMixin:
 
     def _maybe_cast_operand(self, operand):
         """Wrap a Parameter operand in CastExpression if Firebird needs explicit typing."""
-        from rhosocial.activerecord.backend.expression.core import Parameter, CastExpression
+        from rhosocial.activerecord.backend.expression.value_types import Parameter
+        from rhosocial.activerecord.backend.expression.functions import CastExpression
 
         if not isinstance(operand, Parameter):
             return operand
@@ -153,7 +159,7 @@ class FirebirdExpressionMixin:
         before rendering (because the base formatter accesses node-specific
         attributes that CastExpression doesn't carry).
         """
-        from rhosocial.activerecord.backend.expression.type_name import (
+        from rhosocial.activerecord.backend.expression.bases import (
             validate_type_name,
         )
 

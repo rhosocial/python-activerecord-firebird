@@ -16,7 +16,7 @@ Run with (from the repository root)::
     PYTHONPATH=src python docs/examples/ar-migration/01_partition_build.py
 """
 
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 

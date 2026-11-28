@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/role.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/role.py
 """Firebird ROLE statement expressions.
 
 Roles group privileges for convenient grant management.  ``CREATE ROLE`` and
@@ -12,7 +12,7 @@ separation pattern.
 from enum import Enum
 from typing import TYPE_CHECKING, List, Optional
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

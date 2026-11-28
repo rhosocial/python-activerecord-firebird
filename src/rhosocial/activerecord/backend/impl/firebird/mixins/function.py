@@ -177,7 +177,7 @@ class FirebirdFunctionMixin:
         on this path is a user-defined function, whose name is the user's
         own and none of this backend's business.
         """
-        from rhosocial.activerecord.backend.expression.core import FunctionCall
+        from rhosocial.activerecord.backend.expression.functions import FunctionCall
 
         if (expr.func_name or "").upper() in self._PINNED_AGGREGATE_NAMES:
             inner = FunctionCall(

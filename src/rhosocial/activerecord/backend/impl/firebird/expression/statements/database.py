@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/database.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/database.py
 """Firebird CREATE / DROP DATABASE expressions.
 
 Database creation and removal are operational DDL statements with a Firebird-
@@ -11,7 +11,7 @@ methods, following the Expression-Dialect separation pattern.
 from enum import Enum
 from typing import TYPE_CHECKING, Optional, Union
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

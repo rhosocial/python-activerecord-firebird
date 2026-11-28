@@ -61,20 +61,18 @@ from rhosocial.activerecord.backend.expression.types import (
 import rhosocial.activerecord.backend.expression as E
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.column import (
+from rhosocial.activerecord.backend.impl.firebird.expression.column_types import (
     FirebirdColumnDefinition,
 )
-from rhosocial.activerecord.backend.impl.firebird.expression.create_table import (
+from rhosocial.activerecord.backend.impl.firebird.expression.functions import FirebirdGenIdExpression
+from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
     FirebirdCreateTableStatement,
-)
-from rhosocial.activerecord.backend.impl.firebird.expression.ddl.sequence import (
-    FirebirdCreateSequenceStatement,
-)
-from rhosocial.activerecord.backend.impl.firebird.expression.dml import (
     FirebirdUpdateOrInsertStatement,
 )
-from rhosocial.activerecord.backend.impl.firebird.expression.generator import (
-    FirebirdGenIdExpression,
+from rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.sequence import (
+    FirebirdCreateSequenceStatement,
+)
+from rhosocial.activerecord.backend.impl.firebird.expression.value_types import (
     FirebirdNextValueForExpression,
 )
 from rhosocial.activerecord.backend.impl.firebird.expression.types import (
@@ -279,7 +277,7 @@ class TestBaseDataTypeRendering:
         """A type name lands where a bound parameter cannot go, so it is
         validated rather than preserved. A space has no meaning there, and
         accepting one would put arbitrary text into the statement."""
-        from rhosocial.activerecord.backend.expression.type_name import InvalidTypeNameError
+        from rhosocial.activerecord.backend.expression.bases.type_name import InvalidTypeNameError
 
         with pytest.raises(InvalidTypeNameError):
             parse(dialect, "SOMETHING WEIRD")
@@ -1135,7 +1133,7 @@ class TestClassedFunctionEntryPoints:
     def test_plain_sum_over_pins_the_result_type(self, dialect):
         # A window clause renders inside the CAST (the aggregate expression
         # ends there), the alias outside it.
-        from rhosocial.activerecord.backend.expression.advanced_functions import (
+        from rhosocial.activerecord.backend.expression.functions.advanced_functions import (
             WindowSpecification,
         )
         from rhosocial.activerecord.backend.expression.query_parts import OrderByClause

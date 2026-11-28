@@ -41,7 +41,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.dml import (
+from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
     FirebirdUpdateOrInsertStatement,
 )
 from rhosocial.activerecord.backend.impl.firebird.introspection.introspector import (

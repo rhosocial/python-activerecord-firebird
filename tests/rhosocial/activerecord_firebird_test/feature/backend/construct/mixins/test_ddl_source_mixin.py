@@ -8,7 +8,8 @@ except ImportError:
 import pytest
 
 from rhosocial.activerecord.backend.expression import ColumnDefinition, ComparisonPredicate
-from rhosocial.activerecord.backend.expression.core import Column, Parameter
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefaultConstraint,
@@ -29,7 +30,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
     PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.column import (
+from rhosocial.activerecord.backend.impl.firebird.expression.column_types import (
     FirebirdColumnOptions,
 )
 from rhosocial.activerecord.backend.impl.firebird.expression.types import (

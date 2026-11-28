@@ -18,7 +18,7 @@ from rhosocial.activerecord.backend.expression import (
     QueryStatement,
     seconds_between,
 )
-from rhosocial.activerecord.backend.expression.datetime import (
+from rhosocial.activerecord.backend.expression.functions.datetime import (
     SecondsBetweenExpression,
 )
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect

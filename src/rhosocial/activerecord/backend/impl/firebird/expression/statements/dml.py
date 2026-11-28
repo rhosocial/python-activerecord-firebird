@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/dml.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/dml.py
 """Firebird DML-specific expression classes.
 
 ``FirebirdUpdateOrInsertStatement`` wraps the ``UPDATE OR INSERT INTO … MATCHING …``
@@ -9,7 +9,7 @@ statement.  ``FirebirdAutonomousTransactionDoExpression`` wraps the
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

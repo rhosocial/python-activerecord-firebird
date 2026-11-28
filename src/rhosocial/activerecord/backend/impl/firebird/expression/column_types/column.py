@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/column.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/column_types/column.py
 """Firebird-specific column definition expressions.
 
 Firebird extends the standard column definition with per-column clauses that

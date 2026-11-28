@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/comment.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/comment.py
 """Firebird COMMENT ON expression.
 
 ``COMMENT ON`` annotates metadata objects and is available since Firebird 2.5
@@ -12,7 +12,7 @@ separation pattern.
 from enum import Enum
 from typing import TYPE_CHECKING, Optional
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

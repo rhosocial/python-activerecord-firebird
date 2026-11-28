@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/external_function.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/external_function.py
 """Firebird EXTERNAL FUNCTION (UDF) declaration expressions.
 
 External functions (UDFs) are declared with ``DECLARE EXTERNAL FUNCTION``.
@@ -11,7 +11,7 @@ the Expression-Dialect separation pattern.
 
 from typing import TYPE_CHECKING, List, Optional
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

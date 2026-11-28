@@ -6,7 +6,7 @@ from typing import Optional, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.explain import ExplainStatement
+    from rhosocial.activerecord.backend.expression.statements import ExplainStatement
 
 
 class FirebirdExplainMixin:
@@ -88,7 +88,7 @@ class FirebirdExplainMixin:
         Mirrors the core formatter's conditions: ``costs`` defaults to True,
         so only ``costs=False`` is a request.
         """
-        from rhosocial.activerecord.backend.expression.statements.explain import (
+        from rhosocial.activerecord.backend.expression.statements import (
             ExplainType,
         )
 

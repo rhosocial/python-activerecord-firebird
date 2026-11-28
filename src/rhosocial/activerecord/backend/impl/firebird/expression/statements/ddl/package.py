@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/package.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/package.py
 """Firebird PACKAGE statement expressions.
 
 Packages group stored procedures and functions; they were introduced in
@@ -10,7 +10,7 @@ methods, following the Expression-Dialect separation pattern.
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

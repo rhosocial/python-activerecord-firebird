@@ -425,7 +425,7 @@ class TestCharacterSetIsADatatypeQualifierNotAColumnClause:
         """
         from rhosocial.activerecord.backend.expression.types import VarCharType
 
-        from rhosocial.activerecord.backend.impl.firebird.expression.column import (
+        from rhosocial.activerecord.backend.impl.firebird.expression.column_types import (
             FirebirdColumnDefinition,
         )
 

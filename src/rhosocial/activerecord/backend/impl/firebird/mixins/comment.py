@@ -28,10 +28,10 @@ from rhosocial.activerecord.backend.expression.objects import (
     Trigger,
 )
 
-from ..expression.comment import FirebirdCommentObjectType
+from ..expression.statements import FirebirdCommentObjectType
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.comment import FirebirdCommentOnStatement
+    from ..expression.statements import FirebirdCommentOnStatement
 
 
 class FirebirdCommentMixin:

@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/exception.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/exception.py
 """Firebird EXCEPTION statement expressions.
 
 An EXCEPTION is a user-defined error message that can be raised from PSQL
@@ -9,7 +9,7 @@ method, following the Expression-Dialect separation pattern.
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

@@ -1,10 +1,10 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/domain.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/domain.py
 """Firebird DOMAIN statement expressions."""
 
 from enum import Enum
 from typing import Any, Optional, Sequence, Set, TYPE_CHECKING, Union
 
-from rhosocial.activerecord.backend.expression.bases import SQLPredicate
+from rhosocial.activerecord.backend.expression.bases.bases import SQLPredicate
 from rhosocial.activerecord.backend.expression.objects import Domain
 from rhosocial.activerecord.backend.expression.operators import RawSQLPredicate
 from rhosocial.activerecord.backend.expression.statements.ddl_domain import (
@@ -23,7 +23,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_domain import (
 )
 from rhosocial.activerecord.backend.expression.types import DataType
 
-from ..types import (
+from ...types.types import (
     _normalize_firebird_data_type_name,
     _parse_firebird_data_type_name,
 )

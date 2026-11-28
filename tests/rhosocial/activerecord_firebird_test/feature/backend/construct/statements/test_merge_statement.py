@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     MergeStatement,
 )
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.dml import (
+from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
     FirebirdUpdateOrInsertStatement,
 )
 from rhosocial.activerecord.backend.impl.firebird.mixins.dml import FirebirdDMLOperationMixin

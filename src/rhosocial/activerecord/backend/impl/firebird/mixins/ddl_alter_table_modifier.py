@@ -32,7 +32,7 @@ from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ..expression.alter_table import (
+    from ..expression.operators import (
         FirebirdDropIdentityAction,
         FirebirdRestartIdentityAction,
         FirebirdSetGeneratedAction,
@@ -201,7 +201,7 @@ class FirebirdAlterTableModifierMixin:
         Raises:
             UnsupportedFeatureError: If the dialect refuses a data-type change.
         """
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+        from rhosocial.activerecord.backend.expression.statements import (
             operation_spelling,
         )
 

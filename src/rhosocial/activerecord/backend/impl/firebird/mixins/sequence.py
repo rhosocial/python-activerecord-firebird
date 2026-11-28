@@ -16,8 +16,9 @@ from rhosocial.activerecord.backend.expression.objects import Sequence
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_sequence import CreateSequenceStatement
-    from ..expression.generator import FirebirdGenIdExpression, FirebirdNextValueForExpression
+    from rhosocial.activerecord.backend.expression.statements import CreateSequenceStatement
+    from ..expression.functions import FirebirdGenIdExpression
+    from ..expression.value_types import FirebirdNextValueForExpression
 
 
 class FirebirdSequenceMixin:
@@ -162,7 +163,7 @@ class FirebirdSequenceMixin:
         # ``use_generator`` belongs to this backend's own derived statement;
         # the generic node declares no such field, so the kind decides
         # whether the question exists, then the field is read.
-        from ..expression.ddl.sequence import FirebirdCreateSequenceStatement
+        from ..expression.statements.ddl.sequence import FirebirdCreateSequenceStatement
 
         use_generator = (
             isinstance(expr, FirebirdCreateSequenceStatement) and expr.use_generator

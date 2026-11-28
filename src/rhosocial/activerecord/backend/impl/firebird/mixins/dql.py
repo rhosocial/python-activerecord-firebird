@@ -7,7 +7,7 @@ from .version_boundaries import _norm_version
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.query_parts import LimitOffsetClause
-    from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
+    from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 
 class FirebirdDQLMixin:

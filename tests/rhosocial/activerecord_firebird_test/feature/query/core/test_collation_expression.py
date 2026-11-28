@@ -7,7 +7,7 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import Column, Parameter
-from rhosocial.activerecord.backend.expression.collation import collate
+from rhosocial.activerecord.backend.expression.functions.collation import collate
 from rhosocial.activerecord.backend.impl.firebird.collation import FirebirdCollation
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 

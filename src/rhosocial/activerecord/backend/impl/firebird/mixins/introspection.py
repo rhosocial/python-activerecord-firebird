@@ -23,11 +23,9 @@ throughout:
 from typing import Any, List, Optional, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import (
-    CastExpression,
-    Column,
-    Subquery,
-)
+from rhosocial.activerecord.backend.expression.functions import CastExpression
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.sources import Subquery
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.introspection.types import ProfileSource
 
@@ -1700,14 +1698,14 @@ class FirebirdIntrospectionMixin:
     def _profile_label(self, text: Optional[str], alias: str):
         """A constant label as a named projection.
 
-        A :class:`~...expression.core.Parameter` is deliberately unaliasable -- a
+        A :class:`~...expression.value_types.parameter.Parameter` is deliberately unaliasable -- a
         value has nothing to name -- so the constant is cast to ``VARCHAR``, the
         smallest node that carries a result name. ``None`` is the same node
         holding SQL ``NULL``, which projects an absent figure without inventing
         one. ``VARCHAR`` rather than ``CHAR``: Firebird blank-pads ``CHAR``, and
         a padded label is a different string.
         """
-        from rhosocial.activerecord.backend.expression.types.string import VarCharType
+        from rhosocial.activerecord.backend.expression.types import VarCharType
 
         width = len(text) if text is not None else 1
         return CastExpression(
@@ -1737,7 +1735,7 @@ class FirebirdIntrospectionMixin:
             IsNullPredicate,
             SumFunction,
         )
-        from rhosocial.activerecord.backend.expression.types.string import VarCharType
+        from rhosocial.activerecord.backend.expression.types import VarCharType
 
         column = Column(self, column_name)
         slots: List[Any] = [

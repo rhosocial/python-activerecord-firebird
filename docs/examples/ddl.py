@@ -15,13 +15,11 @@ from typing import ClassVar, Optional
 
 from rhosocial.activerecord.backend.impl.firebird.backend import FirebirdBackend
 from rhosocial.activerecord.backend.impl.firebird.config import FirebirdConnectionConfig
-from rhosocial.activerecord.backend.impl.firebird.expression.ddl.routine import (
+from rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.routine import (
     FirebirdCreateProcedureStatement,
 )
-from rhosocial.activerecord.backend.impl.firebird.expression.generator import (
-    GenIdExpression,
-    NextValueForExpression,
-)
+from rhosocial.activerecord.backend.impl.firebird.expression.functions import GenIdExpression
+from rhosocial.activerecord.backend.impl.firebird.expression.value_types import NextValueForExpression
 from rhosocial.activerecord.backend.impl.firebird.types import FirebirdDomainType
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.model import ActiveRecord

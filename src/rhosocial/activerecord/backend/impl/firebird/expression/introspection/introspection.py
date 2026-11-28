@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/introspection.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/introspection/introspection.py
 """Firebird's own introspection questions.
 
 The core statement classes cover the catalogue questions every backend asks:
@@ -33,7 +33,7 @@ Three families are deliberately absent:
 
 from typing import TYPE_CHECKING, Optional, Sequence
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.introspection import (
     ColumnDataProfileQueryStatement,
 )

@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/blob.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/blob.py
 """Firebird BLOB column and literal expressions.
 
 ``FirebirdBlobColumnExpression`` generates a ``BLOB SUB_TYPE …`` column definition
@@ -8,7 +8,7 @@ for DML (``X'…'``).
 
 from typing import TYPE_CHECKING, Any, Optional
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -66,7 +66,7 @@ class FirebirdBlobLiteralExpression(BaseExpression):
                     f"blob value must be bytes or a value node, got "
                     f"{type(value).__name__}"
                 )
-            from rhosocial.activerecord.backend.expression.core import Parameter
+            from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 
             self.value = Parameter(dialect, value, inline=True)
         self.sub_type = sub_type

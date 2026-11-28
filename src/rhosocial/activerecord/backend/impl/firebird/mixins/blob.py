@@ -4,7 +4,8 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.blob import FirebirdBlobColumnExpression, FirebirdBlobLiteralExpression
+    from ..expression.column_types import FirebirdBlobColumnExpression
+    from ..expression.value_types import FirebirdBlobLiteralExpression
 
 
 class FirebirdBlobMixin:

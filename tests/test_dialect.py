@@ -161,7 +161,9 @@ class TestFirebirdDialectTransaction:
 
     def test_format_set_transaction(self, dialect):
         from rhosocial.activerecord.backend.transaction import IsolationLevel, TransactionMode
-        from rhosocial.activerecord.backend.expression.transaction import SetTransactionStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import (
+            SetTransactionStatement,
+        )
 
         expr = SetTransactionStatement(
             dialect,

@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/user.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/user.py
 """Firebird USER management statement expressions.
 
 SQL user management (``CREATE USER`` / ``ALTER USER`` / ``DROP USER``) was
@@ -10,7 +10,7 @@ separation pattern.
 
 from typing import TYPE_CHECKING, Optional
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

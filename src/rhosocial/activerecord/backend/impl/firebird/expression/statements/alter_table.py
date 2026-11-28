@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/alter_table.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/alter_table.py
 """Firebird-specific ALTER TABLE ALTER COLUMN action expressions.
 
 These action classes extend the core ``AlterTableAction`` hierarchy so the

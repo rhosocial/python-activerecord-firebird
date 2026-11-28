@@ -15,7 +15,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import (
     UnsupportedFeatureError,
 )
 from rhosocial.activerecord.backend.expression import Column
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTableStatement,

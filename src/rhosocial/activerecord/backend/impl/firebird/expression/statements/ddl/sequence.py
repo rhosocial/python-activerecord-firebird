@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl/sequence.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/sequence.py
 """Firebird's CREATE SEQUENCE statement with the legacy GENERATOR spelling.
 
 Firebird 3.0 renamed ``GENERATOR`` to ``SEQUENCE`` and kept the old word as a

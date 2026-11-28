@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/execute_statement.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/execute_statement.py
 """Firebird EXECUTE STATEMENT expression.
 
 ``EXECUTE STATEMENT`` runs dynamic SQL inside PSQL.  The bare form has
@@ -14,7 +14,7 @@ Bound values for the dynamic statement are supplied via ``params``.
 
 from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Union
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase

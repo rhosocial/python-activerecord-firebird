@@ -6,7 +6,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.expression.objects import Table, Trigger
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_trigger import CreateTriggerStatement
+    from rhosocial.activerecord.backend.expression.statements import CreateTriggerStatement
 
 
 class FirebirdTriggerMixin:
