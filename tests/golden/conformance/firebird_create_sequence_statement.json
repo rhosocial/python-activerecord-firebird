@@ -1,0 +1,1 @@
+{"kind":"firebird_create_sequence_statement","params":{"sequence":null,"if_not_exists":false,"start":null,"increment":null,"minvalue":null,"maxvalue":null,"cycle":false,"no_cycle":false,"cache":null,"no_cache":false,"order":false,"no_order":false,"owned_by":null,"use_generator":false}}
