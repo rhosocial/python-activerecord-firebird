@@ -415,7 +415,8 @@ class FirebirdDialect(
         return self.version_at_least((3, 0, 0))
 
     def supports_window_frame_clause(self) -> bool:
-        return self.version_at_least((3, 0, 0))
+        """Firebird 3 has window functions but no ROWS/RANGE frame clause."""
+        return self.version_at_least((4, 0, 0))
 
     def supports_merge_statement(self) -> bool:
         return True
