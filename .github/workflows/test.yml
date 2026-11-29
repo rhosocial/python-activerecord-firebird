@@ -92,7 +92,9 @@ jobs:
           # the same as 5/6; only the version tag and port differ. FB3 refuses
           # window frame clauses, so those tests gate on
           # supports_window_frame_clause rather than the window-function switch.
-          - { python-version: '3.10', firebird-version: '3', port: 3055, os: ubuntu-24.04 }
+          # firebird-driver 2.x requires Python >=3.11, so the FB3 leg uses
+          # 3.11 rather than the oldest available interpreter.
+          - { python-version: '3.11', firebird-version: '3', port: 3055, os: ubuntu-24.04 }
           - { python-version: '3.12', firebird-version: '4', port: 3056, os: ubuntu-24.04 }
           - { python-version: '3.11', firebird-version: '5', port: 3050, os: ubuntu-24.04 }
           - { python-version: '3.12', firebird-version: '6-snapshot', port: 3051, os: ubuntu-24.04 }
