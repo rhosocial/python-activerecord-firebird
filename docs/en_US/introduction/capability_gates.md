@@ -43,6 +43,11 @@ Introspection has its own probe set, described in detail in
 - `supports_table_storage_introspection()` answers `False` unconditionally
   (per-table storage is `gstat` output, not a catalogue question);
 - `supports_publication_introspection()` answers `True` from Firebird 4.0.0;
+- inside the DDL layer, window frame clauses, `GENERATED ALWAYS AS IDENTITY`,
+  `INCREMENT BY`, and the `RDB$SQL_SECURITY` / `RDB$SYSTEM_PRIVILEGES` catalogue
+  columns are version-gated at 4.0 — Firebird 3 has the feature family but not
+  that specific spelling, and the dialect declines it by name rather than
+  emitting SQL the server rejects;
 - the four operational families (`unused-indexes`, `table-stats`, `runtime`,
   `index-stats`), DDL extraction, object dependencies, partitions and extensions
   remain `False`.

@@ -349,7 +349,7 @@ This backend's live suite runs against real Firebird servers in CI, not against 
 
 Two limits on that claim:
 
-- The matrix has no Firebird 4 or earlier leg, so the `publications` gate's `False` branch is pinned by unit tests against a simulated version rather than exercised against a pre-4 server. Its `True` branch runs live on both legs, which are newer than 4.
+- The matrix includes Firebird 3 and 4 legs alongside 5 and 6-snapshot, so the `publications` gate is exercised on both sides: on 3.x the probe answers `False` and the CLI exits 2, while on 4 and later it runs live. The 3.x leg also proves the version-gated catalogue columns (`RDB$SQL_SECURITY`, `RDB$SYSTEM_PRIVILEGES`) are omitted rather than queried and rejected.
 - The families this backend declines are not exercised against a server at all: there is no statement to run. Their correctness is the `False` itself, and the CLI tests pin the refusal.
 
 ## Version and Availability Floors
