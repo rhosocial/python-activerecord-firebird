@@ -1133,10 +1133,16 @@ class FirebirdIntrospectionMixin:
             column(self, "RDB$OWNER_NAME", alias="OWNER_NAME"),
             column(self, "RDB$VALID_BLR", alias="VALID_BLR"),
             column(self, "RDB$PRIVATE_FLAG", alias="PRIVATE_FLAG"),
-            column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"),
-            column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
-            column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
         ]
+        # RDB$SQL_SECURITY was added to RDB$PROCEDURES in Firebird 4.0.
+        if self.version_at_least((4, 0, 0)):
+            projections.append(column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"))
+        projections.extend(
+            [
+                column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
+                column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
+            ]
+        )
         if params.get("include_source", False):
             projections.append(
                 column(self, "RDB$PROCEDURE_SOURCE", alias="PROCEDURE_SOURCE")
@@ -1232,10 +1238,16 @@ class FirebirdIntrospectionMixin:
             column(self, "RDB$MODULE_NAME", alias="MODULE_NAME"),
             column(self, "RDB$ENTRYPOINT", alias="ENTRYPOINT"),
             column(self, "RDB$PRIVATE_FLAG", alias="PRIVATE_FLAG"),
-            column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"),
-            column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
-            column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
         ]
+        # RDB$SQL_SECURITY was added to RDB$FUNCTIONS in Firebird 4.0.
+        if self.version_at_least((4, 0, 0)):
+            projections.append(column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"))
+        projections.extend(
+            [
+                column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
+                column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
+            ]
+        )
         if params.get("include_source", False):
             projections.append(
                 column(self, "RDB$FUNCTION_SOURCE", alias="FUNCTION_SOURCE")
@@ -1395,15 +1407,24 @@ class FirebirdIntrospectionMixin:
                     literal(self, 0, inline=True),
                 )
             )
-        return select_sql(
-            self,
+        projections = [
+            column(self, "RDB$ROLE_NAME", alias="ROLE_NAME"),
+            column(self, "RDB$OWNER_NAME", alias="OWNER_NAME"),
+        ]
+        # RDB$SYSTEM_PRIVILEGES is a Firebird 4.0 addition to RDB$ROLES.
+        if self.version_at_least((4, 0, 0)):
+            projections.append(
+                column(self, "RDB$SYSTEM_PRIVILEGES", alias="SYSTEM_PRIVILEGES")
+            )
+        projections.extend(
             [
-                column(self, "RDB$ROLE_NAME", alias="ROLE_NAME"),
-                column(self, "RDB$OWNER_NAME", alias="OWNER_NAME"),
-                column(self, "RDB$SYSTEM_PRIVILEGES", alias="SYSTEM_PRIVILEGES"),
                 column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
                 column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
-            ],
+            ]
+        )
+        return select_sql(
+            self,
+            projections,
             from_=relation(self, "RDB$ROLES"),
             where=conjunction(self, *conditions) if conditions else None,
             order_by=[column(self, "RDB$ROLE_NAME")],
