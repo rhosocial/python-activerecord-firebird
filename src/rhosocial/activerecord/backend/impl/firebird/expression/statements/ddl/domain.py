@@ -6,6 +6,10 @@ from typing import Any, Optional, Sequence, Set, TYPE_CHECKING, Union
 
 from rhosocial.activerecord.backend.expression.bases.bases import SQLPredicate
 from rhosocial.activerecord.backend.expression.objects import Domain
+
+# 安全警示（显式边界）：下面的节点承载调用方担保的 CHECK 文本，原样嵌入 SQL，
+# 无能力门与序列化往返。它只用于兼容旧的字符串 `check=` API；库内不构造文本，
+# 新代码应优先用 `checks=` 传类型化的 DomainCheckConstraint。
 from rhosocial.activerecord.backend.expression.operators import RawSQLPredicate
 from rhosocial.activerecord.backend.expression.statements.ddl_domain import (
     AddDomainCheckAction,
@@ -118,6 +122,11 @@ def _legacy_check(
     dialect: "SQLDialectBase",
     check: str,
 ) -> DomainCheckConstraint:
+    """Compatibility boundary for the caller-supplied CHECK string.
+
+    Unsafe by design: the text is embedded verbatim. Prefer the ``checks=``
+    path with a typed ``DomainCheckConstraint`` / ``ComparisonPredicate``.
+    """
     if not isinstance(check, str):
         raise TypeError(f"check must be a string, got {type(check).__name__}")
     if not check.strip():
@@ -144,6 +153,8 @@ def _coalesce_checks(
     condition = check_items[0].condition
     if (
         check_items[0].name is not None
+        # 只在调用方同时给 check= 与 checks= 时比对“是否同一个字符串承诺”，
+        # 不是拒绝调用方实例的类型门；类型化 checks 单独使用时不进入此分支。
         or not isinstance(condition, RawSQLPredicate)
         or condition.expression != check
         or condition.params

@@ -561,11 +561,11 @@ class TestReturningBranches:
     def test_insert_returning_snapshot(self, dialect):
         insert = InsertStatement(
             dialect, Table(dialect, "users"),
-            ValuesSource(dialect, [[E.RawSQL(dialect, "?")]]),
+            ValuesSource(dialect, [[E.Parameter(dialect, "Bob")]]),
             columns=["name"],
             returning=ReturningClause(dialect, expressions=[E.Column(dialect, "id"), E.Column(dialect, "name")]),
         )
-        assert insert.to_sql() == ('INSERT INTO "USERS" ("NAME") VALUES (?) RETURNING "ID", "NAME"', ())
+        assert insert.to_sql() == ('INSERT INTO "USERS" ("NAME") VALUES (?) RETURNING "ID", "NAME"', ("Bob",))
 
     def test_insert_without_returning_has_no_clause(self, dialect):
         insert = InsertStatement(
@@ -590,7 +590,7 @@ class TestReturningBranches:
         delete = DeleteStatement(
             dialect, Table(dialect, "users"),
             where=E.ComparisonPredicate(dialect, "=", E.Column(dialect, "id"), E.Parameter(dialect, 7)),
-            returning=ReturningClause(dialect, expressions=[E.RawSQL(dialect, "*")]),
+            returning=ReturningClause(dialect, expressions=[E.AllColumnsWildcard(dialect)]),
         )
         assert delete.to_sql() == ('DELETE FROM "USERS" WHERE "ID" = ? RETURNING *', (7,))
 
@@ -611,6 +611,25 @@ class TestReturningBranches:
         assert dialect.supports_returning_insert() is True
         assert dialect.supports_returning_update() is True
         assert dialect.supports_returning_delete() is True
+
+
+def test_returning_star_is_all_columns_wildcard(dialect):
+    delete = DeleteStatement(
+        dialect, Table(dialect, "users"),
+        where=E.ComparisonPredicate(dialect, "=", E.Column(dialect, "id"), E.Parameter(dialect, 7)),
+        returning=ReturningClause(dialect, expressions=[E.AllColumnsWildcard(dialect)]),
+    )
+    assert delete.to_sql() == ('DELETE FROM "USERS" WHERE "ID" = ? RETURNING *', (7,))
+
+
+def test_values_source_parameter_is_bound(dialect):
+    insert = InsertStatement(
+        dialect, Table(dialect, "users"),
+        ValuesSource(dialect, [[E.Parameter(dialect, "Bob")]]),
+        columns=["name"],
+        returning=ReturningClause(dialect, expressions=[E.Column(dialect, "id")]),
+    )
+    assert insert.to_sql()[1] == ("Bob",)
 
 
 class TestSkipLockedBranches:

@@ -9,7 +9,7 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     CreateDomainSupport,
     DropDomainSupport,
 )
-from rhosocial.activerecord.backend.expression import Parameter
+from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.objects import Domain
 from rhosocial.activerecord.backend.expression.statements import (
     AddDomainCheckAction,
@@ -583,3 +583,24 @@ class TestDispatchAndSerialization:
         assert type(dialect).format_alter_domain_statement is FirebirdDomainMixin.format_alter_domain_statement
         assert type(dialect).format_drop_domain_statement is FirebirdDomainMixin.format_drop_domain_statement
         assert type(dialect).format_domain_alter_action is FirebirdDomainMixin.format_domain_alter_action
+
+
+def test_structured_checks_path_uses_typed_predicate(dialect):
+    """首选路径：checks= 传类型化条件，不经过旧的字符串兼容层。"""
+    condition = ComparisonPredicate(dialect, ">", Column(dialect, "VALUE"), Parameter(dialect, 0))
+    check = DomainCheckConstraint(dialect, condition)
+    expr = FirebirdCreateDomainExpression(
+        dialect, Domain(dialect, "positive_int"), IntegerType(dialect), checks=[check]
+    )
+    sql, params = expr.to_sql()
+    assert "CHECK" in sql
+    assert isinstance(expr.checks[0].condition, ComparisonPredicate)
+    assert params == (0,)
+
+
+def test_legacy_check_string_accepted_without_typed_fixture(dialect):
+    """KEEP 行为：调用方给的 CHECK 字符串仍被接受（不新增类型拒绝）。"""
+    expr = FirebirdCreateDomainExpression(
+        dialect, Domain(dialect, "positive_int"), IntegerType(dialect), check="VALUE > 0"
+    )
+    assert "VALUE > 0" in expr.to_sql()[0]
