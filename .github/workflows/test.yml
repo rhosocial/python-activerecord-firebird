@@ -81,7 +81,7 @@ jobs:
           python -m pytest tests/rhosocial/activerecord_firebird_test/feature/rules -q -p no:warnings
 
   test:
-    name: Python ${{ matrix.python-version }} / Firebird ${{ matrix.firebird-version }}
+    name: Run tests with Python ${{ matrix.python-version }} / Firebird ${{ matrix.firebird-version }}
     needs: rules
     runs-on: ${{ matrix.os }}
     strategy:
@@ -213,12 +213,22 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          python -m pytest tests/ --tb=short -x -n auto --dist=loadgroup --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_firebird_test/feature/rules
+          python -m pytest tests/ --tb=short -x -n auto --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.firebird --cov-branch --cov-report=xml:coverage-py${{ matrix.python-version }}-fb${{ matrix.firebird-version }}.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_firebird_test/feature/rules
 
-      # Coverage is pinned to the 3.14 / 6-snapshot combination to keep the
-      # emulator cost bounded. The 3.15 leg added above is a compatibility
-      # gate only and is deliberately excluded here: the guard pins
-      # python-version to 3.14, so it still selects exactly one leg.
+      - name: Upload coverage to Codecov (main suite)
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-py${{ matrix.python-version }}-fb${{ matrix.firebird-version }}.xml
+          flags: unittests,python-${{ matrix.python-version }},firebird-${{ matrix.firebird-version }}
+          name: codecov-firebird-main-${{ matrix.python-version }}-${{ matrix.firebird-version }}
+          fail_ci_if_error: true
+
+      # XML coverage is collected on every matrix leg above. The readable
+      # term-missing gate report below stays pinned to the 3.14 / 6-snapshot
+      # combination to keep the emulator cost bounded: the 3.15 leg is a
+      # compatibility gate only, and the guard pins python-version to 3.14,
+      # so the gate still selects exactly one leg.
       - name: Run tests with coverage (3.14 + 6-snapshot only)
         if: matrix.python-version == '3.14' && matrix.firebird-version == '6-snapshot'
         run: |
@@ -227,16 +237,16 @@ jobs:
           # from the job log: without it the only statement of what is uncovered
           # is the XML Codecov consumes, and its per-file report is not reachable
           # from a pull request without a browser.
-          python -m pytest tests/ --tb=short -n auto --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.firebird --cov-branch --cov-report=xml --cov-report=term-missing:skip-covered --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_firebird_test/feature/rules
+          python -m pytest tests/ --tb=short -n auto --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.firebird --cov-branch --cov-report=xml:coverage-gate-py${{ matrix.python-version }}-fb${{ matrix.firebird-version }}.xml --cov-report=term-missing:skip-covered --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_firebird_test/feature/rules
 
-      - name: Upload coverage to Codecov
+      - name: Upload coverage to Codecov (gate report)
         if: matrix.python-version == '3.14' && matrix.firebird-version == '6-snapshot'
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-gate-py${{ matrix.python-version }}-fb${{ matrix.firebird-version }}.xml
           flags: unittests,python-${{ matrix.python-version }},firebird-${{ matrix.firebird-version }}
-          name: codecov-firebird-${{ matrix.python-version }}-${{ matrix.firebird-version }}
+          name: codecov-firebird-gate-${{ matrix.python-version }}-${{ matrix.firebird-version }}
           fail_ci_if_error: true
 
       # The report itself, kept with the run. Codecov answers "is the gate met"
@@ -247,7 +257,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-firebird-${{ matrix.python-version }}-${{ matrix.firebird-version }}
-          path: coverage.xml
+          path: coverage-gate-py${{ matrix.python-version }}-fb${{ matrix.firebird-version }}.xml
           if-no-files-found: error
 
   benchmark-firebird:
