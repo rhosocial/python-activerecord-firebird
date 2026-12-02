@@ -27,24 +27,20 @@ from typing import Optional
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.firebird.cli import introspect as introspect_cli
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.cli.introspect import (
     INTROSPECT_TYPES,
     _TYPE_CAPABILITIES,
 )
-from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnDataProfile,
     ColumnValueFrequency,
     JoinCoverage,
 )
 
-
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
 
 #: The eight families this change wires, and the switch that gates each.
 #: The dialect declares four of them; the rest it declines, and the

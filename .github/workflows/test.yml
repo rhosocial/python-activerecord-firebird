@@ -80,6 +80,15 @@ jobs:
           export PYTHONPATH=src:tests
           python -m pytest tests/rhosocial/activerecord_firebird_test/feature/rules -q -p no:warnings
 
+      # rich is not in requirements-dev.txt, so the ordinary suite never renders
+      # anything. This job has no server, and the smoke module stubs the backend,
+      # so installing rich here is what executes the rendering path in CI.
+      - name: Rich rendering smoke
+        run: |
+          python -m pip install rich
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_firebird_test/feature/backend/construct/cli/test_cli_rich_smoke.py -q -p no:warnings
+
   test:
     name: Run tests with Python ${{ matrix.python-version }} / Firebird ${{ matrix.firebird-version }}
     needs: rules

@@ -10,27 +10,11 @@ import asyncio
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird.cli import introspect as introspect_mod
 from rhosocial.activerecord.backend.impl.firebird.cli.introspect import INTROSPECT_TYPES
-from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
-
-
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-requires_rich = pytest.mark.skipif(
-    not RICH_AVAILABLE,
-    reason="rich is not installed, so there is no rich renderer to smoke-test",
-)
-
-_RICH_BOX_MARKS = ("┌", "╭", "┏", "+")
-
-
-def assert_rich_rendered(out):
-    assert any(mark in out for mark in _RICH_BOX_MARKS), out
 
 
 def parse_introspect_args(argv):
@@ -600,18 +584,3 @@ class TestIntrospectErrorPaths:
         assert excinfo.value.code == 1
         assert "Error during introspection" in capsys.readouterr().err
 
-class TestRichRendering:
-    """Style only: an introspection table reached the console.
-
-    Nothing here reads the payload; the content is asserted in the no-rich
-    run. This keeps the with-rich run from being green by skipping.
-    """
-
-    @requires_rich
-    def test_columns_render_a_table(self, monkeypatch, capsys):
-        monkeypatch.setattr(introspect_mod, "FirebirdBackend", FakeBackend)
-        args = parse_introspect_args([
-            "introspect", "columns", "USERS", "--database", "/tmp/x.fdb",
-        ])
-        introspect_mod.handle(args)
-        assert_rich_rendered(capsys.readouterr().out)

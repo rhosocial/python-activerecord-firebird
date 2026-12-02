@@ -9,8 +9,8 @@ resolution are asserted through capsys.
 
 Content assertions belong to the no-rich run: without ``rich`` the default
 ``table`` format is JSON, and that is the deliverable these tests describe.
-With ``rich`` the same commands render a table, so those tests skip there and
-only the style smoke tests at the end of this file run.
+With ``rich`` the same commands render a table, so those tests skip there; the
+style-only probes are in ``test_cli_rich_smoke.py``.
 """
 import argparse
 import asyncio
@@ -20,32 +20,14 @@ import sys
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird import backend as firebird_backend_mod
 from rhosocial.activerecord.backend.impl.firebird.cli import info as info_mod
-from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.firebird.cli import query as query_mod
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.result import QueryResult
-
-
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-requires_rich = pytest.mark.skipif(
-    not RICH_AVAILABLE,
-    reason="rich is not installed, so there is no rich renderer to smoke-test",
-)
-
-#: What a rich table or panel leaves behind. Panels use rounded corners, tables
-#: square ones; ``+`` covers the ``--rich-ascii`` borders.
-_RICH_BOX_MARKS = ("┌", "╭", "┏", "+")
-
-
-def assert_rich_rendered(out):
-    assert any(mark in out for mark in _RICH_BOX_MARKS), out
 
 
 def parse_args(module, argv):
@@ -223,6 +205,30 @@ class TestInfoHandle:
         assert "firebird:unsupported" not in surface["groups"]
         for group in surface["specific_groups"]:
             assert surface["groups"][group]["members"] > 0
+
+    def test_vv_json_carries_the_member_detail(self, capsys):
+        """``-vv`` asks ``describe_dialect`` for the diagnostic view."""
+        args = parse_args(info_mod, ["info", "-o", "json", "-vv"])
+        info_mod.handle(args)
+        surface = json.loads(capsys.readouterr().out)["capability_surface"]
+        detailed = [
+            group for group in surface["groups"].values() if group.get("member_detail")
+        ]
+        assert detailed, "info -vv did not ask for member detail"
+        detail = detailed[0]["member_detail"]
+        assert detail
+        assert set(next(iter(detail.values()))) == {
+            "role", "value", "support", "provider", "signature", "error",
+        }
+
+    def test_default_json_is_a_summary_without_member_detail(self, capsys):
+        """The default payload stays small; the detail is a diagnostic view."""
+        args = parse_args(info_mod, ["info", "-o", "json"])
+        info_mod.handle(args)
+        surface = json.loads(capsys.readouterr().out)["capability_surface"]
+        assert not any(
+            "member_detail" in group for group in surface["groups"].values()
+        )
 
     @no_rich
     def test_connected_run_uses_backend_dialect(self, monkeypatch, capsys):
@@ -527,28 +533,3 @@ class TestQueryErrorPaths:
             query_mod.handle(args)
         assert excinfo.value.code == 1
 
-
-class TestRichRendering:
-    """Style only: rich reached the console for ``info`` and ``query``.
-
-    Nothing here asserts what the output says; the content is covered in the
-    no-rich run. These exist so the with-rich run is not green by skipping.
-    """
-
-    @requires_rich
-    def test_info_renders_the_rich_report(self, capsys):
-        args = parse_args(info_mod, ["info"])
-        info_mod.handle(args)
-        out = capsys.readouterr().out
-        # The info report is line-oriented rather than a table, so the rich
-        # branch shows as its heading and its progress bars, not as a box.
-        # No assertion here reads a value; only that the styled report ran.
-        assert "Firebird Environment Information" in out
-        assert "###" in out
-
-    @requires_rich
-    def test_query_renders_a_table(self, monkeypatch, capsys):
-        install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}], affected_rows=1))
-        args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
-        query_mod.handle(args)
-        assert_rich_rendered(capsys.readouterr().out)

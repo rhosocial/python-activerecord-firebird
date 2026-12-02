@@ -14,27 +14,11 @@ from enum import Enum
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird.cli import status as status_mod
-from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.firebird.cli.status import STATUS_TYPES
-
-
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-requires_rich = pytest.mark.skipif(
-    not RICH_AVAILABLE,
-    reason="rich is not installed, so there is no rich renderer to smoke-test",
-)
-
-_RICH_BOX_MARKS = ("┌", "╭", "┏", "+")
-
-
-def assert_rich_rendered(out):
-    assert any(mark in out for mark in _RICH_BOX_MARKS), out
 
 
 def parse_status_args(argv):
@@ -441,16 +425,3 @@ class TestStatusHelpers:
         assert s((Color.RED, 7)) == ["red", 7]
         assert s(object()) != ""
 
-class TestRichRendering:
-    """Style only: a status table reached the console.
-
-    Nothing here reads the payload; the content is asserted in the no-rich
-    run. This keeps the with-rich run from being green by skipping.
-    """
-
-    @requires_rich
-    def test_status_renders_a_table(self, monkeypatch, capsys):
-        monkeypatch.setattr(status_mod, "FirebirdBackend", FakeBackend)
-        args = parse_status_args(["status", "config", "--database", "/tmp/x.fdb"])
-        status_mod.handle(args)
-        assert_rich_rendered(capsys.readouterr().out)

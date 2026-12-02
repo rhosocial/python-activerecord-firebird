@@ -310,7 +310,13 @@ def handle(args):
         "protocols": capabilities,
         # Group-level answer from the shared renderer: which capability groups
         # this dialect answers and how far each sits from the shared vocabulary.
-        "capability_surface": describe_dialect(dialect),
+        #
+        # Member detail is requested only at -vv: it repeats a class name per
+        # member and dominates the payload, so a casual `-o json` should not
+        # carry it, while -vv keeps the diagnostic view.
+        "capability_surface": describe_dialect(
+            dialect, include_member_detail=getattr(args, "verbose", 0) >= 2
+        ),
     }
 
     if args.output == "json":
