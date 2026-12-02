@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 
 class FirebirdExceptionMixin:
 
+    #: This module aggregates exception DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_exception(self) -> bool:
         """Whether EXCEPTION statements are supported (Firebird 2.5+)."""
         return self.version_at_least((2, 5, 0))

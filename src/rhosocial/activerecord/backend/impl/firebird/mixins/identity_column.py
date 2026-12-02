@@ -21,10 +21,26 @@ than rendered.
 """
 
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 
 class FirebirdIdentityColumnMixin:
     """Firebird's answers to the core identity / auto-increment probes."""
+
+    #: The identity clause is one capability: the existing one-check validator
+    #: (used by the shared formatter) is the gate, declared here beside Firebird's
+    #: measured answers.
+    __capability_gate__ = "validate_identity_clause"
+
+    def validate_identity_clause(self, expr: object) -> bool:
+        """One check: Firebird accepts a ``GENERATED ... AS IDENTITY`` column."""
+        if not self.supports_identity_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "IDENTITY column",
+                f"{self.name} does not support IDENTITY columns.",
+            )
+        return True
 
     def supports_identity_column(self) -> bool:
         """Whether Firebird accepts ``GENERATED ... AS IDENTITY``.

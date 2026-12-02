@@ -4,6 +4,10 @@
 
 class FirebirdCTEMixin:
 
+    #: No group-level master gate: basic, recursive and materialized CTEs are
+    #: three separate questions, each answered by its own probe.
+    __capability_gate__ = False
+
     def supports_basic_cte(self) -> bool:
         return self.version_at_least((3, 0, 0))
 

@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 
 class FirebirdSequenceMixin:
 
+    #: No group-level master gate: CREATE/DROP/ALTER and each option have their
+    #: own probes, and GEN_ID predates the SEQUENCE spelling the master probe gates.
+    __capability_gate__ = False
+
     def supports_generator_introspection(self) -> bool:
         """Firebird answers for its generators from ``RDB$GENERATORS``.
 

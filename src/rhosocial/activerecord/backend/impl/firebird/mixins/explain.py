@@ -21,6 +21,9 @@ class FirebirdExplainMixin:
     silently dropped.
     """
 
+    #: No group-level master gate: each EXPLAIN option probe answers its own question.
+    __capability_gate__ = False
+
     def supports_explain_plan(self) -> bool:
         # ``EXPLAIN PLAN FOR`` is an isql client command, not a valid DSQL
         # statement. Firebird's engine rejects it with SQLSTATE -104 "Token

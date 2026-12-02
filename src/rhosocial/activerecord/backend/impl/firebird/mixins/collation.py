@@ -13,6 +13,10 @@ if TYPE_CHECKING:
 
 class FirebirdCollationMixin:
 
+    #: No group-level master gate: the format hook is a spelling contract and
+    #: the name validator answers its own question.
+    __capability_gate__ = False
+
     def supports_collate_expression(self) -> bool:
         """Firebird supports expression-level COLLATE."""
         return True

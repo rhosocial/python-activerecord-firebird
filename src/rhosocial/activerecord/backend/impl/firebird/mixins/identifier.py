@@ -4,6 +4,9 @@
 
 class FirebirdIdentifierMixin:
 
+    #: No group-level master gate: this is one naming hook, not a capability question.
+    __capability_gate__ = False
+
     def format_identifier(self, identifier: str, need_quote: bool = True) -> str:
         """Format identifier using Firebird's double-quote quoting.
 

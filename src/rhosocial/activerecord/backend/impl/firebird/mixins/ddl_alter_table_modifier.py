@@ -44,6 +44,9 @@ if TYPE_CHECKING:  # pragma: no cover
 class FirebirdAlterTableModifierMixin:
     """Guards ALTER TABLE modifiers and renders identity ALTER COLUMN clauses."""
 
+    #: This module aggregates ALTER TABLE action kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_add_column_if_not_exists(self) -> bool:
         return False
 

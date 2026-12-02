@@ -12,6 +12,9 @@ if TYPE_CHECKING:
 
 class FirebirdDQLMixin:
 
+    #: No group-level master gate: fetch-with-ties and null ordering are separate questions.
+    __capability_gate__ = False
+
     def supports_fetch_with_ties(self) -> bool:
         """Firebird does not support FETCH ... WITH TIES."""
         return False

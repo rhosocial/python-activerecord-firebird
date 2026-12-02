@@ -4,6 +4,9 @@
 
 class FirebirdGeneratedColumnMixin:
 
+    #: No group-level master gate: each generated-column question has its own probe.
+    __capability_gate__ = False
+
     def supports_generated_always(self) -> bool:
         return True
 

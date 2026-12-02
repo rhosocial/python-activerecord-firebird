@@ -20,5 +20,8 @@ _SUGGESTION_QUALIFY = "Firebird does not support QUALIFY clause. Use subquery or
 
 class FirebirdUnsupportedQualifyClauseMixin:
 
+    #: No group-level master gate: the QUALIFY answer is this one refusal.
+    __capability_gate__ = False
+
     def format_qualify_clause(self, expr: "QualifyClause") -> Tuple[str, tuple]:
         raise UnsupportedFeatureError(self.name, "QUALIFY clause", _SUGGESTION_QUALIFY)

@@ -95,6 +95,10 @@ class FirebirdIntrospectionMixin:
     expression layer can reach -- did not exist at all.
     """
 
+    #: This module aggregates the introspection query families; it answers no
+    #: single question, so it is a container rather than a group.
+    __capability_kind__ = "container"
+
     # ------------------------------------------------------------------ #
     # Capabilities
     # ------------------------------------------------------------------ #

@@ -53,6 +53,9 @@ class FirebirdLiteralValueMixin:
     and the override wins by that position.
     """
 
+    #: This module aggregates the literal spellings; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_literal(self, expr: Any) -> str:
         """Render *value* as inline SQL text, Firebird's spelling where it
         has one.

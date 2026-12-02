@@ -1,8 +1,20 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/upsert.py
 """Firebird upsert mixin."""
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 
 class FirebirdUpsertMixin:
+
+    #: UPSERT is one capability: the shared formatter gates on this one-check
+    #: validator, which this backend declares beside its answer.
+    __capability_gate__ = True
+
+    def validate_upsert_gate(self, expr: object) -> bool:
+        """One check: UPSERT is supported. Returns True or raises."""
+        if not self.supports_upsert():
+            raise UnsupportedFeatureError(self.name, "UPSERT")
+        return True
 
     def supports_upsert(self) -> bool:
         return True

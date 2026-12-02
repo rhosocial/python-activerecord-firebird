@@ -18,6 +18,7 @@ Firebird SQL dialect features and version support:
 from typing import Any, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins import (
     CollationMixin,
     NamespaceMixin,
@@ -79,9 +80,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     # is deliberately absent: Firebird has no such function (live-verified
     # 2026-10-09), so ``format_repeat_expression`` stays refused on this
     # backend rather than emitting SQL the server rejects.
-    LpadMixin,
-    RpadMixin,
-    TrimMixin,
+    # The three formatters themselves are declared on FirebirdExpressionMixin,
+    # so the expression domain owns its whole vocabulary.
 )
 
 from .mixins.version_boundaries import _norm_version
@@ -250,13 +250,11 @@ class FirebirdDialect(
     # three natively -- ``TRIM([where] [what] FROM str)`` where ``what`` is a
     # whole string repeated rather than a character set, and
     # ``LPAD``/``RPAD(str, endlen, padstr)`` (fblangref functions-string) -- so
-    # the shared defaults are the answer here and no override is needed. REPEAT
-    # is deliberately absent: Firebird has no such function (live-verified
-    # 2026-10-09), so ``format_repeat_expression`` stays refused on this
-    # backend rather than emitting SQL the server rejects.
-    LpadMixin,
-    RpadMixin,
-    TrimMixin,
+    # the shared defaults are the answer here. Their formatters are declared on
+    # FirebirdExpressionMixin, which precedes the shared expression mixin.
+    # REPEAT is deliberately absent: Firebird has no such function
+    # (live-verified 2026-10-09), so ``format_repeat_expression`` stays refused
+    # on this backend rather than emitting SQL the server rejects.
     FirebirdIntrospectionMixin, # Must be before IntrospectionMixin
     FirebirdDomainMixin,
     FirebirdExceptionMixin,
@@ -393,6 +391,10 @@ class FirebirdDialect(
     See :mod:`..protocols.namespace` for the full argument.
     """
 
+    #: This class aggregates the dialect's legacy switches; it answers no
+    #: single capability question, so it is a container rather than a group.
+    __capability_kind__ = "container"
+
     def __init__(self, version: Optional[Tuple[int, int, int]] = None):
         super().__init__()
         self._reserved_words = FIREBIRD_RESERVED_WORDS
@@ -416,6 +418,17 @@ class FirebirdDialect(
 
     def supports_transactional_ddl(self) -> bool:
         """Firebird DDL participates in transactions."""
+        return True
+
+    def validate_transactional_ddl_gate(self, expr: object) -> bool:
+        """One check: Firebird's DDL participates in a transaction.
+
+        The protocol pairs the switch with this one-check validator; the
+        dialect answers both because it declares the switch itself rather
+        than composing the shared transactional-DDL mixin.
+        """
+        if not self.supports_transactional_ddl():
+            raise UnsupportedFeatureError(self.name, "transactional DDL")
         return True
 
     def supports_window_functions(self) -> bool:
@@ -496,6 +509,16 @@ class FirebirdDialect(
         # Firebird TIMESTAMP stores only 4 fractional digits (1/10000 s);
         # microseconds beyond that are lost on write.
         return False
+
+    def validate_microsecond_timestamp_gate(self, expr: object) -> bool:
+        """One check: Firebird keeps microsecond timestamp precision.
+
+        It does not: ``TIMESTAMP`` keeps four fractional digits, so the
+        protocol's one-check validator refuses the request by name.
+        """
+        if not self.supports_microsecond_timestamp():
+            raise UnsupportedFeatureError(self.name, "microsecond timestamp")
+        return True
 
     def supports_mon_tables(self) -> bool:
         return True
@@ -801,6 +824,17 @@ class FirebirdDialect(
         older versions have ``GEN_ID`` but not the clause this dialect renders.
         """
         return self.supports_identity_column()
+
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: Firebird assigns the integer primary key.
+
+        The protocol pairs the switch with this one-check validator; the
+        dialect answers both because it declares the switch itself rather
+        than composing the shared database-assigned-column mixin.
+        """
+        if not self.supports_database_assigned_integer_column():
+            raise UnsupportedFeatureError(self.name, "database-assigned integer column")
+        return True
 
     def format_column_nullable_constraint(self, expr: Any) -> Tuple[str, Tuple]:
         """Firebird has no explicit ``NULL`` column constraint (SQLCODE -104).

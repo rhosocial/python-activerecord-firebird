@@ -28,6 +28,9 @@ from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 class FirebirdDomainMixin(DomainMixin):
     """Render Firebird DOMAIN DDL and enforce its version boundaries."""
 
+    #: This module aggregates domain DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     if TYPE_CHECKING:
         version: Optional[Tuple[int, ...]]
 

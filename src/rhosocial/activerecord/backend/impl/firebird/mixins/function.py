@@ -13,6 +13,9 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class FirebirdFunctionMixin:
 
+    #: This module aggregates the function spellings; it answers no single question.
+    __capability_kind__ = "container"
+
     _FIREBIRD_FUNCTION_VERSIONS = {
         "gen_uuid": ((2, 5, 0), None),
         "uuid_to_char": ((3, 0, 0), None),

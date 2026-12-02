@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 
 class FirebirdUserMixin:
 
+    #: This module aggregates user DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_create_user(self) -> bool:
         return self.version_at_least((3, 0, 0))
 

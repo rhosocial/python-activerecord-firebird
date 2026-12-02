@@ -28,6 +28,18 @@ _SUGGESTION_ARRAY = (
 
 class FirebirdArrayMixin:
 
+    #: No group-level master gate: the column-type answer and the expression
+    #: refusal are separate questions this domain answers individually.
+    __capability_gate__ = False
+
+    def supports_array_access(self) -> bool:
+        """Firebird's grammar has no subscript-access node this renderer writes."""
+        return False
+
+    def supports_array_constructor(self) -> bool:
+        """Firebird's grammar has no ``ARRAY[...]`` constructor."""
+        return False
+
     def supports_array_type(self) -> bool:
         """Firebird has array column types, so this is ``True``.
 

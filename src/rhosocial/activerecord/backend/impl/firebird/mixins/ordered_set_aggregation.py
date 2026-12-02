@@ -20,6 +20,9 @@ _SUGGESTION_ORDERED_SET_AGG = (
 
 class FirebirdUnsupportedOrderedSetAggregationMixin:
 
+    #: No group-level master gate: the ordered-set answer is this one refusal.
+    __capability_gate__ = False
+
     def format_ordered_set_aggregation(self, expr: Any) -> Tuple[str, tuple]:
         raise UnsupportedFeatureError(
             self.name, "ordered-set aggregate functions", _SUGGESTION_ORDERED_SET_AGG

@@ -170,6 +170,9 @@ class FirebirdTypeSupportMixin(DataTypeMixin):
     that it cannot, and the declaration is refused.
     """
 
+    #: This module aggregates the data-type table; it answers no single question.
+    __capability_kind__ = "container"
+
     #: Fractional-second digits a Firebird ``TIME``/``TIMESTAMP`` column stores
     #: (language reference §3.4, *Fractions of Seconds*). A declared precision
     #: at or below this is honoured by the column and renders to the bare word;

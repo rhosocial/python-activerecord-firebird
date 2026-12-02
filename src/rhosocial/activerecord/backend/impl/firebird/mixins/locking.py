@@ -16,6 +16,10 @@ if TYPE_CHECKING:
 
 class FirebirdLockingMixin:
 
+    #: No group-level master gate: the FOR UPDATE formatter and its option probes
+    #: answer separate questions, and DQL owns the row-lock switches themselves.
+    __capability_gate__ = False
+
     def supports_for_update(self) -> bool:
         """Row-level FOR UPDATE locking requires Firebird 3.0+."""
         return self.version_at_least((3, 0, 0))

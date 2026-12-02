@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 
 class FirebirdPackageMixin:
 
+    #: This module aggregates package DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_create_package_statement(self, expr: "FirebirdCreatePackageStatement") -> Tuple[str, tuple]:
         """Format CREATE PACKAGE name AS <declarations>."""
         self._check_package_version("CREATE PACKAGE")

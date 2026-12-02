@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
 class FirebirdRoutineMixin:
 
+    #: This module aggregates routine DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_create_procedure_statement(self, expr: "FirebirdCreateProcedureStatement") -> Tuple[str, tuple]:
         """Format CREATE [OR ALTER | RECREATE] PROCEDURE ... AS <body>."""
         self._check_routine_version("CREATE PROCEDURE", (2, 5, 0))

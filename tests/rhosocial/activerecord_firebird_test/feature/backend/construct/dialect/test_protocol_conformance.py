@@ -220,6 +220,15 @@ FIREBIRD_PROTOCOLS = [
     dialect_protocols.PartitionSupport,
     dialect_protocols.QualifyClauseSupport,
     dialect_protocols.ReturningSupport,
+    # The pre-split aggregate above composes these five; each is classified
+    # separately because the core split RETURNING into statement domains plus
+    # an options container, and a dialect is checked against each one.
+    dialect_protocols.ReturningOptionsSupport,
+    dialect_protocols.ReturningInsertSupport,
+    dialect_protocols.ReturningUpdateSupport,
+    dialect_protocols.ReturningDeleteSupport,
+    # The umbrella switch over the four introspection families.
+    dialect_protocols.IntrospectionContainerSupport,
     # The SQL-function catalogue is a suggestion value rather than a switch:
     # ``suggest_functions()`` answers which functions this dialect renders,
     # with the per-name availability built from Firebird's version floors.

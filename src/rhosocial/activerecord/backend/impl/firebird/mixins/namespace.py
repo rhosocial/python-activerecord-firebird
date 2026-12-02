@@ -66,6 +66,10 @@ from rhosocial.activerecord.backend.expression.sources import NamedRelationRef, 
 class FirebirdNamespaceMixin(RelationSourceMixin):
     """Renders Firebird names, and refuses the namespaces Firebird has none of."""
 
+    #: No group-level master gate: the naming hooks are spelling contracts and
+    #: the namespace validators answer their own questions.
+    __capability_gate__ = False
+
     # ------------------------------------------------------------------ #
     # The namespace spelling: exactly one level
     # ------------------------------------------------------------------ #

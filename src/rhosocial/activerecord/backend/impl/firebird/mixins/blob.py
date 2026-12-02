@@ -3,6 +3,8 @@
 
 from typing import Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 if TYPE_CHECKING:
     from ..expression.column_types import FirebirdBlobColumnExpression
     from ..expression.value_types import FirebirdBlobLiteralExpression
@@ -10,7 +12,18 @@ if TYPE_CHECKING:
 
 class FirebirdBlobMixin:
 
+    #: BLOB is one capability: the column/literal spellings are gated on
+    #: ``supports_blob``, and the sub-type probes answer only for their kind.
+    __capability_gate__ = True
+
+    def validate_blob_gate(self, expr: object) -> bool:
+        """One check: BLOB is available. Returns True or raises."""
+        if not self.supports_blob():
+            raise UnsupportedFeatureError(self.name, "BLOB")
+        return True
+
     def format_blob_column_expression(self, expr: "FirebirdBlobColumnExpression") -> Tuple[str, tuple]:
+        self.validate_blob_gate(expr)
         column_name = expr.column_name
         sub_type = expr.sub_type
         segment_size = expr.segment_size
@@ -37,6 +50,7 @@ class FirebirdBlobMixin:
         return True
 
     def format_blob_literal_expression(self, expr: "FirebirdBlobLiteralExpression") -> Tuple[str, tuple]:
+        self.validate_blob_gate(expr)
         # The value is a node; its own rendering is the one place that decides
         # how a value reaches SQL (here: the dialect's inline hex spelling).
         return expr.value.to_sql()

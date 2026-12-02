@@ -140,6 +140,9 @@ class FirebirdConstraintMixin:
     individual docstrings assume.
     """
 
+    #: No group-level master gate: each constraint question has its own probe.
+    __capability_gate__ = False
+
     # ------------------------------------------------------------------
     # Constraint kinds (SQL-86 / SQL-92)
     # ------------------------------------------------------------------

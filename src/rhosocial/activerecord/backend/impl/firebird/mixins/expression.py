@@ -4,6 +4,8 @@
 from typing import Any, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.expression.types import DataType
+from rhosocial.activerecord.backend.dialect.mixins.string_ops import LpadMixin, RpadMixin
+from rhosocial.activerecord.backend.dialect.mixins.trim import TrimMixin
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.functions import (
@@ -13,6 +15,9 @@ if TYPE_CHECKING:
 
 
 class FirebirdExpressionMixin:
+
+    #: No group-level master gate: the expression formatters are spelling contracts.
+    __capability_gate__ = False
 
     _PY_TYPE_TO_FIREBIRD_SQL = {
         int: "INTEGER",
@@ -168,6 +173,24 @@ class FirebirdExpressionMixin:
         if alias:
             sql = f"{sql} AS {self.format_identifier(alias)}"
         return sql, inner_params
+
+    def format_trim_expression(self, expr: "Any") -> Tuple[str, tuple]:
+        """Declare Firebird's TRIM spelling in its own expression domain.
+
+        Firebird spells the standard ``TRIM([where] [what] FROM str)`` form
+        natively, so the shared implementation is the answer; declaring the
+        member here keeps the domain's vocabulary in one class instead of
+        splitting the expression domain across a shared mixin.
+        """
+        return TrimMixin.format_trim_expression(self, expr)
+
+    def format_lpad_expression(self, expr: "Any") -> Tuple[str, tuple]:
+        """Declare Firebird's ``LPAD`` spelling in its own expression domain."""
+        return LpadMixin.format_lpad_expression(self, expr)
+
+    def format_rpad_expression(self, expr: "Any") -> Tuple[str, tuple]:
+        """Declare Firebird's ``RPAD`` spelling in its own expression domain."""
+        return RpadMixin.format_rpad_expression(self, expr)
 
     # ``format_function_call`` is overridden on FirebirdFunctionMixin: the
     # generic entry point does not serve user-defined functions alone, and

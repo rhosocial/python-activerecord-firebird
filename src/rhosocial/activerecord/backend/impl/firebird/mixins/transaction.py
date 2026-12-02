@@ -14,6 +14,10 @@ if TYPE_CHECKING:
 
 class FirebirdTransactionMixin:
 
+    #: No group-level master gate: each transaction mode/wait/savepoint question
+    #: is answered by its own probe beside the formatters.
+    __capability_gate__ = False
+
     def supports_transaction_wait(self) -> bool:
         """Firebird's ``SET TRANSACTION`` grammar accepts ``WAIT`` and ``NO WAIT``.
 

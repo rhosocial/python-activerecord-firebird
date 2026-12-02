@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
 class FirebirdDMLOperationMixin:
 
+    #: This module aggregates DML statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
         """Render INSERT INTO <target> <columns> <source> [RETURNING ...].
 

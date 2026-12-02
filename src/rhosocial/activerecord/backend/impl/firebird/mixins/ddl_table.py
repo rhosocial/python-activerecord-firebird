@@ -22,6 +22,9 @@ from rhosocial.activerecord.backend.expression.objects import Table
 
 class FirebirdTableMixin:
 
+    #: This module aggregates table DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     # -- Cascade support switches (declared on the dialect, Ref to DropTableSupport protocol)
 
     def supports_create_table_as(self) -> bool:

@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 
 class FirebirdRoleMixin:
 
+    #: This module aggregates role DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
     def supports_roles(self) -> bool:
         return self.version_at_least((2, 5, 0))
 

@@ -1,8 +1,24 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/truncate.py
 """Firebird TRUNCATE mixin."""
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 
 class FirebirdTruncateMixin:
+
+    #: TRUNCATE is one capability: the shared formatter gates on the existing
+    #: one-check validator, which this backend declares beside its answer.
+    __capability_gate__ = "validate_truncate_support"
+
+    def validate_truncate_support(self, expr: object) -> bool:
+        """One check: TRUNCATE is supported. Returns True or raises."""
+        if not self.supports_truncate():
+            raise UnsupportedFeatureError(
+                self.name,
+                "TRUNCATE",
+                f"{self.name} does not support TRUNCATE.",
+            )
+        return True
 
     def supports_truncate(self) -> bool:
         """Firebird has no ``TRUNCATE`` statement.
