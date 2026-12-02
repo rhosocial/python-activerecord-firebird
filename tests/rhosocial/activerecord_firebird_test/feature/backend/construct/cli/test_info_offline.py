@@ -18,7 +18,14 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError
 from rhosocial.activerecord.backend.impl.firebird import backend as firebird_backend_mod
 from rhosocial.activerecord.backend.impl.firebird.cli import info as mod
+from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
+
+
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
 
 
 def parse(argv):
@@ -360,6 +367,7 @@ class FakeInfoBackend:
         self.disconnect_calls += 1
 
 
+@no_rich
 class TestInfoHandle:
     def test_default_report_shape(self, capsys):
         mod.handle(parse(["info", "-o", "json"]))

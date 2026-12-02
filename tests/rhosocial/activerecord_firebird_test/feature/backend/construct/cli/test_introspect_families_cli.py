@@ -33,10 +33,17 @@ from rhosocial.activerecord.backend.impl.firebird.cli.introspect import (
     INTROSPECT_TYPES,
     _TYPE_CAPABILITIES,
 )
+from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnDataProfile,
     ColumnValueFrequency,
     JoinCoverage,
+)
+
+
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
 )
 
 #: The eight families this change wires, and the switch that gates each.
@@ -221,6 +228,7 @@ class TestTheSchemaWideFamilies:
         assert "does not take an object name" in capsys.readouterr().err
 
 
+@no_rich
 class TestTheColumnProfilesBranch:
     """A column the engine refuses to measure stays in the answer."""
 
@@ -316,6 +324,7 @@ class TestTheColumnProfilesBranch:
         assert "not measured" not in capsys.readouterr().err
 
 
+@no_rich
 class TestTheValueSamplesBranch:
     """A table and a column, and a limit that is not sent unasked."""
 
@@ -407,6 +416,7 @@ class TestTheValueSamplesBranch:
         assert payload[0]["count"] == 7
 
 
+@no_rich
 class TestTheJoinCoverageBranch:
     """Four names, both sides of the measurement, in the order they are asked."""
 

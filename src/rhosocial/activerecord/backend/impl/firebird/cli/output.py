@@ -76,23 +76,31 @@ OUTPUT_CHOICES = ["table", "json", "csv", "tsv"]
 INFO_OUTPUT_CHOICES = ["table", "json"]
 
 
+#: Whether the optional ``rich`` dependency can provide the table renderer.
+#:
+#: Probing once, at import time, gives the tests and the factory the same
+#: answer: "table" means the rich table when this is true and JSON when it is
+#: false, so a test that asserts printed content has to know which run it is
+#: in rather than discover it from the output.
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+
+    RICH_AVAILABLE = True
+except ImportError:  # rich is optional; the CLI falls back to JSON without it.
+    RichOutputProvider = None
+    RICH_AVAILABLE = False
+
+
 def create_provider(output_format: str, ascii_borders: bool = False):
     """Factory function to get the correct output provider."""
     from rhosocial.activerecord.backend.output import (
         JsonOutputProvider, CsvOutputProvider, TsvOutputProvider
     )
 
-    try:
-        from rhosocial.activerecord.backend.output_rich import RichOutputProvider
-        rich_available = True
-    except ImportError:
-        rich_available = False
-        RichOutputProvider = None
-
-    if output_format == "table" and not rich_available:
+    if output_format == "table" and not RICH_AVAILABLE:
         output_format = "json"
 
-    if output_format == "table" and rich_available:
+    if output_format == "table" and RICH_AVAILABLE:
         from rich.console import Console
         return RichOutputProvider(console=Console(), ascii_borders=ascii_borders)
     if output_format == "json":

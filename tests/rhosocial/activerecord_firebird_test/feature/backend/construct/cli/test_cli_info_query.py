@@ -6,6 +6,11 @@ CLI subcommands.
 ``--database`` is given); ``query`` runs against a fake backend returning a
 fixed QueryResult. Output formats, exit codes and connection-argument
 resolution are asserted through capsys.
+
+Content assertions belong to the no-rich run: without ``rich`` the default
+``table`` format is JSON, and that is the deliverable these tests describe.
+With ``rich`` the same commands render a table, so those tests skip there and
+only the style smoke tests at the end of this file run.
 """
 import argparse
 import asyncio
@@ -18,9 +23,29 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird import backend as firebird_backend_mod
 from rhosocial.activerecord.backend.impl.firebird.cli import info as info_mod
+from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.firebird.cli import query as query_mod
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.result import QueryResult
+
+
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
+
+requires_rich = pytest.mark.skipif(
+    not RICH_AVAILABLE,
+    reason="rich is not installed, so there is no rich renderer to smoke-test",
+)
+
+#: What a rich table or panel leaves behind. Panels use rounded corners, tables
+#: square ones; ``+`` covers the ``--rich-ascii`` borders.
+_RICH_BOX_MARKS = ("┌", "╭", "┏", "+")
+
+
+def assert_rich_rendered(out):
+    assert any(mark in out for mark in _RICH_BOX_MARKS), out
 
 
 def parse_args(module, argv):
@@ -131,12 +156,12 @@ class TestInfoParserContract:
 
 
 class TestInfoHandle:
+    # The two explicit-``-o json`` reports run in both environments: asking
+    # for JSON is what makes them independent of the optional renderer. The
+    # ones that read the default format's content are the no-rich half.
+    @no_rich
     def test_default_run_reports_simulated_4_0(self, capsys):
-        # JSON is requested explicitly: the default "table" format is rendered
-        # by rich when it is installed and falls back to JSON when it is not,
-        # so a test that reads JSON must not leave that choice to the
-        # environment.
-        args = parse_args(info_mod, ["info", "-o", "json"])
+        args = parse_args(info_mod, ["info"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["type"] == "firebird"
@@ -145,15 +170,17 @@ class TestInfoHandle:
         assert payload["database"]["connected"] is False
         assert "Firebird-specific" in payload["protocols"]
 
+    @no_rich
     def test_version_override(self, capsys):
-        args = parse_args(info_mod, ["info", "-o", "json", "--version", "3.0.7"])
+        args = parse_args(info_mod, ["info", "--version", "3.0.7"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["version"] == "3.0.7"
         assert payload["database"]["version_tuple"] == [3, 0, 7]
 
+    @no_rich
     def test_verbose_json_includes_method_details(self, capsys):
-        args = parse_args(info_mod, ["info", "-o", "json", "-vv"])
+        args = parse_args(info_mod, ["info", "-vv"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         firebird_protocols = payload["capabilities"]["Firebird-specific"]
@@ -197,9 +224,10 @@ class TestInfoHandle:
         for group in surface["specific_groups"]:
             assert surface["groups"][group]["members"] > 0
 
+    @no_rich
     def test_connected_run_uses_backend_dialect(self, monkeypatch, capsys):
         monkeypatch.setattr(firebird_backend_mod, "FirebirdBackend", FakeInfoBackend)
-        args = parse_args(info_mod, ["info", "-o", "json", "--database", "/tmp/live.fdb"])
+        args = parse_args(info_mod, ["info", "--database", "/tmp/live.fdb"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["connected"] is True
@@ -219,24 +247,17 @@ class TestInfoHandle:
         assert payload["database"]["version"] == "4.0.0"
 
 
+@no_rich
 class TestOutputFallback:
-    """The default format resolves by availability, so pin its fallback here.
+    """Pin what the default format resolves to when rich is not installed.
 
-    ``table`` is the rich table when rich is installed and JSON when it is
-    not. The tests above specify the format they read; this class covers the
-    other half of that contract and blocks rich itself, so it asserts the
-    fallback regardless of what the environment happens to have installed.
+    ``table`` is the rich table when rich is present and JSON when it is not.
+    This class is the no-rich half of that contract, so it skips when rich is
+    installed (``no_rich``) instead of simulating an absence it can see through:
+    the default format is exercised as it really is in that run.
     """
 
-    @staticmethod
-    def _block_rich(monkeypatch):
-        # ``None`` in sys.modules makes the import raise ImportError, which is
-        # what an absent optional dependency looks like to both call sites.
-        monkeypatch.setitem(sys.modules, "rich", None)
-        monkeypatch.setitem(sys.modules, "rhosocial.activerecord.backend.output_rich", None)
-
-    def test_info_without_rich_falls_back_to_json(self, monkeypatch, capsys):
-        self._block_rich(monkeypatch)
+    def test_info_without_rich_falls_back_to_json(self, capsys):
         args = parse_args(info_mod, ["info"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
@@ -244,7 +265,6 @@ class TestOutputFallback:
         assert payload["database"]["version"] == "4.0.0"
 
     def test_query_without_rich_falls_back_to_json(self, monkeypatch, capsys):
-        self._block_rich(monkeypatch)
         install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}], affected_rows=1))
         args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
@@ -326,9 +346,12 @@ class TestQueryBuilderContract:
 
 
 class TestQueryHandle:
+    # test_empty_result_writes_empty_json_array stays unconditional: it asks
+    # for ``-o json``, so it is a format shape check that holds in both runs.
+    @no_rich
     def test_successful_select_prints_rows(self, monkeypatch, capsys):
         install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}, {"A": 2}], affected_rows=2))
-        args = parse_args(query_mod, ["query", "SELECT A FROM T", "-o", "json", "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         out = capsys.readouterr().out
         payload = json.loads(out)
@@ -370,21 +393,23 @@ class TestQueryHandle:
         query_mod.handle(args)
         assert query_mod.FirebirdBackend.last_instance.disconnect_calls == 1
 
+    @no_rich
     def test_sql_from_file(self, monkeypatch, capsys, tmp_path):
         script = tmp_path / "s.sql"
         script.write_text("SELECT 99 FROM RDB$DATABASE", encoding="utf-8")
         install_query_fake(monkeypatch, QueryResult(data=[{"CONSTANT": 99}]))
-        args = parse_args(query_mod, ["query", "-f", str(script), "-o", "json", "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "-f", str(script), "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         assert json.loads(capsys.readouterr().out) == [{"CONSTANT": 99}]
         assert query_mod.FirebirdBackend.last_instance.executed == ["SELECT 99 FROM RDB$DATABASE"]
 
+    @no_rich
     def test_sql_from_stdin(self, monkeypatch, capsys):
         install_query_fake(monkeypatch, QueryResult(data=[{"SEVEN": 7}]))
         fake_stdin = io.StringIO("SELECT 7 FROM RDB$DATABASE")
         fake_stdin.isatty = lambda: False
         monkeypatch.setattr(sys, "stdin", fake_stdin)
-        args = parse_args(query_mod, ["query", "-o", "json", "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         assert json.loads(capsys.readouterr().out) == [{"SEVEN": 7}]
         assert query_mod.FirebirdBackend.last_instance.executed == ["SELECT 7 FROM RDB$DATABASE"]
@@ -423,6 +448,7 @@ class TestQueryAsyncPath:
             query_mod._execute_query_async(sql, backend, query_mod.create_provider("json"))
         )
 
+    @no_rich
     def test_async_success(self, capsys):
         class AsyncBackend:
             def __init__(self):
@@ -500,3 +526,29 @@ class TestQueryErrorPaths:
         with pytest.raises(SystemExit) as excinfo:
             query_mod.handle(args)
         assert excinfo.value.code == 1
+
+
+class TestRichRendering:
+    """Style only: rich reached the console for ``info`` and ``query``.
+
+    Nothing here asserts what the output says; the content is covered in the
+    no-rich run. These exist so the with-rich run is not green by skipping.
+    """
+
+    @requires_rich
+    def test_info_renders_the_rich_report(self, capsys):
+        args = parse_args(info_mod, ["info"])
+        info_mod.handle(args)
+        out = capsys.readouterr().out
+        # The info report is line-oriented rather than a table, so the rich
+        # branch shows as its heading and its progress bars, not as a box.
+        # No assertion here reads a value; only that the styled report ran.
+        assert "Firebird Environment Information" in out
+        assert "###" in out
+
+    @requires_rich
+    def test_query_renders_a_table(self, monkeypatch, capsys):
+        install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}], affected_rows=1))
+        args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
+        query_mod.handle(args)
+        assert_rich_rendered(capsys.readouterr().out)

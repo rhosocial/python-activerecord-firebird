@@ -19,6 +19,7 @@ import pytest
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird.cli import status as mod
+from rhosocial.activerecord.backend.impl.firebird.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.firebird.cli.status import STATUS_TYPES
 from rhosocial.activerecord.backend.introspection.status import (
     ConnectionInfo,
@@ -28,6 +29,12 @@ from rhosocial.activerecord.backend.introspection.status import (
     StatusItem,
     StorageInfo,
     UserInfo,
+)
+
+
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
 )
 
 
@@ -261,6 +268,7 @@ def status_args(status_type, output="json", verbose=0):
     return argparse.Namespace(type=status_type, output=output, verbose=verbose, rich_ascii=False)
 
 
+@no_rich
 class TestHandleStatusSync:
     @pytest.mark.parametrize("status_type,method,title", [
         ("config", "list_configuration", "Configuration"),
