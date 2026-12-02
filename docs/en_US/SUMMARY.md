@@ -10,19 +10,23 @@
 
 ## Installation
 
+* [Installation](installation/README.md)
 * [Installation guide](installation/installation.md)
 * [Connection configuration](installation/configuration.md)
 
 ## Modeling
 
+* [Modeling](modeling/README.md)
 * [Firebird field types & dialect](modeling/field_types.md)
 
 ## Querying
 
+* [Querying](querying/README.md)
 * [Date/time differences: `seconds_between`](querying/seconds_between.md)
 
 ## DDL
 
+* [DDL](ddl/README.md)
 * [Domains, generators and routines](ddl/domains_generators_routines.md)
 
 ## Transactions
