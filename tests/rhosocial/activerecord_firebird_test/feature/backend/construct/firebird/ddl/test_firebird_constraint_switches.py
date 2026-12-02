@@ -205,15 +205,16 @@ class TestConstraintSwitchesAreDeclaredLocally:
         """MRO order is what makes the local declarations win at all.
 
         ``FirebirdConstraintMixin`` has to precede core's ``ConstraintMixin``
-        (which supplies the shared constraint defaults) and its
-        ``DDLColumnMixin`` (which supplies ``supports_column_character_set``,
+        -- now its own domain module, ``mixins/constraint.py``, after the fold
+        that took it out of ``ddl_table`` -- and its ``DDLColumnMixin`` (which
+        supplies ``supports_column_character_set``,
         ``supports_column_collation`` and the constraint formatters this
         backend gates). If that ordering were disturbed the local values would
         silently lose to the inherited ones even though both classes define the
         switch.
         """
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import ConstraintMixin
         from rhosocial.activerecord.backend.dialect.mixins.ddl_column import DDLColumnMixin
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import ConstraintMixin
 
         from rhosocial.activerecord.backend.impl.firebird.mixins.constraint import (
             FirebirdConstraintMixin,
@@ -222,6 +223,13 @@ class TestConstraintSwitchesAreDeclaredLocally:
         mro = FirebirdDialect.__mro__
         assert mro.index(FirebirdConstraintMixin) < mro.index(ConstraintMixin)
         assert mro.index(FirebirdConstraintMixin) < mro.index(DDLColumnMixin)
+
+        # The constraint domain is one group, not a table-domain fragment: the
+        # fold gave it its own module, and this backend's mixin must be the
+        # domain's answer rather than a fragment of the table one.
+        assert ConstraintMixin.__module__.endswith(".mixins.constraint"), (
+            f"ConstraintMixin moved to {ConstraintMixin.__module__}; update this import"
+        )
 
 
 class TestConstraintSwitchDocstringsCarryTheMeasurement:

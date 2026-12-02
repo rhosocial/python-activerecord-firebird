@@ -128,7 +128,9 @@ from .mixins import (
     FirebirdFunctionMixin,
     FirebirdTruncateMixin,
     FirebirdLiteralValueMixin,
-    FirebirdUnsupportedFeaturesMixin,
+    FirebirdUnsupportedGraphMixin,
+    FirebirdUnsupportedOrderedSetAggregationMixin,
+    FirebirdUnsupportedQualifyClauseMixin,
 )
 from .suggestion import (
     FirebirdColumnReorderSuggestionMixin,
@@ -210,7 +212,12 @@ class FirebirdDialect(
     FirebirdIdentityColumnMixin, # Before IdentityColumnMixin and AutoIncrementColumnMixin
     FirebirdFunctionMixin,       # Before FunctionMixin
     FirebirdTruncateMixin,       # Before TruncateMixin
-    FirebirdUnsupportedFeaturesMixin,  # Before Array/Graph/OrderedSet/Qualify mixins
+    # Three refusal-only domains, each in the module that spells the domain it
+    # answers: the array domain's refusal sits on FirebirdArrayMixin above,
+    # beside its ``supports_array_type`` answer.
+    FirebirdUnsupportedGraphMixin,             # Before GraphMixin
+    FirebirdUnsupportedOrderedSetAggregationMixin,  # Before OrderedSetAggregationMixin
+    FirebirdUnsupportedQualifyClauseMixin,     # Before QualifyClauseMixin
     # Core infrastructure mixins (shared by all modern backends)
     PredicateMixin,
     ExpressionMixin,

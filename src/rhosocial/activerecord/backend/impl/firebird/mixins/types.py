@@ -119,7 +119,6 @@ from typing import Optional, Tuple
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins import DataTypeMixin
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    SubstituteAdviceSuggestion,
     SubstituteTypeSuggestion,
 )
 from rhosocial.activerecord.backend.expression.types import (
@@ -1219,18 +1218,6 @@ class FirebirdTypeSupportMixin(DataTypeMixin):
                        "offset matters, declare ``FirebirdTimeStampTzType`` "
                        "explicitly instead.",
     }
-
-    def suggest_substitute_advice(self, name: str) -> SubstituteAdviceSuggestion:
-        """State what this substitution gives up, in the caller's error.
-
-        Firebird's two zoned concepts are the sharp case: the stand-in is a
-        *different value*, not another spelling of the same one, because the
-        Firebird reference makes ``TIME`` and ``TIMESTAMP`` synonyms of their
-        unzoned types. A caller who reads only "it suggests ``TimeType``
-        instead" would create a column that silently lost an offset.
-        """
-        caveat = self._LOSSY_SUBSTITUTIONS.get(name)
-        return SubstituteAdviceSuggestion(advice=f"Note: {caveat}" if caveat else "")
 
     # ------------------------------------------------------------------
     # Widths a declaration may leave undeclared. The server supplies one of

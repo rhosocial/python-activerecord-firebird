@@ -14,7 +14,10 @@ answers structure and data profiles; the operational-statistics and
 DDL-extraction families are genuinely absent. They are structurally reachable
 because the core composition mixin supplies their defaults, so their absence is
 recorded as an explicit refusal (every probe ``False``, every formatter raising
-``UnsupportedFeatureError``) rather than as a missing attribute.
+``UnsupportedFeatureError``) rather than as a missing attribute. Each family is
+one protocol: the core deleted the async twins, which divided nothing -- what a
+dialect can report is a fact about the dialect, not about how it is called -- and
+``test_the_async_twins_stay_deleted`` below pins their absence.
 
 Protocols defined in ``rhosocial.activerecord.backend.dialect.protocols``
 (the generic capability contract) and in
@@ -79,12 +82,13 @@ def get_all_generic_protocols() -> dict:
 #
 # The families are enumerated rather than left implicit so each one is
 # classified by name: a family that stops being answered has to move, and a
-# family the core adds cannot fall through unnoticed.
+# family the core adds cannot fall through unnoticed. The core deleted the
+# async twins, which divided nothing -- what a dialect can report is a fact
+# about the dialect rather than about how it is called -- so each family is
+# named once here and the deleted twin names are asserted absent below.
 FIREBIRD_INTROSPECTION_IMPLEMENTED = [
     dialect_protocols.StructureIntrospectionSupport,
-    dialect_protocols.AsyncStructureIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
-    dialect_protocols.AsyncDataProfileIntrospectionSupport,
 ]
 
 # Absent families are *refused*, not unimplemented-by-attribute: core's
@@ -94,9 +98,7 @@ FIREBIRD_INTROSPECTION_IMPLEMENTED = [
 # ``TestIntrospectionFamiliesAreClassifiedHonestly`` holds them to.
 FIREBIRD_INTROSPECTION_REFUSED = [
     dialect_protocols.OperationalStatsIntrospectionSupport,
-    dialect_protocols.AsyncOperationalStatsIntrospectionSupport,
     dialect_protocols.DdlExtractionIntrospectionSupport,
-    dialect_protocols.AsyncDdlExtractionIntrospectionSupport,
 ]
 
 
@@ -474,31 +476,23 @@ class TestIntrospectionSplitIsTheCoreOne:
 
     def test_the_four_families_import_from_the_new_core_modules(self):
         from rhosocial.activerecord.backend.dialect.protocols.introspect.data_profile import (
-            AsyncDataProfileIntrospectionSupport,
             DataProfileIntrospectionSupport,
         )
         from rhosocial.activerecord.backend.dialect.protocols.introspect.ddl_extraction import (
-            AsyncDdlExtractionIntrospectionSupport,
             DdlExtractionIntrospectionSupport,
         )
         from rhosocial.activerecord.backend.dialect.protocols.introspect.operational_stats import (
-            AsyncOperationalStatsIntrospectionSupport,
             OperationalStatsIntrospectionSupport,
         )
         from rhosocial.activerecord.backend.dialect.protocols.introspect.structure import (
-            AsyncStructureIntrospectionSupport,
             StructureIntrospectionSupport,
         )
 
         expected = [
             (StructureIntrospectionSupport, "structure"),
-            (AsyncStructureIntrospectionSupport, "structure"),
             (OperationalStatsIntrospectionSupport, "operational_stats"),
-            (AsyncOperationalStatsIntrospectionSupport, "operational_stats"),
             (DataProfileIntrospectionSupport, "data_profile"),
-            (AsyncDataProfileIntrospectionSupport, "data_profile"),
             (DdlExtractionIntrospectionSupport, "ddl_extraction"),
-            (AsyncDdlExtractionIntrospectionSupport, "ddl_extraction"),
         ]
         for cls, module in expected:
             assert cls is getattr(dialect_protocols, cls.__name__)
@@ -512,6 +506,26 @@ class TestIntrospectionSplitIsTheCoreOne:
         for name in ("IntrospectionSupport", "AsyncIntrospectionSupport"):
             assert not hasattr(dialect_protocols, name), f"core still exports the old {name}"
             assert not hasattr(firebird_protocols, name), f"Firebird re-exports the old {name}"
+
+    def test_the_async_twins_stay_deleted(self):
+        """The core deleted the async introspection twins; nothing revives them.
+
+        A twin divided nothing -- what a dialect can report is a fact about the
+        dialect, not about how it is called -- so a name that names one here is
+        a re-split of the layer rather than a new capability.
+        """
+        from rhosocial.activerecord.backend.impl.firebird import protocols as firebird_protocols
+
+        twins = (
+            "AsyncStructureIntrospectionSupport",
+            "AsyncOperationalStatsIntrospectionSupport",
+            "AsyncDataProfileIntrospectionSupport",
+            "AsyncDdlExtractionIntrospectionSupport",
+            "AsyncIntrospectionSupport",
+        )
+        for name in twins:
+            assert not hasattr(dialect_protocols, name), f"core still exports {name}"
+            assert not hasattr(firebird_protocols, name), f"Firebird re-exports {name}"
 
     def test_no_table_state_is_built_with_a_null_partitioning(self):
         """``TableState.partitioning`` is a shape, never ``None``.

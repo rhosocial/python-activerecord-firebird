@@ -49,7 +49,11 @@ from .identity_column import FirebirdIdentityColumnMixin
 from .function import FirebirdFunctionMixin
 from .truncate import FirebirdTruncateMixin
 from .literal import FirebirdLiteralValueMixin
-from .unsupported import FirebirdUnsupportedFeaturesMixin
+#: The three refusal-only domains. The array domain's refusal lives on
+#: :class:`FirebirdArrayMixin` itself, beside its ``supports_array_type`` answer.
+from .graph import FirebirdUnsupportedGraphMixin
+from .ordered_set_aggregation import FirebirdUnsupportedOrderedSetAggregationMixin
+from .qualify_clause import FirebirdUnsupportedQualifyClauseMixin
 
 __all__ = [
     "FIREBIRD_VERSION_BOUNDARIES",
@@ -100,5 +104,7 @@ __all__ = [
     "FirebirdFunctionMixin",
     "FirebirdTruncateMixin",
     "FirebirdLiteralValueMixin",
-    "FirebirdUnsupportedFeaturesMixin",
+    "FirebirdUnsupportedGraphMixin",
+    "FirebirdUnsupportedOrderedSetAggregationMixin",
+    "FirebirdUnsupportedQualifyClauseMixin",
 ]

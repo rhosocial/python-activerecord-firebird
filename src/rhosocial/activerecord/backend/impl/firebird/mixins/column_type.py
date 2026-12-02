@@ -63,11 +63,11 @@ rather than a branch on ``self.version``.
       none this dialect may invent: writing ``INTEGER [1]`` would silently create
       a one-element column.
     * ``supports_array_constructor()`` and ``supports_array_access()`` are both
-      ``False`` (see :class:`FirebirdArrayMixin`), and
-      :meth:`FirebirdUnsupportedFeaturesMixin.format_array_expression` refuses
-      rather than emitting the cross-vendor ``ARRAY[...]`` spelling Firebird's
-      grammar does not have. Firebird reaches an array element with a subscript
-      (``arr[1]``), which no core array operation expresses.
+      ``False`` (see :class:`FirebirdArrayMixin`, whose
+      ``format_array_expression`` refuses rather than emitting the cross-vendor
+      ``ARRAY[...]`` spelling Firebird's grammar does not have). Firebird
+      reaches an array element with a subscript (``arr[1]``), which no core
+      array operation expresses.
 
     So the answer is not "another column class" and not "the storage family
     (JSON text)" -- it is a definition-time failure, because every other answer
