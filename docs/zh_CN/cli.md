@@ -255,5 +255,6 @@ detailed = describe_dialect(
 
 - **[Firebird 字段类型与方言](../en_US/modeling/field_types.md)** —— 本后端自身的拼写与类型规则
 - **[数据库自省](../en_US/introspection/README.md)** —— catalogue 能答什么，以及 Firebird 拒绝哪些族
+- **[CLI 用法](../en_US/cli/README.md)** —— 连接参数与其余子命令
 - **[能力门控与快速失败](../en_US/introduction/capability_gates.md)** —— 被拒绝的特性如何拒绝而不是被渲染
 - **[通用层与具体层](https://github.com/Rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/capability-surface.md)** —— 能力组、来由状态与组合策略

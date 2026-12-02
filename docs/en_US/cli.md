@@ -291,6 +291,7 @@ without `--version` would at its default.
   own spelling and type rules
 - **[Database introspection](introspection/README.md)** — what the catalogue
   answers, and which families Firebird declines
+- **[CLI usage](cli/README.md)** — connection flags and the other subcommands
 - **[Capability gates & fail-fast](introduction/capability_gates.md)** — how a
   declined feature is refused rather than emitted
 - **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/backend/capability-surface.md)** — groups,

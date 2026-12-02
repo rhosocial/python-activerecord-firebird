@@ -1,4 +1,4 @@
-# CLI usage
+# Command-Line Interface
 
 The backend ships a command-line surface:
 
