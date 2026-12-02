@@ -132,7 +132,11 @@ class TestInfoParserContract:
 
 class TestInfoHandle:
     def test_default_run_reports_simulated_4_0(self, capsys):
-        args = parse_args(info_mod, ["info"])
+        # JSON is requested explicitly: the default "table" format is rendered
+        # by rich when it is installed and falls back to JSON when it is not,
+        # so a test that reads JSON must not leave that choice to the
+        # environment.
+        args = parse_args(info_mod, ["info", "-o", "json"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["type"] == "firebird"
@@ -142,14 +146,14 @@ class TestInfoHandle:
         assert "Firebird-specific" in payload["protocols"]
 
     def test_version_override(self, capsys):
-        args = parse_args(info_mod, ["info", "--version", "3.0.7"])
+        args = parse_args(info_mod, ["info", "-o", "json", "--version", "3.0.7"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["version"] == "3.0.7"
         assert payload["database"]["version_tuple"] == [3, 0, 7]
 
     def test_verbose_json_includes_method_details(self, capsys):
-        args = parse_args(info_mod, ["info", "-vv"])
+        args = parse_args(info_mod, ["info", "-o", "json", "-vv"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         firebird_protocols = payload["capabilities"]["Firebird-specific"]
@@ -195,7 +199,7 @@ class TestInfoHandle:
 
     def test_connected_run_uses_backend_dialect(self, monkeypatch, capsys):
         monkeypatch.setattr(firebird_backend_mod, "FirebirdBackend", FakeInfoBackend)
-        args = parse_args(info_mod, ["info", "--database", "/tmp/live.fdb"])
+        args = parse_args(info_mod, ["info", "-o", "json", "--database", "/tmp/live.fdb"])
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["connected"] is True
@@ -213,6 +217,38 @@ class TestInfoHandle:
         payload = json.loads(capsys.readouterr().out)
         assert payload["database"]["connected"] is False
         assert payload["database"]["version"] == "4.0.0"
+
+
+class TestOutputFallback:
+    """The default format resolves by availability, so pin its fallback here.
+
+    ``table`` is the rich table when rich is installed and JSON when it is
+    not. The tests above specify the format they read; this class covers the
+    other half of that contract and blocks rich itself, so it asserts the
+    fallback regardless of what the environment happens to have installed.
+    """
+
+    @staticmethod
+    def _block_rich(monkeypatch):
+        # ``None`` in sys.modules makes the import raise ImportError, which is
+        # what an absent optional dependency looks like to both call sites.
+        monkeypatch.setitem(sys.modules, "rich", None)
+        monkeypatch.setitem(sys.modules, "rhosocial.activerecord.backend.output_rich", None)
+
+    def test_info_without_rich_falls_back_to_json(self, monkeypatch, capsys):
+        self._block_rich(monkeypatch)
+        args = parse_args(info_mod, ["info"])
+        info_mod.handle(args)
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["database"]["type"] == "firebird"
+        assert payload["database"]["version"] == "4.0.0"
+
+    def test_query_without_rich_falls_back_to_json(self, monkeypatch, capsys):
+        self._block_rich(monkeypatch)
+        install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}], affected_rows=1))
+        args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
+        query_mod.handle(args)
+        assert json.loads(capsys.readouterr().out) == [{"A": 1}]
 
 
 class TestInfoHelpers:
@@ -292,7 +328,7 @@ class TestQueryBuilderContract:
 class TestQueryHandle:
     def test_successful_select_prints_rows(self, monkeypatch, capsys):
         install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}, {"A": 2}], affected_rows=2))
-        args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "SELECT A FROM T", "-o", "json", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         out = capsys.readouterr().out
         payload = json.loads(out)
@@ -318,7 +354,7 @@ class TestQueryHandle:
 
     def test_empty_result_writes_empty_json_array(self, monkeypatch, capsys):
         install_query_fake(monkeypatch, QueryResult(data=[], affected_rows=0))
-        args = parse_args(query_mod, ["query", "SELECT 1", "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "SELECT 1", "-o", "json", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         assert capsys.readouterr().out == "[]\n"
 
@@ -338,7 +374,7 @@ class TestQueryHandle:
         script = tmp_path / "s.sql"
         script.write_text("SELECT 99 FROM RDB$DATABASE", encoding="utf-8")
         install_query_fake(monkeypatch, QueryResult(data=[{"CONSTANT": 99}]))
-        args = parse_args(query_mod, ["query", "-f", str(script), "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "-f", str(script), "-o", "json", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         assert json.loads(capsys.readouterr().out) == [{"CONSTANT": 99}]
         assert query_mod.FirebirdBackend.last_instance.executed == ["SELECT 99 FROM RDB$DATABASE"]
@@ -348,7 +384,7 @@ class TestQueryHandle:
         fake_stdin = io.StringIO("SELECT 7 FROM RDB$DATABASE")
         fake_stdin.isatty = lambda: False
         monkeypatch.setattr(sys, "stdin", fake_stdin)
-        args = parse_args(query_mod, ["query", "--database", "/tmp/q.fdb"])
+        args = parse_args(query_mod, ["query", "-o", "json", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         assert json.loads(capsys.readouterr().out) == [{"SEVEN": 7}]
         assert query_mod.FirebirdBackend.last_instance.executed == ["SELECT 7 FROM RDB$DATABASE"]
