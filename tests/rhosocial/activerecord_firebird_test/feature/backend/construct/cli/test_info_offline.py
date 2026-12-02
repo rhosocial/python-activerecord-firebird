@@ -288,6 +288,56 @@ class TestInfoDisplayHelpers:
         assert "Detailed" in default_text
 
 
+class TestDisplayCapabilitySurface:
+    @pytest.fixture
+    def surface(self):
+        from rhosocial.activerecord.backend.dialect.capability_surface import (
+            describe_dialect,
+        )
+
+        return describe_dialect(FirebirdDialect((4, 0, 0)))
+
+    def test_lines_are_fed_through_the_console(self, surface):
+        console = MagicMock()
+        mod._display_capability_surface(console, surface, 0)
+        printed = [str(call.args[0]) for call in console.print.call_args_list if call.args]
+        assert "Capability Groups (support degree):" in printed
+        assert any(line.startswith("    cte") for line in printed)
+        # Body lines are printed literally, so their alignment reaches the console.
+        body = [
+            call for call in console.print.call_args_list
+            if call.args and str(call.args[0]).startswith("    cte")
+        ]
+        assert body and body[0].kwargs.get("markup") is False
+
+    def test_verbose_lists_each_differing_member(self, surface):
+        console = MagicMock()
+        mod._display_capability_surface(console, surface, 1)
+        printed = [str(call.args[0]) for call in console.print.call_args_list if call.args]
+        assert any(line.strip() == "supports_json_type" for line in printed)
+
+    def test_missing_surface_prints_nothing(self):
+        console = MagicMock()
+        mod._display_capability_surface(console, None, 0)
+        console.print.assert_not_called()
+
+    def test_display_info_rich_includes_section(self, surface):
+        console = MagicMock()
+        console_mod = types.ModuleType("rich.console")
+        console_mod.Console = MagicMock(return_value=console)
+        rich_mod = types.ModuleType("rich")
+        rich_mod.console = console_mod
+        info = {
+            "protocols": {"Query Features": {}},
+            "capability_surface": surface,
+        }
+        with patch.dict(sys.modules, {"rich": rich_mod, "rich.console": console_mod}):
+            mod._display_info_rich(info, 0, "4.0.0", False)
+        text = " ".join(str(c) for c in console.print.call_args_list)
+        assert "Capability Groups" in text
+        assert "This backend's own vocabulary" in text
+
+
 class FakeInfoBackend:
     last_instance = None
 

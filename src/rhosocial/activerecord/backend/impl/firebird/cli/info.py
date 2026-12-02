@@ -8,9 +8,13 @@ falling back to --version flag when no connection is available.
 import argparse
 import inspect
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect import capabilities as _cap
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect,
+    render_support_lines,
+)
 from rhosocial.activerecord.backend.dialect.protocols import (
     WindowFunctionSupport,
     CTESupport,
@@ -304,6 +308,9 @@ def handle(args):
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
         # compatibility alias for one release cycle
         "protocols": capabilities,
+        # Group-level answer from the shared renderer: which capability groups
+        # this dialect answers and how far each sits from the shared vocabulary.
+        "capability_surface": describe_dialect(dialect),
     }
 
     if args.output == "json":
@@ -318,6 +325,7 @@ def handle(args):
         info_legacy = {
             "firebird": info["database"],
             "protocols": info["protocols"],
+            "capability_surface": info["capability_surface"],
             "suggestions": info["suggestions"],
         }
         _display_info_rich(info_legacy, args.verbose, version_display, is_connected)
@@ -509,6 +517,26 @@ def _display_protocol_group(console: Any, group_name: str, protocols: Dict[str, 
         _display_protocol_item(console, protocol_name, stats, verbose)
 
 
+def _display_capability_surface(console: Any, surface: Optional[Dict[str, Any]], verbose: int) -> None:
+    """Print the group-level capability report from the shared renderer.
+
+    The layout is owned by ``render_support_lines``; this only feeds its plain
+    lines through the console. Body lines are printed without markup so their
+    column alignment survives.
+    """
+    lines = render_support_lines(surface or {}, verbose)
+    if not lines:
+        return
+
+    console.print()
+    for index, line in enumerate(lines):
+        # Section headings carry no indent; the indented rows are aligned data.
+        if index == 0 or not line.startswith(" "):
+            console.print(line, style="bold", markup=False, highlight=False, soft_wrap=True)
+        else:
+            console.print(line, markup=False, highlight=False, soft_wrap=True)
+
+
 def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connected: bool = True):
     """Display info using rich console."""
     from rich.console import Console
@@ -530,6 +558,9 @@ def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connec
 
     for group_name, protocols in info["protocols"].items():
         _display_protocol_group(console, group_name, protocols, verbose)
+
+    # Group-level capability view, after the protocol-family report.
+    _display_capability_surface(console, info.get("capability_surface"), verbose)
 
     # Suggestion support (independent of capability support)
     suggestions = info.get("suggestions", {})

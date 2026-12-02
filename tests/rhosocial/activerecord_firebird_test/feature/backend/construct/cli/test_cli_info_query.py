@@ -165,7 +165,8 @@ class TestInfoHandle:
         info_mod.handle(args)
         payload = json.loads(capsys.readouterr().out)
         assert set(payload) == {
-            "database", "server", "features", "capabilities", "suggestions", "protocols",
+            "database", "server", "features", "capabilities", "suggestions",
+            "protocols", "capability_surface",
         }
         assert payload["server"]["connected"] is False
         assert payload["server"]["variables"] == {}
@@ -177,6 +178,20 @@ class TestInfoHandle:
             for entry in group.values()
         }
         assert origins <= {"reuse", "override", "proprietary"}
+
+    def test_report_carries_capability_surface(self, capsys):
+        args = parse_args(info_mod, ["info", "-o", "json"])
+        info_mod.handle(args)
+        payload = json.loads(capsys.readouterr().out)
+        surface = payload["capability_surface"]
+        assert surface["target"] == "firebird"
+        assert surface["dialect_class"] == "FirebirdDialect"
+        assert surface["totals"]["groups"] == len(surface["groups"])
+        assert surface["specific_groups"]
+        # A refusal is reported in the domain it refuses, not in a group of its own.
+        assert "firebird:unsupported" not in surface["groups"]
+        for group in surface["specific_groups"]:
+            assert surface["groups"][group]["members"] > 0
 
     def test_connected_run_uses_backend_dialect(self, monkeypatch, capsys):
         monkeypatch.setattr(firebird_backend_mod, "FirebirdBackend", FakeInfoBackend)
