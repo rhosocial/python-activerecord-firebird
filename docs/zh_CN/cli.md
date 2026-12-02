@@ -208,7 +208,7 @@ python -m rhosocial.activerecord.backend.impl.firebird introspect columns orders
 
 Firebird 的能力答案在 3.0 与 4.0 上分档：CTE、窗口函数、`BOOLEAN`、identity 列、序列、
 package、`OFFSET/FETCH` 自 3.0 起；`DECFLOAT`、`SKIP LOCKED`、窗口帧子句和较新的
-identity 拼法自 4.0 起。因此 3.x 服务器会拒绝 4.x 接受的特性的，而 5/6 沿用 4.0 的答案。
+identity 拼法自 4.0 起。因此 3.x 服务器会拒绝 4.x 接受的特性，而 5/6 沿用 4.0 的答案。
 这就是为什么重要的是连上的版本，而不是类上的默认值。
 
 后端连上服务器后会执行 `introspect_and_adapt()`，把服务器的真实版本写回方言。此后

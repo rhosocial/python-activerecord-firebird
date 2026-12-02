@@ -244,7 +244,7 @@ real version into the dialect. Only then do `supports_*()` answers reflect
 same thing: it connects, adapts, and reports `database.connected: true`. So the
 same backend:
 
-- answers "what the class can do" in offline `info` (the 4.0.0 default unless
+- offline `info` answers "what the class can do" (the 4.0.0 default unless
   `--version` says otherwise);
 - may answer differently for the same question once connected and adapted.
 
