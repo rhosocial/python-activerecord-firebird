@@ -12,7 +12,10 @@ from typing import Any, Set
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
+)
+
+from .specific_column_type_suggestion import (
+    FirebirdSpecificColumnTypeSuggestionMixin,
 )
 
 
@@ -50,6 +53,14 @@ class FirebirdColumnTypeSuggestionMixin:
     ``datetime`` (``TIMESTAMP`` is Firebird's synonym for the *unzoned* type).
     """
 
+    #: The extra table lives in its own module. Binding the function keeps this
+    #: class's ``__bases__`` as ``(object,)`` -- the answer stands on its own
+    #: rather than inheriting a stub -- while the method's ``__module__`` stays
+    #: the extra module that owns it.
+    suggest_specific_column_types = (
+        FirebirdSpecificColumnTypeSuggestionMixin.suggest_specific_column_types
+    )
+
     def suggest_column_types(self) -> ColumnTypeSuggestion:
         """Firebird's table, as a fresh dict a caller may walk and mutate."""
         from rhosocial.activerecord.backend.impl.firebird.mixins.column_type import (
@@ -57,10 +68,6 @@ class FirebirdColumnTypeSuggestionMixin:
         )
 
         return ColumnTypeSuggestion(table=dict(FIREBIRD_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
 
     @property
     def unsupported_column_entries(self) -> Set[Any]:

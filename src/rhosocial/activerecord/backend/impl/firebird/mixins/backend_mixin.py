@@ -13,8 +13,8 @@ from ..adapters import firebird_adapters
 from ..suggestion.data_adapter_suggestion import (
     FirebirdDataAdapterSuggestionMixin,
 )
-from ..suggestion.extra_data_adapter_suggestion import (
-    FirebirdExtraDataAdapterSuggestionMixin,
+from ..suggestion.specific_data_adapter_suggestion import (
+    FirebirdSpecificDataAdapterSuggestionMixin,
 )
 
 _live_connections_lock = threading.Lock()
@@ -62,7 +62,7 @@ def untrack_firebird_backend(backend) -> None:
 
 
 class FirebirdBackendMixin(
-    FirebirdDataAdapterSuggestionMixin, FirebirdExtraDataAdapterSuggestionMixin
+    FirebirdDataAdapterSuggestionMixin, FirebirdSpecificDataAdapterSuggestionMixin
 ):
 
     # firebird-driver 2.x exposes the legacy signed SQLCODE on ``DatabaseError``

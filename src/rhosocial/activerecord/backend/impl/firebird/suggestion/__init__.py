@@ -11,8 +11,17 @@ and not general dialect mixins; the value objects they return come from
 from .column_reorder_suggestion import FirebirdColumnReorderSuggestionMixin
 from .column_type_suggestion import FirebirdColumnTypeSuggestionMixin
 from .data_adapter_suggestion import FirebirdDataAdapterSuggestionMixin
-from .data_type_suggestions import FirebirdDataTypeSuggestionsMixin
-from .extra_data_adapter_suggestion import FirebirdExtraDataAdapterSuggestionMixin
+from .data_type_suggestion import FirebirdDataTypeSuggestionMixin
+from .data_type_suggestions import (
+    FirebirdDataTypeSuggestionsMixin,
+)
+from .specific_column_type_suggestion import (
+    FirebirdSpecificColumnTypeSuggestionMixin,
+)
+from .specific_data_adapter_suggestion import FirebirdSpecificDataAdapterSuggestionMixin
+from .specific_data_type_suggestion import (
+    FirebirdSpecificDataTypeSuggestionMixin,
+)
 from .general_suggestions import (
     FirebirdCreateTableLayoutSuggestionMixin,
     FirebirdStringConcatenationSuggestionMixin,
@@ -37,8 +46,11 @@ __all__ = [
     "FirebirdColumnReorderSuggestionMixin",
     "FirebirdColumnTypeSuggestionMixin",
     "FirebirdDataAdapterSuggestionMixin",
+    "FirebirdDataTypeSuggestionMixin",
     "FirebirdDataTypeSuggestionsMixin",
-    "FirebirdExtraDataAdapterSuggestionMixin",
+    "FirebirdSpecificColumnTypeSuggestionMixin",
+    "FirebirdSpecificDataAdapterSuggestionMixin",
+    "FirebirdSpecificDataTypeSuggestionMixin",
     "FirebirdCreateTableLayoutSuggestionMixin",
     "FirebirdStringConcatenationSuggestionMixin",
     "FirebirdGeneratedValueSuggestionMixin",

@@ -36,7 +36,7 @@ from rhosocial.activerecord.backend.adapters import (
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
+    SpecificColumnTypeSuggestion,
 )
 from rhosocial.activerecord.backend.expression.column_types import (
     BinaryColumn,
@@ -205,7 +205,7 @@ class TestCompleteness:
         The core default is ``{}``; overriding it to say the same thing would be
         a second place to keep in step.
         """
-        assert dialect.suggest_extra_column_types().table == {}
+        assert dialect.suggest_specific_column_types().table == {}
 
 
 class TestComposition:
@@ -239,8 +239,8 @@ class TestComposition:
         suggestion = bare.suggest_column_types()
         assert isinstance(suggestion, ColumnTypeSuggestion)
         assert isinstance(suggestion.table, dict)
-        extras = bare.suggest_extra_column_types()
-        assert isinstance(extras, ExtraColumnTypeSuggestion)
+        extras = bare.suggest_specific_column_types()
+        assert isinstance(extras, SpecificColumnTypeSuggestion)
         assert extras.table == {}
 
 

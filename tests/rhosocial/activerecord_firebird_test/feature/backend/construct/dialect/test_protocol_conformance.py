@@ -156,7 +156,7 @@ FIREBIRD_PROTOCOLS = [
     # The column-type table: `FirebirdColumnTypeMixin` answers
     # `suggest_column_types().table` for every framework-committed type -- five
     # of them deliberately `None`, a decision the partition of the protocol
-    # still classifies as "implemented" -- and `suggest_extra_column_types().table`
+    # still classifies as "implemented" -- and `suggest_specific_column_types().table`
     # with nothing of Firebird's own. The dialect composes the mixin, so the
     # table the model layer reads for a field's annotation is declared here
     # rather than left for another dialect to answer.
