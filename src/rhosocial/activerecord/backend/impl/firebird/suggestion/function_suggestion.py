@@ -20,7 +20,9 @@ class FirebirdFunctionSuggestionMixin:
         Firebird has no SQL/XML functions, so the expression constructors the
         core lists under their XML names are not catalogue entries here. Every
         other core name is offered, and the names Firebird gates by version are
-        answered from ``_FIREBIRD_FUNCTION_VERSIONS``.
+        answered from ``_FIREBIRD_FUNCTION_VERSIONS``. The answer holds only
+        the names this version renders: an old server's gated function is
+        absent instead of being listed with a ``False`` flag.
         """
         from rhosocial.activerecord.backend.expression.functions import (
             __all__ as core_functions,
@@ -41,13 +43,15 @@ class FirebirdFunctionSuggestionMixin:
             "xmlserialize",
             "xmltable",
         }
-        result = {}
-        for func_name in core_functions:
-            if func_name not in expression_constructors:
-                result[func_name] = True
-        for func_name, (_min_ver, _max_ver) in self._FIREBIRD_FUNCTION_VERSIONS.items():
-            result[func_name] = self._is_firebird_function_supported(func_name)
-        return FunctionSuggestion(result)
+        supported = {
+            func_name
+            for func_name in core_functions
+            if func_name not in expression_constructors
+        }
+        for func_name in self._FIREBIRD_FUNCTION_VERSIONS:
+            if self._is_firebird_function_supported(func_name):
+                supported.add(func_name)
+        return FunctionSuggestion(frozenset(supported), state="actions")
 
 
 __all__ = ["FirebirdFunctionSuggestionMixin"]

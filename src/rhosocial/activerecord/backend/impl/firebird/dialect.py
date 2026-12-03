@@ -137,6 +137,7 @@ from .suggestion import (
     FirebirdCreateTableLayoutSuggestionMixin,
     FirebirdDataTypeSuggestionsMixin,
     FirebirdStringConcatenationSuggestionMixin,
+    FirebirdGeneratedKeySuggestionMixin,
     FirebirdGeneratedValueSuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
     FirebirdPartitionAddSuggestionMixin,
@@ -176,6 +177,7 @@ class FirebirdDialect(
     FirebirdPartitionSplitSuggestionMixin,
     FirebirdPartitionMergeSuggestionMixin,
     FirebirdPartitionRetentionSuggestionMixin,
+    FirebirdGeneratedKeySuggestionMixin,
     FirebirdGeneratedValueSuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle

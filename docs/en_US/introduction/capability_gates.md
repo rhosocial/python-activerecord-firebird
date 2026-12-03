@@ -58,10 +58,10 @@ chapter for the full decision flow.
 ## Function-level gates
 
 `suggest_functions()` returns the SQL-function catalogue: a `FunctionSuggestion`
-whose `functions` mapping answers per name, built from version floors.
-For example, `datediff` is gated at Firebird 2.5; read
-`suggest_functions().functions["datediff"]` before constructing a `seconds_between`
-node. See
+whose `functions` frozen set holds only the names this version renders, built
+from version floors. For example, `datediff` is gated at Firebird 2.5; test
+`"datediff" in suggest_functions().functions` before constructing a
+`seconds_between` node. See
 [Date/time differences](../querying/seconds_between.md#availability).
 
 ## Introspection gates

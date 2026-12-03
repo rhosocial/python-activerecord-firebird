@@ -2,8 +2,6 @@
 """Tests for FirebirdDialect SQL generation."""
 
 
-from collections.abc import Mapping
-
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
 
@@ -185,8 +183,9 @@ class TestFirebirdDialectFunctions:
 
         result = dialect.suggest_functions()
         assert isinstance(result, FunctionSuggestion)
-        assert isinstance(result.functions, Mapping)
+        assert isinstance(result.functions, frozenset)
         assert len(result.functions) > 0
+        assert result.state == "actions"
 
     def test_gen_uuid_is_catalogued(self, dialect):
         result = dialect.suggest_functions()

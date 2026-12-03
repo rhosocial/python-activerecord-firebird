@@ -28,6 +28,9 @@ from .general_suggestions import (
     FirebirdCreateTableLayoutSuggestionMixin,
     FirebirdStringConcatenationSuggestionMixin,
 )
+from .generated_key_suggestion import (
+    FirebirdGeneratedKeySuggestionMixin,
+)
 from .generated_value_suggestion import (
     FirebirdGeneratedValueSuggestionMixin,
 )
@@ -57,6 +60,7 @@ __all__ = [
     "FirebirdSpecificDataTypeSuggestionMixin",
     "FirebirdCreateTableLayoutSuggestionMixin",
     "FirebirdStringConcatenationSuggestionMixin",
+    "FirebirdGeneratedKeySuggestionMixin",
     "FirebirdGeneratedValueSuggestionMixin",
     "FirebirdPartitionAddSuggestionMixin",
     "FirebirdPartitionBuildSuggestionMixin",

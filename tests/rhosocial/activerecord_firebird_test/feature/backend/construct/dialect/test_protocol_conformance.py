@@ -201,6 +201,7 @@ FIREBIRD_PROTOCOLS = [
     # with its switch False, so a caller learns the answer by name and the
     # formatter refuses rather than emitting a token the server rejects.
     dialect_protocols.IdentityColumnSupport,
+    suggestion_protocols.GeneratedKeySuggestionSupport,
     suggestion_protocols.GeneratedValueSuggestionSupport,
     dialect_protocols.GraphSupport,
     dialect_protocols.ILIKESupport,
