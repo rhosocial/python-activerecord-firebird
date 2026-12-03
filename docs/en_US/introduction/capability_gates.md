@@ -25,17 +25,30 @@ The same mechanism gates DDL and DML entry points: `supports_create_table()`,
 transactions (`supports_transactional_ddl()` is `True`), and savepoints are
 supported by the transaction manager.
 
-## Insert read-back and bulk scope
+## Write read-back and bulk scope
 
-Firebird returns an inserted row with `RETURNING` (3.0+), not with `RETURNING ... INTO`.
-The dialect's `suggest_dml_returning` answers `RETURNING` from that floor:
+Firebird returns affected rows with `RETURNING` (3.0+), not with `RETURNING ... INTO`.
+The mechanism is immediate for `INSERT`, `UPDATE` and `DELETE` alike, so the
+dialect's `suggest_dml_returning` answers `RETURNING` from that floor:
 
-- a single-row `save()` gets `scope=SINGLE`;
+- a single-row write gets `scope=SINGLE`;
 - `bulk_create` gets `scope=PER_ROW`, because the backend writes one INSERT per
   row when returned columns are requested; each statement has its own
   `RETURNING` result set. A true multi-row statement is never assumed;
-- before 3.0, a natural or caller-supplied key gives `FOLLOW_UP` (same transaction);
-  otherwise the answer is `NONE`.
+- before 3.0 there is no `RETURNING`, so the answer is `FOLLOW_UP` when the row
+  can be read back, and `NONE` otherwise:
+  - an INSERT reads after the write, by a caller-supplied key (`PRIMARY_KEY`)
+    or, failing that, the model's natural key (`NATURAL_KEY`); without either
+    key the answer is `NONE`;
+  - an UPDATE reads after the write, a DELETE reads before it (the row is gone
+    once the delete runs). Both use the primary key when the caller supplied
+    one and the write predicate otherwise.
+
+The follow-up is a recipe, not SQL: `follow_up` carries the `timing`
+(`AFTER_WRITE` / `BEFORE_WRITE`), the `key_source` (`PRIMARY_KEY` /
+`NATURAL_KEY` / `WRITE_PREDICATE`) and the `consistency` (`SAME_SESSION` for an
+after-write read, `SAME_TRANSACTION` for a before-write read). The follow-up
+read itself is single-row.
 
 A bulk insert that needs every key should supply caller keys or run per-row inserts.
 See the core

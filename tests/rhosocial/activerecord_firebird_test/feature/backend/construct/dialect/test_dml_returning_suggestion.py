@@ -1,18 +1,26 @@
 # tests/rhosocial/activerecord_firebird_test/feature/backend/construct/dialect/test_dml_returning_suggestion.py
 """Firebird DML-returning suggestion tests.
 
-The suggestion answers *how* an INSERT hands the new row or identity back. It
-does not render SQL: Firebird 3.0+ returns rows through ``RETURNING``; older
-versions can only read back by a unique key inside the same transaction.
+The suggestion answers *how* a write hands the affected row or identity back. It
+does not render SQL: Firebird 3.0+ returns rows through ``RETURNING`` for
+INSERT, UPDATE and DELETE alike. Older versions can only read back with a
+follow-up statement whose timing depends on the operation: after the write for
+INSERT/UPDATE, before it for DELETE. Every follow-up answer carries the
+executable recipe (timing, key source, scope, consistency), never a bare
+promise.
 """
 
 import pytest
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.suggestion import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
     DMLReturningSuggestionSupport,
+    FollowUpKeySource,
+    FollowUpReadPlan,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -34,6 +42,7 @@ STRING_KEY = PrimaryKeyShape(columns=("code",), integer=False, database_generate
 COMPOSITE_KEY = PrimaryKeyShape(
     columns=("tenant_id", "code"), integer=False, database_generated=False
 )
+ALL_OPERATIONS = (DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE)
 
 
 @pytest.fixture
@@ -53,6 +62,7 @@ def _request(
     natural_key=False,
     caller_key=False,
     bulk=False,
+    operation=DMLOperation.INSERT,
 ):
     return DMLReturningRequest(
         object_kind=object_kind,
@@ -60,6 +70,15 @@ def _request(
         natural_key=natural_key,
         caller_key=caller_key,
         bulk=bulk,
+        operation=operation,
+    )
+
+
+def _follow_up_consistency(timing):
+    return (
+        ReturningConsistency.SAME_TRANSACTION
+        if timing is FollowUpTiming.BEFORE_WRITE
+        else ReturningConsistency.SAME_SESSION
     )
 
 
@@ -71,6 +90,8 @@ def _assert_none(result, *, writable):
     assert result.value_type is ReturningValueType.NONE
     assert result.scope is ReturningScope.NONE
     assert result.consistency is ReturningConsistency.NONE
+    # Only FOLLOW_UP carries a recipe; NONE must not.
+    assert result.follow_up is None
 
 
 def _assert_returning(result, *, scope=ReturningScope.SINGLE):
@@ -81,16 +102,27 @@ def _assert_returning(result, *, scope=ReturningScope.SINGLE):
     assert result.value_type is ReturningValueType.ANY
     assert result.scope is scope
     assert result.consistency is ReturningConsistency.NONE
+    # RETURNING is immediate: no follow-up recipe is attached.
+    assert result.follow_up is None
 
 
-def _assert_follow_up(result):
+def _assert_follow_up(result, *, key_source, timing):
+    consistency = _follow_up_consistency(timing)
     assert result.writable is True
     assert result.mechanism is ReturningMechanism.FOLLOW_UP
     assert result.result is ReturningResult.ROW
     assert result.columns is ReturningColumns.ANY
     assert result.value_type is ReturningValueType.ANY
     assert result.scope is ReturningScope.SINGLE
-    assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert result.consistency is consistency
+
+    plan = result.follow_up
+    assert isinstance(plan, FollowUpReadPlan)
+    assert plan.timing is timing
+    assert plan.key_source is key_source
+    assert plan.columns is ReturningColumns.ANY
+    assert plan.scope is ReturningScope.SINGLE
+    assert plan.consistency is consistency
 
 
 class TestProtocolConformance:
@@ -108,65 +140,207 @@ class TestProtocolConformance:
 
 class TestViewsAreNeverWritable:
     @pytest.mark.parametrize("version", [(3, 0, 0), (2, 5, 0), (5, 0, 0)])
-    def test_view_is_refused(self, version):
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_view_is_refused(self, version, operation):
         dialect = FirebirdDialect(version=version)
-        result = dialect.suggest_dml_returning(_request(object_kind=ObjectKind.VIEW))
+        result = dialect.suggest_dml_returning(
+            _request(object_kind=ObjectKind.VIEW, operation=operation)
+        )
         _assert_none(result, writable=False)
 
-    def test_view_with_key_is_still_refused(self, fb3_dialect):
+    def test_view_with_keys_is_still_refused(self, fb3_dialect):
         result = fb3_dialect.suggest_dml_returning(
-            _request(object_kind=ObjectKind.VIEW, natural_key=True, caller_key=True)
+            _request(
+                object_kind=ObjectKind.VIEW,
+                operation=DMLOperation.DELETE,
+                natural_key=True,
+                caller_key=True,
+            )
         )
         _assert_none(result, writable=False)
 
 
 class TestFirebird3Returning:
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
     @pytest.mark.parametrize("primary_key", [None, INTEGER_KEY, STRING_KEY, COMPOSITE_KEY])
-    def test_table_uses_returning(self, fb3_dialect, primary_key):
-        result = fb3_dialect.suggest_dml_returning(_request(primary_key=primary_key))
+    def test_every_operation_uses_returning(self, fb3_dialect, operation, primary_key):
+        result = fb3_dialect.suggest_dml_returning(
+            _request(operation=operation, primary_key=primary_key)
+        )
         _assert_returning(result)
         # A key does not change the answer: RETURNING wins over any follow-up.
         assert result.mechanism is not ReturningMechanism.FOLLOW_UP
 
-    def test_single_row_scope(self, fb3_dialect):
-        result = fb3_dialect.suggest_dml_returning(_request(bulk=False))
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_single_row_scope(self, fb3_dialect, operation):
+        result = fb3_dialect.suggest_dml_returning(_request(operation=operation, bulk=False))
         assert result.scope is ReturningScope.SINGLE
 
-    def test_bulk_is_per_row(self, fb3_dialect):
-        """The backend writes one INSERT per row when rows are requested."""
-        result = fb3_dialect.suggest_dml_returning(_request(bulk=True))
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_bulk_is_per_row(self, fb3_dialect, operation):
+        """The backend writes one statement per row when rows are requested."""
+        result = fb3_dialect.suggest_dml_returning(_request(operation=operation, bulk=True))
         _assert_returning(result, scope=ReturningScope.PER_ROW)
 
     def test_version_floor_is_three_zero(self, fb3_dialect):
         assert fb3_dialect.version_at_least((3, 0, 0)) is True
 
-    def test_newer_version_also_returns(self):
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_newer_version_also_returns(self, operation):
         dialect = FirebirdDialect(version=(5, 0, 0))
-        _assert_returning(dialect.suggest_dml_returning(_request()))
+        _assert_returning(dialect.suggest_dml_returning(_request(operation=operation)))
 
 
-class TestPreFirebird3FollowUp:
+class TestPreFirebird3InsertFollowUp:
     @pytest.mark.parametrize("primary_key", [None, INTEGER_KEY, STRING_KEY, COMPOSITE_KEY])
-    def test_natural_key_follows_up(self, fb25_dialect, primary_key):
+    def test_caller_key_reads_after_write_by_primary_key(self, fb25_dialect, primary_key):
         result = fb25_dialect.suggest_dml_returning(
-            _request(primary_key=primary_key, natural_key=True)
+            _request(operation=DMLOperation.INSERT, primary_key=primary_key, caller_key=True)
         )
-        _assert_follow_up(result)
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
 
-    def test_caller_key_follows_up(self, fb25_dialect):
-        result = fb25_dialect.suggest_dml_returning(_request(caller_key=True))
-        _assert_follow_up(result)
+    def test_caller_key_wins_over_natural_key(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.INSERT, natural_key=True, caller_key=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
 
-    def test_bulk_follow_up_is_single(self, fb25_dialect):
-        result = fb25_dialect.suggest_dml_returning(_request(natural_key=True, bulk=True))
-        _assert_follow_up(result)
-        assert result.scope is ReturningScope.SINGLE
+    def test_natural_key_reads_after_write_by_natural_key(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.INSERT, natural_key=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.NATURAL_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
 
     @pytest.mark.parametrize("primary_key", [None, INTEGER_KEY, STRING_KEY, COMPOSITE_KEY])
     def test_no_key_has_no_mechanism(self, fb25_dialect, primary_key):
-        result = fb25_dialect.suggest_dml_returning(_request(primary_key=primary_key))
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.INSERT, primary_key=primary_key)
+        )
         _assert_none(result, writable=True)
 
-    def test_no_key_bulk_has_no_mechanism(self, fb25_dialect):
-        result = fb25_dialect.suggest_dml_returning(_request(bulk=True))
+    def test_bulk_follow_up_is_single(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.INSERT, natural_key=True, bulk=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.NATURAL_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+        assert result.scope is ReturningScope.SINGLE
+
+    def test_bulk_without_key_has_no_mechanism(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.INSERT, bulk=True)
+        )
         _assert_none(result, writable=True)
+
+
+class TestPreFirebird3UpdateFollowUp:
+    def test_caller_key_reads_after_write_by_primary_key(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.UPDATE, caller_key=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+
+    def test_no_caller_key_reads_after_write_by_predicate(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(_request(operation=DMLOperation.UPDATE))
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+
+    def test_natural_key_does_not_choose_the_read_key(self, fb25_dialect):
+        """UPDATE re-reads by the write predicate, not by a natural key."""
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.UPDATE, natural_key=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+
+    def test_bulk_follow_up_is_single(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.UPDATE, caller_key=True, bulk=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.AFTER_WRITE,
+        )
+        assert result.scope is ReturningScope.SINGLE
+
+
+class TestPreFirebird3DeleteFollowUp:
+    def test_caller_key_reads_before_write_by_primary_key(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.DELETE, caller_key=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+
+    def test_no_caller_key_reads_before_write_by_predicate(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(_request(operation=DMLOperation.DELETE))
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+
+    def test_natural_key_does_not_choose_the_read_key(self, fb25_dialect):
+        """DELETE re-reads by the write predicate, not by a natural key."""
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.DELETE, natural_key=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.WRITE_PREDICATE,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+
+    def test_bulk_follow_up_is_single(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.DELETE, caller_key=True, bulk=True)
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+        assert result.scope is ReturningScope.SINGLE
+
+
+class TestFollowUpRecipeInvariant:
+    @pytest.mark.parametrize("version", [(2, 5, 0), (3, 0, 0)])
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_only_follow_up_carries_a_plan(self, version, operation):
+        dialect = FirebirdDialect(version=version)
+        result = dialect.suggest_dml_returning(
+            _request(operation=operation, natural_key=True, caller_key=True)
+        )
+        if result.mechanism is ReturningMechanism.FOLLOW_UP:
+            assert result.follow_up is not None
+        else:
+            assert result.follow_up is None
