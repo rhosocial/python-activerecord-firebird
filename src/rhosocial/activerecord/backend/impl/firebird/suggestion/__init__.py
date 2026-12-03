@@ -9,7 +9,10 @@ and not general dialect mixins; the value objects they return come from
 """
 
 from .column_reorder_suggestion import FirebirdColumnReorderSuggestionMixin
+from .column_type_suggestion import FirebirdColumnTypeSuggestionMixin
+from .data_adapter_suggestion import FirebirdDataAdapterSuggestionMixin
 from .data_type_suggestions import FirebirdDataTypeSuggestionsMixin
+from .extra_data_adapter_suggestion import FirebirdExtraDataAdapterSuggestionMixin
 from .general_suggestions import (
     FirebirdCreateTableLayoutSuggestionMixin,
     FirebirdStringConcatenationSuggestionMixin,
@@ -26,12 +29,16 @@ from .partition_scheme_change_suggestion import FirebirdPartitionSchemeChangeSug
 from .partition_split_suggestion import FirebirdPartitionSplitSuggestionMixin
 from .partition_table_alter_suggestion import FirebirdPartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import FirebirdPartitionTableDropSuggestionMixin
+from .substitute_type_suggestion import FirebirdSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import FirebirdTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import FirebirdTableIndexChangeSuggestionMixin
 
 __all__ = [
     "FirebirdColumnReorderSuggestionMixin",
+    "FirebirdColumnTypeSuggestionMixin",
+    "FirebirdDataAdapterSuggestionMixin",
     "FirebirdDataTypeSuggestionsMixin",
+    "FirebirdExtraDataAdapterSuggestionMixin",
     "FirebirdCreateTableLayoutSuggestionMixin",
     "FirebirdStringConcatenationSuggestionMixin",
     "FirebirdGeneratedValueSuggestionMixin",
@@ -44,6 +51,7 @@ __all__ = [
     "FirebirdPartitionSplitSuggestionMixin",
     "FirebirdPartitionTableAlterSuggestionMixin",
     "FirebirdPartitionTableDropSuggestionMixin",
+    "FirebirdSubstituteTypeSuggestionMixin",
     "FirebirdTableConstraintChangeSuggestionMixin",
     "FirebirdTableIndexChangeSuggestionMixin",
 ]
