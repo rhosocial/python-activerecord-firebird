@@ -138,6 +138,7 @@ from .suggestion import (
     FirebirdDataTypeSuggestionsMixin,
     FirebirdStringConcatenationSuggestionMixin,
     FirebirdGeneratedValueSuggestionMixin,
+    FirebirdDMLReturningSuggestionMixin,
     FirebirdPartitionAddSuggestionMixin,
     FirebirdPartitionBuildSuggestionMixin,
     FirebirdPartitionDropSuggestionMixin,
@@ -176,6 +177,7 @@ class FirebirdDialect(
     FirebirdPartitionMergeSuggestionMixin,
     FirebirdPartitionRetentionSuggestionMixin,
     FirebirdGeneratedValueSuggestionMixin,
+    FirebirdDMLReturningSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
@@ -503,7 +505,14 @@ class FirebirdDialect(
         return True
 
     def supports_returning_into(self) -> bool:
-        return True
+        """Firebird RETURNING yields a result set, not a bind-variable target.
+
+        ``INSERT ... RETURNING ...`` returns the affected row(s) to the client
+        as a result set. It has no ``RETURNING ... INTO`` form, so the
+        ``INTO`` capability is honestly False; callers read the result rows
+        instead of asking for bound outputs.
+        """
+        return False
 
     def supports_microsecond_timestamp(self) -> bool:
         # Firebird TIMESTAMP stores only 4 fractional digits (1/10000 s);

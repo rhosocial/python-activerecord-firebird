@@ -15,6 +15,7 @@ from .data_type_suggestion import FirebirdDataTypeSuggestionMixin
 from .data_type_suggestions import (
     FirebirdDataTypeSuggestionsMixin,
 )
+from .dml_returning_suggestion import FirebirdDMLReturningSuggestionMixin
 from .specific_column_type_suggestion import (
     FirebirdSpecificColumnTypeSuggestionMixin,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "FirebirdDataAdapterSuggestionMixin",
     "FirebirdDataTypeSuggestionMixin",
     "FirebirdDataTypeSuggestionsMixin",
+    "FirebirdDMLReturningSuggestionMixin",
     "FirebirdSpecificColumnTypeSuggestionMixin",
     "FirebirdSpecificDataAdapterSuggestionMixin",
     "FirebirdSpecificDataTypeSuggestionMixin",
