@@ -25,6 +25,21 @@ The same mechanism gates DDL and DML entry points: `supports_create_table()`,
 transactions (`supports_transactional_ddl()` is `True`), and savepoints are
 supported by the transaction manager.
 
+## Insert read-back and bulk scope
+
+Firebird returns an inserted row with `RETURNING` (3.0+), not with `RETURNING ... INTO`.
+The dialect's `suggest_dml_returning` answers `RETURNING` from that floor:
+
+- the answer is conservatively `scope=SINGLE`, even for `bulk_create`; a polished
+  per-row batch is not promised;
+- before 3.0, a natural or caller-supplied key gives `FOLLOW_UP` (same transaction);
+  otherwise the answer is `NONE`.
+
+A bulk insert that needs every key should supply caller keys or run per-row inserts.
+See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## Function-level gates
 
 `suggest_functions()` returns the SQL-function catalogue: a `FunctionSuggestion`
