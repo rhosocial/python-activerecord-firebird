@@ -30,8 +30,10 @@ supported by the transaction manager.
 Firebird returns an inserted row with `RETURNING` (3.0+), not with `RETURNING ... INTO`.
 The dialect's `suggest_dml_returning` answers `RETURNING` from that floor:
 
-- the answer is conservatively `scope=SINGLE`, even for `bulk_create`; a polished
-  per-row batch is not promised;
+- a single-row `save()` gets `scope=SINGLE`;
+- `bulk_create` gets `scope=PER_ROW`, because the backend writes one INSERT per
+  row when returned columns are requested; each statement has its own
+  `RETURNING` result set. A true multi-row statement is never assumed;
 - before 3.0, a natural or caller-supplied key gives `FOLLOW_UP` (same transaction);
   otherwise the answer is `NONE`.
 

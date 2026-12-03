@@ -73,13 +73,13 @@ def _assert_none(result, *, writable):
     assert result.consistency is ReturningConsistency.NONE
 
 
-def _assert_returning(result):
+def _assert_returning(result, *, scope=ReturningScope.SINGLE):
     assert result.writable is True
     assert result.mechanism is ReturningMechanism.RETURNING
     assert result.result is ReturningResult.ROW
     assert result.columns is ReturningColumns.ANY
     assert result.value_type is ReturningValueType.ANY
-    assert result.scope is ReturningScope.SINGLE
+    assert result.scope is scope
     assert result.consistency is ReturningConsistency.NONE
 
 
@@ -132,11 +132,10 @@ class TestFirebird3Returning:
         result = fb3_dialect.suggest_dml_returning(_request(bulk=False))
         assert result.scope is ReturningScope.SINGLE
 
-    def test_bulk_stays_single_row(self, fb3_dialect):
-        """No per-row guarantee is established for multi-row RETURNING."""
+    def test_bulk_is_per_row(self, fb3_dialect):
+        """The backend writes one INSERT per row when rows are requested."""
         result = fb3_dialect.suggest_dml_returning(_request(bulk=True))
-        _assert_returning(result)
-        assert result.scope is not ReturningScope.PER_ROW
+        _assert_returning(result, scope=ReturningScope.PER_ROW)
 
     def test_version_floor_is_three_zero(self, fb3_dialect):
         assert fb3_dialect.version_at_least((3, 0, 0)) is True
@@ -147,9 +146,7 @@ class TestFirebird3Returning:
 
 
 class TestPreFirebird3FollowUp:
-    @pytest.mark.parametrize(
-        "primary_key", [None, INTEGER_KEY, STRING_KEY, COMPOSITE_KEY]
-    )
+    @pytest.mark.parametrize("primary_key", [None, INTEGER_KEY, STRING_KEY, COMPOSITE_KEY])
     def test_natural_key_follows_up(self, fb25_dialect, primary_key):
         result = fb25_dialect.suggest_dml_returning(
             _request(primary_key=primary_key, natural_key=True)

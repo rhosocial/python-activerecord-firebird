@@ -6,11 +6,10 @@ DELETE. Unlike Oracle's bind-variable form, Firebird's ``RETURNING`` produces a
 result set, so the dialect answers with the ``RETURNING`` mechanism and never
 with ``RETURNING_INTO``.
 
-Bulk scope is deliberately ``SINGLE``: this dialect's own
-``supports_returning_single_row`` already reports RETURNING as inherently
-single-row, and no per-row guarantee has been established for a multi-row
-statement. Reporting ``SINGLE`` is the conservative answer the caller can
-handle by falling back to one statement per row.
+Bulk scope is ``PER_ROW`` because the caller writes one INSERT per row when it
+needs the returned columns: each statement has its own ``RETURNING`` result
+set. No multi-row statement is promised, and a caller that sends a true
+``executemany`` batch gets no per-row guarantee.
 
 The answer is assembled from the dialect's version and the request's key facts;
 the suggestion layer renders no SQL and reads no database.
@@ -62,12 +61,12 @@ def _no_return() -> DMLReturningSuggestion:
     )
 
 
-def _returning() -> DMLReturningSuggestion:
+def _returning(bulk: bool) -> DMLReturningSuggestion:
     """The RETURNING result-set plan.
 
-    ``SINGLE`` applies to bulk as well: multi-row RETURNING has no established
-    per-row guarantee on this backend, so the caller falls back to one statement
-    per row rather than trusting a batch result set.
+    A single INSERT returns one row (``SINGLE``). When the caller needs rows for
+    a bulk write, the backend executes one INSERT per row, so the read-back is
+    per row (``PER_ROW``); a true multi-row statement is never assumed.
     """
     return DMLReturningSuggestion(
         writable=True,
@@ -75,7 +74,7 @@ def _returning() -> DMLReturningSuggestion:
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
         value_type=ReturningValueType.ANY,
-        scope=ReturningScope.SINGLE,
+        scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
     )
 
@@ -96,15 +95,13 @@ def _follow_up() -> DMLReturningSuggestion:
 class FirebirdDMLReturningSuggestionMixin:
     """Firebird's insert-return plan: RETURNING on 3.0+, follow-up otherwise."""
 
-    def suggest_dml_returning(
-        self, request: DMLReturningRequest
-    ) -> DMLReturningSuggestion:
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
         """Answer how the caller obtains the new record or identity."""
         if request.object_kind is ObjectKind.VIEW:
             return _not_writable()
 
         if self.version_at_least(RETURNING_VERSION_FLOOR):
-            return _returning()
+            return _returning(request.bulk)
 
         if request.natural_key or request.caller_key:
             return _follow_up()
