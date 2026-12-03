@@ -21,7 +21,6 @@ from __future__ import annotations
 from rhosocial.activerecord.backend.suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
-    DMLReturningSuggestionSupport,
     ObjectKind,
     ReturningColumns,
     ReturningConsistency,
@@ -94,7 +93,7 @@ def _follow_up() -> DMLReturningSuggestion:
     )
 
 
-class FirebirdDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class FirebirdDMLReturningSuggestionMixin:
     """Firebird's insert-return plan: RETURNING on 3.0+, follow-up otherwise."""
 
     def suggest_dml_returning(
