@@ -1,9 +1,12 @@
 # ActiveRecord-layer migration examples — Firebird
 
 Offline (no server) example of Firebird's partition-lifecycle backend
-suggestions. The single script instantiates a `FirebirdDialect`, calls all eight
-`suggest_partition_*` methods, and prints each suggestion's tri-state
-`operations` value. No connection and no `ctx.apply()` are used.
+suggestions. The single script instantiates a `FirebirdDialect`, builds one
+`PartitionRequest` per lifecycle verb with the matching
+`PartitionRequest.for_*` constructor, calls all eight `suggest_partition_*`
+methods, and prints each suggestion's tri-state `operations` value. There is no
+`(strategy, plan)` pair: the strategy and every named input travel in the
+request. No connection and no `ctx.apply()` are used.
 
 Run from the repository root with `PYTHONPATH=src`:
 
