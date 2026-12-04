@@ -11,6 +11,7 @@ dialect, so it runs with ``--noconftest`` if the root conftest lacks config.
 import pytest
 from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -58,6 +59,17 @@ REQUESTED = {
     "retention": ("strategy", "table", "cutoff"),
 }
 
+REQUESTS = {
+    "build": PartitionRequest.for_build,
+    "table_drop": PartitionRequest.for_table_drop,
+    "table_alter": PartitionRequest.for_table_alter,
+    "add": PartitionRequest.for_add,
+    "drop": PartitionRequest.for_drop,
+    "split": PartitionRequest.for_split,
+    "merge": PartitionRequest.for_merge,
+    "retention": PartitionRequest.for_retention,
+}
+
 MIXINS = [
     FirebirdPartitionBuildSuggestionMixin,
     FirebirdPartitionTableDropSuggestionMixin,
@@ -85,7 +97,8 @@ def test_dialect_satisfies_all_eight_protocols():
 def test_suggestion_is_explicitly_unsupported(name, protocol, method):
     dialect = FirebirdDialect()
     strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
-    suggestion = getattr(dialect, method)(strategy, None)
+    request = REQUESTS[name](strategy, requested=REQUESTED[name])
+    suggestion = getattr(dialect, method)(request)
     assert suggestion.operations is False
     assert suggestion.reason
     assert suggestion.alternatives == ()
@@ -93,3 +106,13 @@ def test_suggestion_is_explicitly_unsupported(name, protocol, method):
     assert [report.name for report in reports] == list(REQUESTED[name])
     assert all(report.honoured is False for report in reports)
     assert all(report.reason for report in reports)
+
+
+def test_reports_follow_the_request_not_a_fixed_property_set():
+    dialect = FirebirdDialect()
+    strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
+    request = PartitionRequest.for_build(strategy, requested=("table",))
+    suggestion = dialect.suggest_partition_build(request)
+    assert [report.name for report in suggestion.property_reports] == ["table"]
+    assert suggestion.property_reports[0].honoured is False
+    assert suggestion.property_reports[0].reason

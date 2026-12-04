@@ -7,6 +7,7 @@ operations are real expression nodes that render through the dialect's own
 formatters. Exact SQL strings pin the Firebird spelling of every supported
 chain; the unsupported answers carry their evidence in the mixin docstrings.
 """
+
 import dataclasses
 
 import pytest
@@ -36,13 +37,9 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TableConstraint,
     TableUniqueConstraint,
 )
-from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression import FirebirdSetPositionAction
-from rhosocial.activerecord.backend.impl.firebird.suggestion.column_reorder_suggestion import (
-    POSITION_VERSION_FLOOR,
-)
 from rhosocial.activerecord.backend.suggestion import (
     ColumnReorderSuggestion,
+    PartitionRequest,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
@@ -54,6 +51,12 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     TableIndexChangeSuggestionSupport,
 )
 from rhosocial.activerecord.migration.schema_change import _freeze
+
+from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
+from rhosocial.activerecord.backend.impl.firebird.expression import FirebirdSetPositionAction
+from rhosocial.activerecord.backend.impl.firebird.suggestion.column_reorder_suggestion import (
+    POSITION_VERSION_FLOOR,
+)
 
 CASES = [
     (ColumnReorderSuggestionSupport, ColumnReorderSuggestion, "suggest_column_reorder"),
@@ -80,9 +83,7 @@ def _dialect(version=(5, 0, 0)):
 
 
 def _constraint(dialect, name="uq_created", column="created_at"):
-    return TableConstraint(
-        dialect, branch=TableUniqueConstraint(dialect, [column]), name=name
-    )
+    return TableConstraint(dialect, branch=TableUniqueConstraint(dialect, [column]), name=name)
 
 
 def _index(dialect, name="idx_created", column="created_at", **kwargs):
@@ -144,9 +145,7 @@ def test_column_reorder_single_move_uses_one_position_statement():
     )
     answer = dialect.suggest_column_reorder(point)
     assert answer.state == "actions"
-    assert _sql(answer.operations) == [
-        'ALTER TABLE "EVENTS" ALTER COLUMN "CREATED_AT" POSITION 1'
-    ]
+    assert _sql(answer.operations) == ['ALTER TABLE "EVENTS" ALTER COLUMN "CREATED_AT" POSITION 1']
 
 
 @pytest.mark.parametrize("version", [None, (2, 5, 0), (3, 0, 0), (4, 0, 0), (5, 0, 0)])
@@ -380,9 +379,7 @@ def test_index_options_firebird_cannot_render_are_false(kwargs):
     dialect = _dialect()
     index = _index(dialect, **kwargs)
     field = "old_indexes" if "if_exists" in kwargs or "concurrent" in kwargs else "new_indexes"
-    point = TableIndexChangeSuggestion(
-        table_name="events", **{field: (_freeze(index),)}
-    )
+    point = TableIndexChangeSuggestion(table_name="events", **{field: (_freeze(index),)})
     answer = dialect.suggest_table_index_change(point)
     assert answer.operations is False
     assert answer.state == "unaddressable"
@@ -420,14 +417,15 @@ def test_partition_scheme_false_is_backed_by_the_eight_lifecycle_answers():
     assert dialect.supports_table_partitioning() is False
     assert dialect.supports_partitioned_table_creation() is False
     strategy = _partition(dialect)
-    for method in (
-        "suggest_partition_build",
-        "suggest_partition_table_drop",
-        "suggest_partition_table_alter",
-        "suggest_partition_add",
-        "suggest_partition_drop",
-        "suggest_partition_split",
-        "suggest_partition_merge",
-        "suggest_partition_retention",
-    ):
-        assert getattr(dialect, method)(strategy, None).operations is False
+    requests = {
+        "suggest_partition_build": PartitionRequest.for_build,
+        "suggest_partition_table_drop": PartitionRequest.for_table_drop,
+        "suggest_partition_table_alter": PartitionRequest.for_table_alter,
+        "suggest_partition_add": PartitionRequest.for_add,
+        "suggest_partition_drop": PartitionRequest.for_drop,
+        "suggest_partition_split": PartitionRequest.for_split,
+        "suggest_partition_merge": PartitionRequest.for_merge,
+        "suggest_partition_retention": PartitionRequest.for_retention,
+    }
+    for method, factory in requests.items():
+        assert getattr(dialect, method)(factory(strategy)).operations is False

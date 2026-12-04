@@ -17,25 +17,28 @@ from rhosocial.activerecord.backend.suggestion import (
 from ._common import FirebirdPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ._common import PartitionByClause
+    from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 
 class FirebirdPartitionRetentionSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition retention."""
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> PartitionRetentionSuggestion:
+        reason = "Firebird has no table partitioning; no partition-retention DDL."
+        report_reasons = {
+            "strategy": "Firebird has no PARTITION BY clause to retire from.",
+            "table": "Firebird has no partitioned table to retire from.",
+            "cutoff": "Firebird has no partition-retention mechanism.",
+            "definitions": "Firebird has no partition-boundary DDL to retire.",
+        }
         return PartitionRetentionSuggestion(
             False,
-            reason="Firebird has no table partitioning; no partition-retention DDL.",
+            reason=reason,
             property_reports=partition_property_reports(
-                ("strategy", "table", "cutoff"),
+                request.requested,
                 (),
-                {
-                    "strategy": "Firebird has no PARTITION BY clause to retire from.",
-                    "table": "Firebird has no partitioned table to retire from.",
-                    "cutoff": "Firebird has no partition-retention mechanism.",
-                },
+                {name: report_reasons.get(name, reason) for name in request.requested},
             ),
         )

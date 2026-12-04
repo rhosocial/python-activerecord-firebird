@@ -17,26 +17,27 @@ from rhosocial.activerecord.backend.suggestion import (
 from ._common import FirebirdPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ._common import PartitionByClause
+    from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 
 class FirebirdPartitionBuildSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition build."""
 
-    def suggest_partition_build(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: "PartitionRequest") -> PartitionBuildSuggestion:
+        reason = "Firebird has no table partitioning; no CREATE TABLE ... PARTITION BY DDL."
+        report_reasons = {
+            "strategy": "Firebird has no PARTITION BY clause.",
+            "table": "Firebird has no partitioned-table construct.",
+            "keys": "Firebird has no partition-key concept.",
+            "definitions": "Firebird has no partition-boundary DDL.",
+            "count": "Firebird has no partition-count construct.",
+        }
         return PartitionBuildSuggestion(
             False,
-            reason="Firebird has no table partitioning; no CREATE TABLE ... PARTITION BY DDL.",
+            reason=reason,
             property_reports=partition_property_reports(
-                ("strategy", "table", "keys", "definitions"),
+                request.requested,
                 (),
-                {
-                    "strategy": "Firebird has no PARTITION BY clause.",
-                    "table": "Firebird has no partitioned-table construct.",
-                    "keys": "Firebird has no partition-key concept.",
-                    "definitions": "Firebird has no partition-boundary DDL.",
-                },
+                {name: report_reasons.get(name, reason) for name in request.requested},
             ),
         )

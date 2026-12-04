@@ -17,25 +17,27 @@ from rhosocial.activerecord.backend.suggestion import (
 from ._common import FirebirdPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ._common import PartitionByClause
+    from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 
 class FirebirdPartitionMergeSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition merge."""
 
-    def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: "PartitionRequest") -> PartitionMergeSuggestion:
+        reason = "Firebird has no table partitioning; no MERGE PARTITION DDL."
+        report_reasons = {
+            "strategy": "Firebird has no PARTITION BY clause to merge within.",
+            "table": "Firebird has no partitioned table to merge within.",
+            "partitions": "Firebird has no adjacent partitions to merge.",
+            "source": "Firebird has no source partitions to merge.",
+            "target": "Firebird has no merged partition to produce.",
+        }
         return PartitionMergeSuggestion(
             False,
-            reason="Firebird has no table partitioning; no MERGE PARTITION DDL.",
+            reason=reason,
             property_reports=partition_property_reports(
-                ("strategy", "table", "partitions"),
+                request.requested,
                 (),
-                {
-                    "strategy": "Firebird has no PARTITION BY clause to merge within.",
-                    "table": "Firebird has no partitioned table to merge within.",
-                    "partitions": "Firebird has no adjacent partitions to merge.",
-                },
+                {name: report_reasons.get(name, reason) for name in request.requested},
             ),
         )

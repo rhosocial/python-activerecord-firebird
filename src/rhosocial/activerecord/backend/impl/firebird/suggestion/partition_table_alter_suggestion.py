@@ -17,25 +17,29 @@ from rhosocial.activerecord.backend.suggestion import (
 from ._common import FirebirdPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ._common import PartitionByClause
+    from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 
 class FirebirdPartitionTableAlterSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition table alter."""
 
     def suggest_partition_table_alter(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> PartitionTableAlterSuggestion:
+        reason = "Firebird has no table partitioning; no ALTER TABLE ... PARTITION BY DDL."
+        report_reasons = {
+            "strategy": "Firebird has no PARTITION BY clause to alter.",
+            "table": "Firebird has no partitioned table to alter.",
+            "definitions": "Firebird has no partition-boundary DDL.",
+            "count": "Firebird has no partition-count construct to alter.",
+            "mode": "Firebird has no partitioning mode to alter.",
+        }
         return PartitionTableAlterSuggestion(
             False,
-            reason="Firebird has no table partitioning; no ALTER TABLE ... PARTITION BY DDL.",
+            reason=reason,
             property_reports=partition_property_reports(
-                ("strategy", "table", "definitions"),
+                request.requested,
                 (),
-                {
-                    "strategy": "Firebird has no PARTITION BY clause to alter.",
-                    "table": "Firebird has no partitioned table to alter.",
-                    "definitions": "Firebird has no partition-boundary DDL.",
-                },
+                {name: report_reasons.get(name, reason) for name in request.requested},
             ),
         )

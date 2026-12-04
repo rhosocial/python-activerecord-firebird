@@ -17,24 +17,26 @@ from rhosocial.activerecord.backend.suggestion import (
 from ._common import FirebirdPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ._common import PartitionByClause
+    from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 
 class FirebirdPartitionTableDropSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition table drop."""
 
     def suggest_partition_table_drop(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: "PartitionRequest"
     ) -> PartitionTableDropSuggestion:
+        reason = "Firebird has no table partitioning; no partitioned table to drop."
+        report_reasons = {
+            "strategy": "Firebird has no partition strategy to drop.",
+            "table": "Firebird has no partitioned table to drop.",
+        }
         return PartitionTableDropSuggestion(
             False,
-            reason="Firebird has no table partitioning; no partitioned table to drop.",
+            reason=reason,
             property_reports=partition_property_reports(
-                ("strategy", "table"),
+                request.requested,
                 (),
-                {
-                    "strategy": "Firebird has no partition strategy to drop.",
-                    "table": "Firebird has no partitioned table to drop.",
-                },
+                {name: report_reasons.get(name, reason) for name in request.requested},
             ),
         )

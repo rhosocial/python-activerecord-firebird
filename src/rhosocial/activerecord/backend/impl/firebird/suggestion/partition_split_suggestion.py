@@ -17,26 +17,28 @@ from rhosocial.activerecord.backend.suggestion import (
 from ._common import FirebirdPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ._common import PartitionByClause
+    from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 
 class FirebirdPartitionSplitSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition split."""
 
-    def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: "PartitionRequest") -> PartitionSplitSuggestion:
+        reason = "Firebird has no table partitioning; no SPLIT PARTITION DDL."
+        report_reasons = {
+            "strategy": "Firebird has no PARTITION BY clause to split within.",
+            "table": "Firebird has no partitioned table to split within.",
+            "partition": "Firebird has no named partitions to split.",
+            "definitions": "Firebird has no partition-boundary DDL.",
+            "source": "Firebird has no source partition to split.",
+            "target": "Firebird has no replacement partitions to split into.",
+        }
         return PartitionSplitSuggestion(
             False,
-            reason="Firebird has no table partitioning; no SPLIT PARTITION DDL.",
+            reason=reason,
             property_reports=partition_property_reports(
-                ("strategy", "table", "partition", "definitions"),
+                request.requested,
                 (),
-                {
-                    "strategy": "Firebird has no PARTITION BY clause to split within.",
-                    "table": "Firebird has no partitioned table to split within.",
-                    "partition": "Firebird has no named partitions to split.",
-                    "definitions": "Firebird has no partition-boundary DDL.",
-                },
+                {name: report_reasons.get(name, reason) for name in request.requested},
             ),
         )
