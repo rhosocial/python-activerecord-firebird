@@ -138,7 +138,6 @@ from .suggestion import (
     FirebirdDataTypeSuggestionsMixin,
     FirebirdStringConcatenationSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
-    FirebirdGeneratedValueSuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
     FirebirdPartitionAddSuggestionMixin,
     FirebirdPartitionBuildSuggestionMixin,
@@ -178,7 +177,6 @@ class FirebirdDialect(
     FirebirdPartitionMergeSuggestionMixin,
     FirebirdPartitionRetentionSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
-    FirebirdGeneratedValueSuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin

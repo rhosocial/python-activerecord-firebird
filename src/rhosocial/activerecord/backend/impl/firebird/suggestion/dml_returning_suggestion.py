@@ -20,7 +20,11 @@ set. No multi-row statement is promised, and a follow-up read is defined for one
 row at a time (``SINGLE``), even when the request is bulk.
 
 The answer is assembled from the dialect's version and the request's operation
-and key facts; the suggestion layer renders no SQL and reads no database.
+and key facts; the suggestion layer renders no SQL and reads no database. Every
+answer reports the six request facts (``object_kind``, ``primary_key``,
+``natural_key``, ``caller_key``, ``bulk``, ``operation``) as honoured or
+refused; an answer with no mechanism also carries its ``reason`` and any
+``alternatives``.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ReturningScope,
     ReturningValueType,
     follow_up_read,
+    suggestion_property_reports,
 )
 
 __all__ = ["FirebirdDMLReturningSuggestionMixin"]
@@ -48,9 +53,34 @@ __all__ = ["FirebirdDMLReturningSuggestionMixin"]
 #: INSERT/UPDATE/DELETE ... RETURNING first appears in Firebird 3.0.
 RETURNING_VERSION_FLOOR = (3, 0, 0)
 
+#: The request facts every answer reports on, in request order.
+REQUESTED = (
+    "object_kind",
+    "primary_key",
+    "natural_key",
+    "caller_key",
+    "bulk",
+    "operation",
+)
+
+
+def _reports(honoured, reasons=None):
+    """One report per request fact; only ``REQUESTED`` is ever reported."""
+    return suggestion_property_reports(REQUESTED, honoured, reasons)
+
 
 def _not_writable() -> DMLReturningSuggestion:
     """A view is refused outright, with no mechanism attached."""
+    reason = "a view is not writable, so no write can hand its row back."
+    reasons = {
+        "object_kind": "the requested object is a view, and this dialect does not write views.",
+    }
+    reasons.update(
+        {
+            name: "not consulted: the view is refused before a mechanism is chosen."
+            for name in REQUESTED[1:]
+        }
+    )
     return DMLReturningSuggestion(
         writable=False,
         mechanism=ReturningMechanism.NONE,
@@ -59,11 +89,24 @@ def _not_writable() -> DMLReturningSuggestion:
         value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
         consistency=ReturningConsistency.NONE,
+        alternatives=("write the row through the view's base table",),
+        reason=reason,
+        property_reports=_reports((), reasons),
     )
 
 
 def _no_return() -> DMLReturningSuggestion:
     """A writable table with nothing the caller can use to read it back."""
+    reason = (
+        "Firebird before 3.0 has no RETURNING, and an INSERT cannot be read "
+        "back without a caller-supplied or natural key."
+    )
+    reasons = {
+        "primary_key": "the primary-key shape alone does not identify the inserted row.",
+        "natural_key": "no natural key was supplied to re-read the inserted row.",
+        "caller_key": "no caller-supplied key was supplied to re-read the inserted row.",
+        "bulk": "a follow-up read is defined for one row, so a bulk request has no mechanism.",
+    }
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.NONE,
@@ -72,6 +115,12 @@ def _no_return() -> DMLReturningSuggestion:
         value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
         consistency=ReturningConsistency.NONE,
+        alternatives=(
+            "supply caller_key=True or natural_key=True",
+            "use a Firebird 3.0+ server whose RETURNING clause returns the row",
+        ),
+        reason=reason,
+        property_reports=_reports(("object_kind", "operation"), reasons),
     )
 
 
@@ -81,6 +130,8 @@ def _returning(bulk: bool) -> DMLReturningSuggestion:
     A single write returns one row (``SINGLE``). When the caller needs rows for
     a bulk write, the backend executes one statement per row, so the read-back
     is per row (``PER_ROW``); a true multi-row statement is never assumed.
+    RETURNING returns the whole row without a key, so every request fact is
+    honoured.
     """
     return DMLReturningSuggestion(
         writable=True,
@@ -90,21 +141,40 @@ def _returning(bulk: bool) -> DMLReturningSuggestion:
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
+        property_reports=_reports(REQUESTED),
     )
 
 
-def _follow_up(key_source: FollowUpKeySource, timing: FollowUpTiming) -> DMLReturningSuggestion:
+def _follow_up(
+    key_source: FollowUpKeySource,
+    timing: FollowUpTiming,
+    request: DMLReturningRequest,
+) -> DMLReturningSuggestion:
     """Read the affected row back with a recipe the caller can execute.
 
     An after-write read only needs the same session to see the write; a
     before-write read must share the explicit transaction so the row is still
-    there when it is read.
+    there when it is read. A follow-up read is defined for one row, so a bulk
+    request keeps single-row scope; a natural key an operation ignores is
+    reported as not honoured rather than silently dropped.
     """
     consistency = (
         ReturningConsistency.SAME_TRANSACTION
         if timing is FollowUpTiming.BEFORE_WRITE
         else ReturningConsistency.SAME_SESSION
     )
+    honoured = ["object_kind", "primary_key", "operation", "caller_key"]
+    reasons = {}
+    if request.bulk:
+        reasons["bulk"] = "a follow-up read is single-row, so a bulk request keeps that scope."
+    else:
+        honoured.append("bulk")
+    if key_source is FollowUpKeySource.NATURAL_KEY or not request.natural_key:
+        honoured.append("natural_key")
+    else:
+        reasons["natural_key"] = (
+            "this operation re-reads by the write predicate, not the declared natural key."
+        )
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
@@ -114,6 +184,7 @@ def _follow_up(key_source: FollowUpKeySource, timing: FollowUpTiming) -> DMLRetu
         scope=ReturningScope.SINGLE,
         consistency=consistency,
         follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        property_reports=_reports(honoured, reasons),
     )
 
 
@@ -141,7 +212,7 @@ class FirebirdDMLReturningSuggestionMixin:
             key_source = _insert_follow_up_key(request)
             if key_source is None:
                 return _no_return()
-            return _follow_up(key_source, FollowUpTiming.AFTER_WRITE)
+            return _follow_up(key_source, FollowUpTiming.AFTER_WRITE, request)
 
         key_source = (
             FollowUpKeySource.PRIMARY_KEY
@@ -149,7 +220,7 @@ class FirebirdDMLReturningSuggestionMixin:
             else FollowUpKeySource.WRITE_PREDICATE
         )
         if request.operation is DMLOperation.UPDATE:
-            return _follow_up(key_source, FollowUpTiming.AFTER_WRITE)
+            return _follow_up(key_source, FollowUpTiming.AFTER_WRITE, request)
 
         # DELETE (the remaining operation) must be read before the write.
-        return _follow_up(key_source, FollowUpTiming.BEFORE_WRITE)
+        return _follow_up(key_source, FollowUpTiming.BEFORE_WRITE, request)

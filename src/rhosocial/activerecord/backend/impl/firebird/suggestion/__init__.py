@@ -31,9 +31,6 @@ from .general_suggestions import (
 from .generated_key_suggestion import (
     FirebirdGeneratedKeySuggestionMixin,
 )
-from .generated_value_suggestion import (
-    FirebirdGeneratedValueSuggestionMixin,
-)
 from .partition_add_suggestion import FirebirdPartitionAddSuggestionMixin
 from .partition_build_suggestion import FirebirdPartitionBuildSuggestionMixin
 from .partition_drop_suggestion import FirebirdPartitionDropSuggestionMixin
@@ -61,7 +58,6 @@ __all__ = [
     "FirebirdCreateTableLayoutSuggestionMixin",
     "FirebirdStringConcatenationSuggestionMixin",
     "FirebirdGeneratedKeySuggestionMixin",
-    "FirebirdGeneratedValueSuggestionMixin",
     "FirebirdPartitionAddSuggestionMixin",
     "FirebirdPartitionBuildSuggestionMixin",
     "FirebirdPartitionDropSuggestionMixin",

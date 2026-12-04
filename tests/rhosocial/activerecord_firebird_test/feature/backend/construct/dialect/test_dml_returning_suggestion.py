@@ -344,3 +344,112 @@ class TestFollowUpRecipeInvariant:
             assert result.follow_up is not None
         else:
             assert result.follow_up is None
+
+
+class TestRequestReports:
+    """Every answer reports the six request facts it was asked with.
+
+    A report exists for each of ``object_kind``, ``primary_key``,
+    ``natural_key``, ``caller_key``, ``bulk`` and ``operation``, in request
+    order. An answer with no mechanism also carries its reason and the
+    alternatives the caller can take.
+    """
+
+    PROPERTIES = (
+        "object_kind",
+        "primary_key",
+        "natural_key",
+        "caller_key",
+        "bulk",
+        "operation",
+    )
+
+    @staticmethod
+    def _report(result, name):
+        return next(report for report in result.property_reports if report.name == name)
+
+    @pytest.mark.parametrize("version", [(2, 5, 0), (3, 0, 0)])
+    @pytest.mark.parametrize("object_kind", [ObjectKind.TABLE, ObjectKind.VIEW])
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_every_answer_covers_the_six_request_facts(
+        self, version, object_kind, operation
+    ):
+        dialect = FirebirdDialect(version=version)
+        result = dialect.suggest_dml_returning(
+            _request(
+                object_kind=object_kind,
+                operation=operation,
+                primary_key=INTEGER_KEY,
+                natural_key=True,
+                caller_key=True,
+                bulk=True,
+            )
+        )
+        assert [report.name for report in result.property_reports] == list(
+            self.PROPERTIES
+        )
+        assert all(isinstance(report.reason, str) for report in result.property_reports)
+
+    def test_state_separates_valued_from_absent(self, fb3_dialect, fb25_dialect):
+        assert fb3_dialect.suggest_dml_returning(_request()).state == "valued"
+        assert (
+            fb25_dialect.suggest_dml_returning(
+                _request(operation=DMLOperation.INSERT, natural_key=True)
+            ).state
+            == "valued"
+        )
+        assert fb25_dialect.suggest_dml_returning(_request()).state == "absent"
+        assert (
+            fb3_dialect.suggest_dml_returning(
+                _request(object_kind=ObjectKind.VIEW)
+            ).state
+            == "absent"
+        )
+
+    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    def test_returning_honours_every_request_fact(self, fb3_dialect, operation):
+        """RETURNING returns the whole row, so nothing in the request is refused."""
+        result = fb3_dialect.suggest_dml_returning(
+            _request(operation=operation, bulk=True, natural_key=True, caller_key=True)
+        )
+        assert all(report.honoured is True for report in result.property_reports)
+        assert all(not report.reason for report in result.property_reports)
+        assert result.reason == ""
+        assert result.alternatives == ()
+
+    def test_view_refusal_is_explained(self, fb3_dialect):
+        result = fb3_dialect.suggest_dml_returning(
+            _request(object_kind=ObjectKind.VIEW)
+        )
+        assert result.reason
+        assert result.alternatives
+        assert self._report(result, "object_kind").honoured is False
+        assert all(
+            report.honoured is False
+            for report in result.property_reports
+            if report.name != "object_kind"
+        )
+
+    def test_no_return_is_explained(self, fb25_dialect):
+        """Pre-3.0 INSERT with no usable key names what the caller can do."""
+        result = fb25_dialect.suggest_dml_returning(_request())
+        assert result.mechanism is ReturningMechanism.NONE
+        assert result.state == "absent"
+        assert result.reason
+        assert result.alternatives
+        refused = {
+            report.name for report in result.property_reports if not report.honoured
+        }
+        assert refused == {"primary_key", "natural_key", "caller_key", "bulk"}
+        assert all(self._report(result, name).reason for name in refused)
+
+    def test_follow_up_reports_bulk_and_ignored_natural_key(self, fb25_dialect):
+        """A bulk UPDATE re-reads one row by the predicate, ignoring a natural key."""
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.UPDATE, natural_key=True, bulk=True)
+        )
+        assert self._report(result, "bulk").honoured is False
+        assert self._report(result, "natural_key").honoured is False
+        assert self._report(result, "natural_key").reason
+        assert self._report(result, "object_kind").honoured is True
+        assert self._report(result, "operation").honoured is True

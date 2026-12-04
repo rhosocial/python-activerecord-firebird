@@ -17,13 +17,37 @@ needs the name and is always expressible.
 """
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, Dict, Optional, Tuple
 
-from rhosocial.activerecord.backend.suggestion import TableConstraintChangeSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    TableConstraintChangeSuggestion,
+    suggestion_property_reports,
+)
 
 from ._change_points import answer, declaration_params, projection
 
 __all__ = ["FirebirdTableConstraintChangeSuggestionMixin"]
+
+#: The point facts a constraint-change answer reads; a refusal reports on these.
+REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declarations")
+
+
+def _refuse(
+    point: TableConstraintChangeSuggestion,
+    reason: str,
+    alternatives: tuple = (),
+) -> TableConstraintChangeSuggestion:
+    """Record a refusal without changing the ``operations`` tri-state rules."""
+    return dataclasses.replace(
+        point,
+        operations=False,
+        alternatives=alternatives,
+        reason=reason,
+        property_reports=suggestion_property_reports(
+            REQUESTED, (), {name: reason for name in REQUESTED}
+        ),
+    )
 
 
 def _named(values: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
@@ -67,12 +91,21 @@ class FirebirdTableConstraintChangeSuggestionMixin:
         )
 
         if not (self.supports_add_constraint() and self.supports_drop_constraint()):
-            return answer(point, False)
+            return _refuse(
+                point,
+                "this dialect cannot add and drop constraints with ALTER TABLE "
+                "(supports_add_constraint / supports_drop_constraint is False).",
+            )
 
         old = _named(point.old_constraints)
         new = _named(point.new_constraints)
         if old is None or new is None:
-            return answer(point, False)
+            return _refuse(
+                point,
+                "Firebird's DROP CONSTRAINT names a constraint; an unnamed "
+                "declaration cannot be addressed without inventing INTEG_n.",
+                ("supply a named constraint declaration",),
+            )
 
         removed = [
             name for name, value in old.items()
@@ -86,7 +119,12 @@ class FirebirdTableConstraintChangeSuggestionMixin:
             return answer(point, None)
         if any(not isinstance(new[name], TableConstraint) for name in added):
             # Frozen projections do not carry the constraint branch class.
-            return answer(point, False)
+            return _refuse(
+                point,
+                "a frozen constraint projection cannot distinguish PRIMARY "
+                "KEY from UNIQUE, so a re-added constraint would be guessed.",
+                ("supply the live TableConstraint declaration",),
+            )
 
         table = Table(self, point.table_name)
         chain = []

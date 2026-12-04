@@ -13,11 +13,34 @@ chain and never silence that a caller could mistake for "no action".
 """
 from __future__ import annotations
 
-from rhosocial.activerecord.backend.suggestion import PartitionSchemeChangeSuggestion
+import dataclasses
 
-from ._change_points import answer
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionSchemeChangeSuggestion,
+    suggestion_property_reports,
+)
 
 __all__ = ["FirebirdPartitionSchemeChangeSuggestionMixin"]
+
+#: The point facts a scheme answer reads; a refusal reports on exactly these.
+REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
+
+
+def _refuse(point: PartitionSchemeChangeSuggestion) -> PartitionSchemeChangeSuggestion:
+    """Record the unconditional refusal without touching the tri-state rules."""
+    reason = (
+        "Firebird has no table partitioning: no CREATE TABLE ... PARTITION BY "
+        "clause and no partition-maintenance DDL."
+    )
+    return dataclasses.replace(
+        point,
+        operations=False,
+        alternatives=(),
+        reason=reason,
+        property_reports=suggestion_property_reports(
+            REQUESTED, (), {name: reason for name in REQUESTED}
+        ),
+    )
 
 
 class FirebirdPartitionSchemeChangeSuggestionMixin:
@@ -34,6 +57,7 @@ class FirebirdPartitionSchemeChangeSuggestionMixin:
         even a perfectly readable declaration has no DDL that could adopt,
         remove or switch a scheme. Delegating to the eight partition suggestions
         would give the same answer; stating it here makes the scheme point
-        self-contained.
+        self-contained. The refusal carries its reason and a report for every
+        requested fact, so the caller can explain it.
         """
-        return answer(point, False)
+        return _refuse(point)

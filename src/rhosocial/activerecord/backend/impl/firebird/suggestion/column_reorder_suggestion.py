@@ -15,9 +15,13 @@ drop one. A point whose old and new orders hold different columns is declined.
 """
 from __future__ import annotations
 
+import dataclasses
 from typing import List
 
-from rhosocial.activerecord.backend.suggestion import ColumnReorderSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    ColumnReorderSuggestion,
+    suggestion_property_reports,
+)
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import AlterTableStatement
 
@@ -28,6 +32,26 @@ __all__ = ["FirebirdColumnReorderSuggestionMixin"]
 
 #: POSITION appears in the Firebird 3.0 Language Reference; 2.5 has no clause.
 POSITION_VERSION_FLOOR = (3, 0, 0)
+
+#: The point facts a reorder answer reads; a refusal reports on exactly these.
+REQUESTED = ("table_name", "old_fields", "new_fields")
+
+
+def _refuse(
+    point: ColumnReorderSuggestion,
+    reason: str,
+    alternatives: tuple = (),
+) -> ColumnReorderSuggestion:
+    """Record a refusal without changing the ``operations`` tri-state rules."""
+    return dataclasses.replace(
+        point,
+        operations=False,
+        alternatives=alternatives,
+        reason=reason,
+        property_reports=suggestion_property_reports(
+            REQUESTED, (), {name: reason for name in REQUESTED}
+        ),
+    )
 
 
 class FirebirdColumnReorderSuggestionMixin:
@@ -56,9 +80,18 @@ class FirebirdColumnReorderSuggestionMixin:
         if len(old_order) != len(new_order) or set(old_order) != set(new_order):
             # POSITION moves an existing column; ADD/DROP COLUMN are separate
             # statements and are not part of this point's contract.
-            return answer(point, False)
+            return _refuse(
+                point,
+                "POSITION moves an existing column; a changed column set "
+                "cannot be fixed by repositioning alone.",
+                ("rebuild the table with the declared column order",),
+            )
         if not self.version_at_least(POSITION_VERSION_FLOOR):
-            return answer(point, False)
+            return _refuse(
+                point,
+                "ALTER COLUMN ... POSITION requires Firebird 3.0 or later.",
+                ("upgrade to Firebird 3.0 or later",),
+            )
 
         current: List[str] = list(old_order)
         chain: List[AlterTableStatement] = []

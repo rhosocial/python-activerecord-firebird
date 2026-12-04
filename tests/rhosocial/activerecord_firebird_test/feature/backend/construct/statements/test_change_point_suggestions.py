@@ -98,6 +98,39 @@ def _sql(operations):
     return [operation.to_sql()[0] for operation in operations]
 
 
+#: The point facts each change-point answer reports on when it refuses.
+REPORTED = {
+    "suggest_column_reorder": ("table_name", "old_fields", "new_fields"),
+    "suggest_table_constraint_change": (
+        "table_name",
+        "old_constraint_declarations",
+        "new_constraint_declarations",
+    ),
+    "suggest_table_index_change": (
+        "table_name",
+        "old_index_declarations",
+        "new_index_declarations",
+    ),
+    "suggest_partition_scheme_change": (
+        "table_name",
+        "old_partition_declaration",
+        "new_partition_declaration",
+    ),
+}
+
+
+def _assert_refusal(answer, method, *, alternatives=False):
+    """A ``False`` answer keeps its tri-state and explains every point fact."""
+    assert answer.operations is False
+    assert answer.state == "unaddressable"
+    assert answer.reason
+    assert [report.name for report in answer.property_reports] == list(REPORTED[method])
+    assert all(report.honoured is False for report in answer.property_reports)
+    assert all(report.reason for report in answer.property_reports)
+    if alternatives:
+        assert answer.alternatives
+
+
 # --------------------------------------------------------------- registration
 
 
@@ -165,8 +198,7 @@ def test_position_version_floor_is_pinned_at_firebird_3(version):
         assert answer.state == "actions"
         assert action.to_sql() == ('ALTER COLUMN "CREATED_AT" POSITION 1', ())
     else:
-        assert answer.operations is False
-        assert answer.state == "unaddressable"
+        _assert_refusal(answer, "suggest_column_reorder", alternatives=True)
         # A pre-3.0 server is refused for the clause; an unadapted dialect has
         # no version to gate against and is refused just as strictly.
         expected = DialectNotAdaptedException if version is None else UnsupportedFeatureError
@@ -192,7 +224,24 @@ def test_column_reorder_no_action_and_changed_column_set():
         reordered_columns=("id", "created_at"),
     )
     # POSITION cannot add a column; the planner emits that as its own statement.
-    assert dialect.suggest_column_reorder(added).operations is False
+    answer = dialect.suggest_column_reorder(added)
+    _assert_refusal(answer, "suggest_column_reorder", alternatives=True)
+
+
+def test_a_non_refusal_answer_leaves_the_refusal_fields_empty():
+    """Only ``False`` explains itself; no-action and actions stay unchanged."""
+    dialect = _dialect()
+    point = ColumnReorderSuggestion(
+        table_name="events",
+        old_order=("id",),
+        new_order=("id",),
+        reordered_columns=("id",),
+    )
+    answer = dialect.suggest_column_reorder(point)
+    assert answer.operations is None
+    assert answer.alternatives == ()
+    assert answer.reason == ""
+    assert answer.property_reports == ()
 
 
 # ------------------------------------------------------------------ constraints
@@ -251,8 +300,7 @@ def test_constraint_add_from_frozen_projection_is_false():
         table_name="events", old_constraints=(), new_constraints=(_freeze(_constraint(dialect)),)
     )
     answer = dialect.suggest_table_constraint_change(point)
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
+    _assert_refusal(answer, "suggest_table_constraint_change", alternatives=True)
     doc = dialect.suggest_table_constraint_change.__doc__
     assert "PRIMARY KEY" in doc and "UNIQUE" in doc
 
@@ -273,7 +321,8 @@ def test_constraint_change_without_a_name_is_false():
     point = TableConstraintChangeSuggestion(
         table_name="events", old_constraints=(_freeze(unnamed),), new_constraints=()
     )
-    assert dialect.suggest_table_constraint_change(point).operations is False
+    answer = dialect.suggest_table_constraint_change(point)
+    _assert_refusal(answer, "suggest_table_constraint_change", alternatives=True)
 
 
 def test_constraint_change_is_gated_by_capability_probes():
@@ -285,7 +334,10 @@ def test_constraint_change_is_gated_by_capability_probes():
     point = TableConstraintChangeSuggestion(
         table_name="events", old_constraints=(_freeze(_constraint(dialect)),), new_constraints=()
     )
-    assert dialect.suggest_table_constraint_change(point).operations is False
+    _assert_refusal(
+        dialect.suggest_table_constraint_change(point),
+        "suggest_table_constraint_change",
+    )
 
 
 # ---------------------------------------------------------------------- indexes
@@ -361,7 +413,7 @@ def test_index_change_with_frozen_expression_column_or_predicate_is_false():
         point = TableIndexChangeSuggestion(
             table_name="events", old_indexes=(), new_indexes=(_freeze(index),)
         )
-        assert dialect.suggest_table_index_change(point).operations is False
+        _assert_refusal(dialect.suggest_table_index_change(point), "suggest_table_index_change")
 
 
 @pytest.mark.parametrize(
@@ -381,8 +433,7 @@ def test_index_options_firebird_cannot_render_are_false(kwargs):
     field = "old_indexes" if "if_exists" in kwargs or "concurrent" in kwargs else "new_indexes"
     point = TableIndexChangeSuggestion(table_name="events", **{field: (_freeze(index),)})
     answer = dialect.suggest_table_index_change(point)
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
+    _assert_refusal(answer, "suggest_table_index_change")
 
 
 # ------------------------------------------------------------- partition scheme
@@ -405,8 +456,7 @@ def test_partition_scheme_change_is_always_unsupported(old, new):
         new_partition=new(frozen) if new else None,
     )
     answer = dialect.suggest_partition_scheme_change(point)
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
+    _assert_refusal(answer, "suggest_partition_scheme_change")
     doc = dialect.suggest_partition_scheme_change.__doc__
     assert "partition" in doc.lower()
     assert "PARTITION BY" in doc

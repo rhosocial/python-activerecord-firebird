@@ -12,13 +12,37 @@ real ``CreateIndexStatement`` / ``DropIndexStatement`` nodes are returned.
 """
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, Dict, Optional, Tuple
 
-from rhosocial.activerecord.backend.suggestion import TableIndexChangeSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    TableIndexChangeSuggestion,
+    suggestion_property_reports,
+)
 
 from ._change_points import answer, declaration_params, projection
 
 __all__ = ["FirebirdTableIndexChangeSuggestionMixin"]
+
+#: The point facts an index-change answer reads; a refusal reports on these.
+REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
+
+
+def _refuse(
+    point: TableIndexChangeSuggestion,
+    reason: str,
+    alternatives: tuple = (),
+) -> TableIndexChangeSuggestion:
+    """Record a refusal without changing the ``operations`` tri-state rules."""
+    return dataclasses.replace(
+        point,
+        operations=False,
+        alternatives=alternatives,
+        reason=reason,
+        property_reports=suggestion_property_reports(
+            REQUESTED, (), {name: reason for name in REQUESTED}
+        ),
+    )
 
 
 def _named(values: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
@@ -55,12 +79,21 @@ class FirebirdTableIndexChangeSuggestionMixin:
         )
 
         if not (self.supports_create_index() and self.supports_drop_index()):
-            return answer(point, False)
+            return _refuse(
+                point,
+                "this dialect cannot create and drop indexes "
+                "(supports_create_index / supports_drop_index is False).",
+            )
 
         old = _named(point.old_indexes)
         new = _named(point.new_indexes)
         if old is None or new is None:
-            return answer(point, False)
+            return _refuse(
+                point,
+                "Firebird's DROP INDEX names an index; an unnamed declaration "
+                "cannot be addressed.",
+                ("supply a named index declaration",),
+            )
 
         removed = [
             name for name, value in old.items()
@@ -80,37 +113,58 @@ class FirebirdTableIndexChangeSuggestionMixin:
             if_exists = bool(params.get("if_exists", False))
             concurrent = bool(params.get("concurrent", False))
             if if_exists and not self.supports_index_if_exists():
-                return answer(point, False)
+                return _refuse(
+                    point,
+                    "Firebird has no DROP INDEX IF EXISTS; the requested "
+                    "conditional drop cannot be expressed.",
+                    ("check RDB$INDICES for the index before dropping it",),
+                )
             if concurrent and not self.supports_concurrent_index():
-                return answer(point, False)
+                return _refuse(
+                    point,
+                    "Firebird has no concurrent index drop.",
+                )
             chain.append(DropIndexStatement(self, Index(self, name)))
 
         for name in added:
             params = declaration_params(new[name])
             if params is None:
-                return answer(point, False)
+                return _refuse(
+                    point,
+                    "the index declaration cannot be read, so no CREATE INDEX "
+                    "can be built from it.",
+                )
             columns = params.get("columns") or ()
             # Firebird has no COMPUTED BY / functional index node, so a column
             # expression could not be rendered (supports_functional_index False).
             if not columns or not all(isinstance(column, str) for column in columns):
-                return answer(point, False)
+                return _refuse(
+                    point,
+                    "Firebird has no functional index; an index over an "
+                    "expression or over no plain column cannot be rendered.",
+                )
             if params.get("partial_condition") is not None and not self.supports_partial_index():
-                return answer(point, False)
+                return _refuse(point, "Firebird has no partial-index predicate.")
             include = params.get("include_columns")
             if include is not None and not self.supports_index_include():
-                return answer(point, False)
+                return _refuse(point, "Firebird has no INCLUDE column list on an index.")
             tablespace = params.get("tablespace")
             if tablespace and not self.supports_index_tablespace():
-                return answer(point, False)
+                return _refuse(point, "Firebird has no index tablespace clause.")
             if_not_exists = bool(params.get("if_not_exists", False))
             if if_not_exists and not self.supports_index_if_not_exists():
-                return answer(point, False)
+                return _refuse(
+                    point,
+                    "Firebird has no CREATE INDEX IF NOT EXISTS; the requested "
+                    "conditional create cannot be expressed.",
+                    ("check RDB$INDICES for the index before creating it",),
+                )
             concurrent = bool(params.get("concurrent", False))
             if concurrent and not self.supports_concurrent_index():
-                return answer(point, False)
+                return _refuse(point, "Firebird has no concurrent index creation.")
             index_type = params.get("type")
             if index_type and not self.supports_index_type():
-                return answer(point, False)
+                return _refuse(point, "Firebird has no index-type clause.")
             chain.append(
                 CreateIndexStatement(
                     self,

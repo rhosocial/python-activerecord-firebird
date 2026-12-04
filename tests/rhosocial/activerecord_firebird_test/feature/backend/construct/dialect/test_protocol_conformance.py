@@ -202,7 +202,6 @@ FIREBIRD_PROTOCOLS = [
     # formatter refuses rather than emitting a token the server rejects.
     dialect_protocols.IdentityColumnSupport,
     suggestion_protocols.GeneratedKeySuggestionSupport,
-    suggestion_protocols.GeneratedValueSuggestionSupport,
     dialect_protocols.GraphSupport,
     dialect_protocols.ILIKESupport,
     dialect_protocols.JSONSupport,
@@ -257,6 +256,10 @@ FIREBIRD_PROTOCOLS = [
 
 # Generic protocols FirebirdDialect intentionally does NOT implement.
 FIREBIRD_NOT_IMPLEMENTED = [
+    # The generated-value suggestion was superseded by the generated-key answer
+    # and removed from this backend; the generated-key protocol above is the
+    # only key-declaration contract Firebird answers.
+    suggestion_protocols.GeneratedValueSuggestionSupport,
     # UUID value expressions (generation / nil-max constants / cast) are not
     # implemented yet on this dialect. Listed here so the omission is a
     # recorded decision rather than a gap; move it to the implemented list
