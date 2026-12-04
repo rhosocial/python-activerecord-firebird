@@ -8,6 +8,7 @@ and not general dialect mixins; the value objects they return come from
 :mod:`rhosocial.activerecord.backend.suggestion`.
 """
 
+from .batch_limits_suggestion import FirebirdBatchLimitsSuggestionMixin
 from .column_reorder_suggestion import FirebirdColumnReorderSuggestionMixin
 from .column_type_suggestion import FirebirdColumnTypeSuggestionMixin
 from .data_adapter_suggestion import FirebirdDataAdapterSuggestionMixin
@@ -45,6 +46,7 @@ from .table_constraint_change_suggestion import FirebirdTableConstraintChangeSug
 from .table_index_change_suggestion import FirebirdTableIndexChangeSuggestionMixin
 
 __all__ = [
+    "FirebirdBatchLimitsSuggestionMixin",
     "FirebirdColumnReorderSuggestionMixin",
     "FirebirdColumnTypeSuggestionMixin",
     "FirebirdDataAdapterSuggestionMixin",

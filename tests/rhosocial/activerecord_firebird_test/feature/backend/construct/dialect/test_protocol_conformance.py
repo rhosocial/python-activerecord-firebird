@@ -127,6 +127,9 @@ FIREBIRD_PROTOCOLS = [
     suggestion_protocols.PartitionSplitSuggestionSupport,
     suggestion_protocols.PartitionMergeSuggestionSupport,
     suggestion_protocols.PartitionRetentionSuggestionSupport,
+    # The measured statement-parameter budget; see the dialect's batch-limits
+    # mixin for the per-engine probe facts.
+    suggestion_protocols.BatchLimitsSuggestionSupport,
     dialect_protocols.AdvancedGroupingSupport,
     dialect_protocols.AlterDomainSupport,
     dialect_protocols.AlterSequenceSupport,

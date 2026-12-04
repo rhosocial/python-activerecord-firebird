@@ -133,6 +133,7 @@ from .mixins import (
     FirebirdUnsupportedQualifyClauseMixin,
 )
 from .suggestion import (
+    FirebirdBatchLimitsSuggestionMixin,
     FirebirdColumnReorderSuggestionMixin,
     FirebirdCreateTableLayoutSuggestionMixin,
     FirebirdDataTypeSuggestionsMixin,
@@ -178,6 +179,11 @@ class FirebirdDialect(
     FirebirdPartitionRetentionSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
+    # The batch budget: the measured ``IN`` member-list ceiling, so a bulk
+    # delete never renders a statement Firebird 3 or 4 rejects. It names no
+    # core method, so its position only has to stay among the backend
+    # suggestions above the base.
+    FirebirdBatchLimitsSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
