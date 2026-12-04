@@ -132,6 +132,13 @@ def _returning(bulk: bool) -> DMLReturningSuggestion:
     is per row (``PER_ROW``); a true multi-row statement is never assumed.
     RETURNING returns the whole row without a key, so every request fact is
     honoured.
+
+    The multi-row assumption holds for INSERT (the backend loops its rows) but
+    not for DELETE: the delete path emits one statement over an ``IN``
+    predicate, and before Firebird 5 that statement rejects ``RETURNING`` when
+    it affects more than one row ("multiple rows in singleton select"). The
+    caller therefore asks for this plan only for the writes whose shape it
+    covers.
     """
     return DMLReturningSuggestion(
         writable=True,
@@ -205,6 +212,21 @@ class FirebirdDMLReturningSuggestionMixin:
         if request.object_kind is ObjectKind.VIEW:
             return _not_writable()
 
+        if request.operation is DMLOperation.DELETE:
+            key_source = (
+                FollowUpKeySource.PRIMARY_KEY
+                if request.caller_key
+                else FollowUpKeySource.WRITE_PREDICATE
+            )
+            if self.version_at_least(RETURNING_VERSION_FLOOR) and (
+                not request.bulk or self.version_at_least((5, 0, 0))
+            ):
+                # A single DELETE returns the row on every RETURNING version.
+                # A bulk DELETE is one statement over an IN predicate, and
+                # Firebird 3/4 reject RETURNING when it affects several rows.
+                return _returning(request.bulk)
+            return _follow_up(key_source, FollowUpTiming.BEFORE_WRITE, request)
+
         if self.version_at_least(RETURNING_VERSION_FLOOR):
             return _returning(request.bulk)
 
@@ -219,8 +241,4 @@ class FirebirdDMLReturningSuggestionMixin:
             if request.caller_key
             else FollowUpKeySource.WRITE_PREDICATE
         )
-        if request.operation is DMLOperation.UPDATE:
-            return _follow_up(key_source, FollowUpTiming.AFTER_WRITE, request)
-
-        # DELETE (the remaining operation) must be read before the write.
-        return _follow_up(key_source, FollowUpTiming.BEFORE_WRITE, request)
+        return _follow_up(key_source, FollowUpTiming.AFTER_WRITE, request)

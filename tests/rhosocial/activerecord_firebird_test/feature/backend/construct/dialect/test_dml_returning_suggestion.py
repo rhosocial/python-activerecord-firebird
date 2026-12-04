@@ -3,11 +3,13 @@
 
 The suggestion answers *how* a write hands the affected row or identity back. It
 does not render SQL: Firebird 3.0+ returns rows through ``RETURNING`` for
-INSERT, UPDATE and DELETE alike. Older versions can only read back with a
-follow-up statement whose timing depends on the operation: after the write for
-INSERT/UPDATE, before it for DELETE. Every follow-up answer carries the
-executable recipe (timing, key source, scope, consistency), never a bare
-promise.
+INSERT, UPDATE and a single DELETE. A bulk DELETE is one statement over an
+``IN`` predicate, and Firebird 3/4 reject ``RETURNING`` when it affects more
+than one row, so those versions read the rows before the write instead. Older
+versions can only read back with a follow-up statement whose timing depends on
+the operation: after the write for INSERT/UPDATE, before it for DELETE. Every
+follow-up answer carries the executable recipe (timing, key source, scope,
+consistency), never a bare promise.
 """
 
 import pytest
@@ -176,9 +178,13 @@ class TestFirebird3Returning:
         result = fb3_dialect.suggest_dml_returning(_request(operation=operation, bulk=False))
         assert result.scope is ReturningScope.SINGLE
 
-    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    @pytest.mark.parametrize("operation", (DMLOperation.INSERT, DMLOperation.UPDATE))
     def test_bulk_is_per_row(self, fb3_dialect, operation):
-        """The backend writes one statement per row when rows are requested."""
+        """The backend writes one statement per row when rows are requested.
+
+        DELETE is excluded: the delete path is one statement over an IN
+        predicate, which Firebird 3/4 cannot pair with RETURNING.
+        """
         result = fb3_dialect.suggest_dml_returning(_request(operation=operation, bulk=True))
         _assert_returning(result, scope=ReturningScope.PER_ROW)
 
@@ -288,6 +294,39 @@ class TestPreFirebird3UpdateFollowUp:
             timing=FollowUpTiming.AFTER_WRITE,
         )
         assert result.scope is ReturningScope.SINGLE
+
+
+class TestBulkedDeleteAcrossVersions:
+    """A multi-row DELETE cannot use RETURNING before Firebird 5."""
+
+    @pytest.mark.parametrize("version", [(3, 0, 0), (4, 0, 0)])
+    def test_bulk_delete_reads_before_the_write(self, version):
+        dialect = FirebirdDialect(version=version)
+        result = dialect.suggest_dml_returning(
+            _request(
+                operation=DMLOperation.DELETE,
+                caller_key=True,
+                bulk=True,
+            )
+        )
+        _assert_follow_up(
+            result,
+            key_source=FollowUpKeySource.PRIMARY_KEY,
+            timing=FollowUpTiming.BEFORE_WRITE,
+        )
+
+    @pytest.mark.parametrize("version", [(3, 0, 0), (4, 0, 0)])
+    def test_a_single_delete_still_returns(self, version):
+        dialect = FirebirdDialect(version=version)
+        result = dialect.suggest_dml_returning(_request(operation=DMLOperation.DELETE))
+        _assert_returning(result)
+
+    def test_firebird5_bulk_delete_returns_every_row(self):
+        dialect = FirebirdDialect(version=(5, 0, 0))
+        result = dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.DELETE, caller_key=True, bulk=True)
+        )
+        _assert_returning(result, scope=ReturningScope.PER_ROW)
 
 
 class TestPreFirebird3DeleteFollowUp:
@@ -406,8 +445,13 @@ class TestRequestReports:
             == "absent"
         )
 
-    @pytest.mark.parametrize("operation", ALL_OPERATIONS)
+    @pytest.mark.parametrize("operation", (DMLOperation.INSERT, DMLOperation.UPDATE))
     def test_returning_honours_every_request_fact(self, fb3_dialect, operation):
+        """RETURNING returns the whole row, so nothing in the request is refused.
+
+        A bulk DELETE is not part of this claim: Firebird 3/4 answer it with a
+        before-write read, where the bulk scope is reported as not honoured.
+        """
         """RETURNING returns the whole row, so nothing in the request is refused."""
         result = fb3_dialect.suggest_dml_returning(
             _request(operation=operation, bulk=True, natural_key=True, caller_key=True)
