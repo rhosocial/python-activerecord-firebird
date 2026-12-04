@@ -9,7 +9,10 @@ rather than guessing at SQL the server rejects. Unconditional, consults no probe
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionSplitSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionSplitSuggestion,
+    partition_property_reports,
+)
 
 from ._common import FirebirdPartitionSuggestionBase
 
@@ -23,4 +26,17 @@ class FirebirdPartitionSplitSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_split(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionSplitSuggestion:
-        return PartitionSplitSuggestion(False)
+        return PartitionSplitSuggestion(
+            False,
+            reason="Firebird has no table partitioning; no SPLIT PARTITION DDL.",
+            property_reports=partition_property_reports(
+                ("strategy", "table", "partition", "definitions"),
+                (),
+                {
+                    "strategy": "Firebird has no PARTITION BY clause to split within.",
+                    "table": "Firebird has no partitioned table to split within.",
+                    "partition": "Firebird has no named partitions to split.",
+                    "definitions": "Firebird has no partition-boundary DDL.",
+                },
+            ),
+        )

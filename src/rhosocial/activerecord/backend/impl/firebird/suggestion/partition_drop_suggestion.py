@@ -9,7 +9,10 @@ rather than guessing at SQL the server rejects. Unconditional, consults no probe
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionDropSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionDropSuggestion,
+    partition_property_reports,
+)
 
 from ._common import FirebirdPartitionSuggestionBase
 
@@ -23,4 +26,16 @@ class FirebirdPartitionDropSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_drop(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionDropSuggestion:
-        return PartitionDropSuggestion(False)
+        return PartitionDropSuggestion(
+            False,
+            reason="Firebird has no table partitioning; no DROP PARTITION DDL.",
+            property_reports=partition_property_reports(
+                ("strategy", "table", "partition"),
+                (),
+                {
+                    "strategy": "Firebird has no PARTITION BY clause to drop from.",
+                    "table": "Firebird has no partitioned table to drop from.",
+                    "partition": "Firebird has no named partitions.",
+                },
+            ),
+        )

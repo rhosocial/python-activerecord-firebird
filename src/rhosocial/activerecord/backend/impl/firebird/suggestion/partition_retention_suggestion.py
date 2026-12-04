@@ -9,7 +9,10 @@ rather than guessing at SQL the server rejects. Unconditional, consults no probe
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionRetentionSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionRetentionSuggestion,
+    partition_property_reports,
+)
 
 from ._common import FirebirdPartitionSuggestionBase
 
@@ -23,4 +26,16 @@ class FirebirdPartitionRetentionSuggestionMixin(FirebirdPartitionSuggestionBase)
     def suggest_partition_retention(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionRetentionSuggestion:
-        return PartitionRetentionSuggestion(False)
+        return PartitionRetentionSuggestion(
+            False,
+            reason="Firebird has no table partitioning; no partition-retention DDL.",
+            property_reports=partition_property_reports(
+                ("strategy", "table", "cutoff"),
+                (),
+                {
+                    "strategy": "Firebird has no PARTITION BY clause to retire from.",
+                    "table": "Firebird has no partitioned table to retire from.",
+                    "cutoff": "Firebird has no partition-retention mechanism.",
+                },
+            ),
+        )

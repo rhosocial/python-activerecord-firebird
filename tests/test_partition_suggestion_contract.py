@@ -9,7 +9,8 @@ dialect, so it runs with ``--noconftest`` if the root conftest lacks config.
 """
 
 import pytest
-
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -20,8 +21,7 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionTableAlterSuggestionSupport,
     PartitionTableDropSuggestionSupport,
 )
-from rhosocial.activerecord.backend.expression.column_types.column import Column
-from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
+
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.suggestion import (
     FirebirdPartitionAddSuggestionMixin,
@@ -44,6 +44,19 @@ CASES = [
     ("merge", PartitionMergeSuggestionSupport, "suggest_partition_merge"),
     ("retention", PartitionRetentionSuggestionSupport, "suggest_partition_retention"),
 ]
+
+# Properties the caller must supply for each lifecycle operation; every one is
+# refused, so a report must exist for exactly this set with no honoured entry.
+REQUESTED = {
+    "build": ("strategy", "table", "keys", "definitions"),
+    "table_drop": ("strategy", "table"),
+    "table_alter": ("strategy", "table", "definitions"),
+    "add": ("strategy", "table", "definitions"),
+    "drop": ("strategy", "table", "partition"),
+    "split": ("strategy", "table", "partition", "definitions"),
+    "merge": ("strategy", "table", "partitions"),
+    "retention": ("strategy", "table", "cutoff"),
+}
 
 MIXINS = [
     FirebirdPartitionBuildSuggestionMixin,
@@ -74,3 +87,9 @@ def test_suggestion_is_explicitly_unsupported(name, protocol, method):
     strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
     suggestion = getattr(dialect, method)(strategy, None)
     assert suggestion.operations is False
+    assert suggestion.reason
+    assert suggestion.alternatives == ()
+    reports = suggestion.property_reports
+    assert [report.name for report in reports] == list(REQUESTED[name])
+    assert all(report.honoured is False for report in reports)
+    assert all(report.reason for report in reports)

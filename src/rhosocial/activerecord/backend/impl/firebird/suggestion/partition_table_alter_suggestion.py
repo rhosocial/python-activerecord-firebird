@@ -9,7 +9,10 @@ rather than guessing at SQL the server rejects. Unconditional, consults no probe
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionTableAlterSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionTableAlterSuggestion,
+    partition_property_reports,
+)
 
 from ._common import FirebirdPartitionSuggestionBase
 
@@ -23,4 +26,16 @@ class FirebirdPartitionTableAlterSuggestionMixin(FirebirdPartitionSuggestionBase
     def suggest_partition_table_alter(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionTableAlterSuggestion:
-        return PartitionTableAlterSuggestion(False)
+        return PartitionTableAlterSuggestion(
+            False,
+            reason="Firebird has no table partitioning; no ALTER TABLE ... PARTITION BY DDL.",
+            property_reports=partition_property_reports(
+                ("strategy", "table", "definitions"),
+                (),
+                {
+                    "strategy": "Firebird has no PARTITION BY clause to alter.",
+                    "table": "Firebird has no partitioned table to alter.",
+                    "definitions": "Firebird has no partition-boundary DDL.",
+                },
+            ),
+        )

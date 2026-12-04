@@ -9,7 +9,10 @@ rather than guessing at SQL the server rejects. Unconditional, consults no probe
 
 from typing import TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion import PartitionMergeSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionMergeSuggestion,
+    partition_property_reports,
+)
 
 from ._common import FirebirdPartitionSuggestionBase
 
@@ -23,4 +26,16 @@ class FirebirdPartitionMergeSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_merge(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionMergeSuggestion:
-        return PartitionMergeSuggestion(False)
+        return PartitionMergeSuggestion(
+            False,
+            reason="Firebird has no table partitioning; no MERGE PARTITION DDL.",
+            property_reports=partition_property_reports(
+                ("strategy", "table", "partitions"),
+                (),
+                {
+                    "strategy": "Firebird has no PARTITION BY clause to merge within.",
+                    "table": "Firebird has no partitioned table to merge within.",
+                    "partitions": "Firebird has no adjacent partitions to merge.",
+                },
+            ),
+        )
