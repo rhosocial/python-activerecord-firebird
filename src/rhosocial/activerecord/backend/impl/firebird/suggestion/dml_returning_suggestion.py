@@ -36,6 +36,7 @@ from rhosocial.activerecord.backend.suggestion import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
@@ -156,20 +157,22 @@ def _follow_up(
     key_source: FollowUpKeySource,
     timing: FollowUpTiming,
     request: DMLReturningRequest,
+    *,
+    lock: FollowUpLock = FollowUpLock.NONE,
 ) -> DMLReturningSuggestion:
     """Read the affected row back with a recipe the caller can execute.
 
-    An after-write read only needs the same session to see the write; a
-    before-write read must share the explicit transaction so the row is still
-    there when it is read. A follow-up read is defined for one row, so a bulk
-    request keeps single-row scope; a natural key an operation ignores is
-    reported as not honoured rather than silently dropped.
+    A follow-up read always shares the write's transaction: the row it reads
+    exists only inside that transaction, before the write for a DELETE, and
+    may still be uncommitted after it for an INSERT or UPDATE. A before-write
+    read additionally takes a row lock, because between the read and the delete
+    another transaction could otherwise replace the row; the after-write reads
+    need none, since the write itself holds the row until commit. A follow-up
+    read is defined for one row, so a bulk request keeps single-row scope; a
+    natural key an operation ignores is reported as not honoured rather than
+    silently dropped.
     """
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+    consistency = ReturningConsistency.SAME_TRANSACTION
     honoured = ["object_kind", "primary_key", "operation", "caller_key"]
     reasons = {}
     if request.bulk:
@@ -190,7 +193,7 @@ def _follow_up(
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
         consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
         property_reports=_reports(honoured, reasons),
     )
 
@@ -225,7 +228,9 @@ class FirebirdDMLReturningSuggestionMixin:
                 # A bulk DELETE is one statement over an IN predicate, and
                 # Firebird 3/4 reject RETURNING when it affects several rows.
                 return _returning(request.bulk)
-            return _follow_up(key_source, FollowUpTiming.BEFORE_WRITE, request)
+            return _follow_up(
+                key_source, FollowUpTiming.BEFORE_WRITE, request, lock=FollowUpLock.ROW
+            )
 
         if self.version_at_least(RETURNING_VERSION_FLOOR):
             return _returning(request.bulk)

@@ -4,7 +4,7 @@
 Wired into the core ``LockingSupport`` protocol: the query path
 (``DQLMixin.format_query_statement``) checks ``supports_for_update()`` and
 then calls ``format_for_update_clause()``, so both names must match the
-protocol exactly or SELECT ... FOR UPDATE silently degrades to the empty
+protocol exactly or a requested row lock silently degrades to the empty
 Protocol stub.
 """
 
@@ -16,12 +16,12 @@ if TYPE_CHECKING:
 
 class FirebirdLockingMixin:
 
-    #: No group-level master gate: the FOR UPDATE formatter and its option probes
+    #: No group-level master gate: the row-lock formatter and its option probes
     #: answer separate questions, and DQL owns the row-lock switches themselves.
     __capability_gate__ = False
 
     def supports_for_update(self) -> bool:
-        """Row-level FOR UPDATE locking requires Firebird 3.0+."""
+        """Row-level locking (``WITH LOCK``) requires Firebird 3.0+."""
         return self.version_at_least((3, 0, 0))
 
     def format_for_update_clause(self, expr: "ForUpdateClause") -> Tuple[str, tuple]:
@@ -33,34 +33,34 @@ class FirebirdLockingMixin:
                 self.name, f"{expr.strength.value} (unsupported lock strength)"
             )
 
-        parts = ["FOR UPDATE"]
+        # ``WITH LOCK`` locks the whole row; Firebird has no column-scoped
+        # form, so a request to restrict the lock to some columns cannot be
+        # honoured and must not be silently widened.
+        if expr.of_columns:
+            raise UnsupportedFeatureError(self.name, "FOR UPDATE OF (Firebird locks the whole row)")
+
+        # Firebird's only row-lock clause is ``WITH LOCK``. The standard
+        # ``FOR UPDATE`` spelling is not a lock: an unfetched cursor holds
+        # nothing, and even a fetched one does not block other transactions.
+        # Rendering it would promise a lock the server never takes, so the
+        # clause is always ``WITH LOCK``. NOWAIT has no statement-level
+        # spelling either: immediacy on conflict comes from the transaction's
+        # ``NO WAIT`` wait mode, so it does not change the clause.
+        parts = ["WITH LOCK"]
         params: Tuple = ()
 
-        of_columns = expr.of_columns
-        if of_columns:
-            of_parts = []
-            all_params = []
-            for col in of_columns:
-                if isinstance(col, str):
-                    of_parts.append(self.format_identifier(col))
-                else:
-                    col_sql, col_params = col.to_sql()
-                    of_parts.append(col_sql)
-                    all_params.extend(col_params)
-            parts.append(f"OF {', '.join(of_parts)}")
-            params = tuple(all_params)
-
-        # Firebird spells row locking "WITH LOCK"; NOWAIT maps onto the same
-        # immediate-lock form.
-        if expr.nowait:
-            parts.append("WITH LOCK")
-        if expr.skip_locked and self.supports_skip_locked():
+        if expr.skip_locked:
             # Single source of truth for the threshold lives on the dialect
             # (see FirebirdDialect.supports_skip_locked); this mixin only
-            # delegates so the gate cannot drift between the two sites.
+            # delegates so the gate cannot drift between the two sites. A
+            # version without SKIP LOCKED would otherwise block where the
+            # caller asked to skip, so the request is refused rather than
+            # quietly turned into a plain lock.
+            if not self.supports_skip_locked():
+                raise UnsupportedFeatureError(self.name, "SKIP LOCKED")
             parts.append("SKIP LOCKED")
 
-        return ' '.join(parts), params
+        return " ".join(parts), params
 
     def supports_for_update_with_lock(self) -> bool:
         return self.supports_for_update()

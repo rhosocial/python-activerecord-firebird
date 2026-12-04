@@ -9,7 +9,7 @@ than one row, so those versions read the rows before the write instead. Older
 versions can only read back with a follow-up statement whose timing depends on
 the operation: after the write for INSERT/UPDATE, before it for DELETE. Every
 follow-up answer carries the executable recipe (timing, key source, scope,
-consistency), never a bare promise.
+consistency, lock), never a bare promise.
 """
 
 import pytest
@@ -21,6 +21,7 @@ from rhosocial.activerecord.backend.suggestion import (
     DMLReturningSuggestion,
     DMLReturningSuggestionSupport,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpReadPlan,
     FollowUpTiming,
     ObjectKind,
@@ -76,12 +77,9 @@ def _request(
     )
 
 
-def _follow_up_consistency(timing):
-    return (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+def _expected_lock(timing):
+    """Only a before-write read must hold the row until the delete lands."""
+    return FollowUpLock.ROW if timing is FollowUpTiming.BEFORE_WRITE else FollowUpLock.NONE
 
 
 def _assert_none(result, *, writable):
@@ -109,7 +107,8 @@ def _assert_returning(result, *, scope=ReturningScope.SINGLE):
 
 
 def _assert_follow_up(result, *, key_source, timing):
-    consistency = _follow_up_consistency(timing)
+    consistency = ReturningConsistency.SAME_TRANSACTION
+    lock = _expected_lock(timing)
     assert result.writable is True
     assert result.mechanism is ReturningMechanism.FOLLOW_UP
     assert result.result is ReturningResult.ROW
@@ -125,6 +124,7 @@ def _assert_follow_up(result, *, key_source, timing):
     assert plan.columns is ReturningColumns.ANY
     assert plan.scope is ReturningScope.SINGLE
     assert plan.consistency is consistency
+    assert plan.lock is lock
 
 
 class TestProtocolConformance:
@@ -369,6 +369,52 @@ class TestPreFirebird3DeleteFollowUp:
             timing=FollowUpTiming.BEFORE_WRITE,
         )
         assert result.scope is ReturningScope.SINGLE
+
+
+class TestFollowUpLockContract:
+    """A follow-up read shares the write's transaction, and locks only the
+    pre-read.
+
+    A read after the write sees the row because the write and the read share
+    one transaction; the write itself already holds the row, so no extra lock
+    is asked for. A DELETE reads *before* the write, so between the read and
+    the delete another transaction could replace the row: that read must take
+    a row lock, and Firebird's only lock clause is ``WITH LOCK``.
+    """
+
+    @pytest.mark.parametrize("operation", (DMLOperation.INSERT, DMLOperation.UPDATE))
+    def test_after_write_read_takes_no_lock(self, fb25_dialect, operation):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=operation, natural_key=True, caller_key=True)
+        )
+        assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert result.follow_up.lock is FollowUpLock.NONE
+
+    def test_delete_pre_read_takes_a_row_lock(self, fb25_dialect):
+        result = fb25_dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.DELETE, caller_key=True)
+        )
+        assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert result.follow_up.lock is FollowUpLock.ROW
+
+    @pytest.mark.parametrize("version", [(3, 0, 0), (4, 0, 0)])
+    def test_bulk_delete_pre_read_takes_a_row_lock(self, version):
+        dialect = FirebirdDialect(version)
+        result = dialect.suggest_dml_returning(
+            _request(operation=DMLOperation.DELETE, caller_key=True, bulk=True)
+        )
+        assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert result.follow_up.lock is FollowUpLock.ROW
+
+    def test_same_session_is_not_offered(self):
+        """``SAME_SESSION`` is gone from the shared vocabulary.
+
+        A follow-up read that cannot share the write's transaction is not a
+        usable plan at all: the row it reads may never be visible, and the
+        suggestion type refuses the combination. Requiring the plan to carry
+        ``SAME_TRANSACTION`` is what keeps the recipe executable.
+        """
+        assert not hasattr(ReturningConsistency, "SAME_SESSION")
 
 
 class TestFollowUpRecipeInvariant:

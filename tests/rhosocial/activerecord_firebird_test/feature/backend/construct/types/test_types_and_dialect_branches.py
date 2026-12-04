@@ -651,20 +651,20 @@ class TestSkipLockedBranches:
         assert FirebirdDialect((4, 0)).supports_for_update() is True
 
     @pytest.mark.parametrize("version,kwargs,fragments", [
-        ((3, 0, 0), {}, ('SELECT "ID" FROM "T"', 'FOR UPDATE')),
-        ((3, 0, 0), {"skip_locked": True}, ('FOR UPDATE',)),
-        ((3, 0, 0), {"nowait": True}, ('FOR UPDATE WITH LOCK',)),
-        ((4, 0, 0), {"skip_locked": True}, ('FOR UPDATE', 'SKIP LOCKED')),
-        ((5, 0, 0), {"skip_locked": True}, ('FOR UPDATE', 'SKIP LOCKED')),
-        ((4, 0), {"nowait": True}, ('FOR UPDATE WITH LOCK',)),
-        ((4, 0), {"skip_locked": True}, ('FOR UPDATE', 'SKIP LOCKED')),
+        ((3, 0, 0), {}, ('SELECT "ID" FROM "T"', 'WITH LOCK')),
+        ((3, 0, 0), {"nowait": True}, ('WITH LOCK',)),
+        ((4, 0, 0), {"skip_locked": True}, ('WITH LOCK', 'SKIP LOCKED')),
+        ((5, 0, 0), {"skip_locked": True}, ('WITH LOCK', 'SKIP LOCKED')),
+        ((4, 0), {"nowait": True}, ('WITH LOCK',)),
+        ((4, 0), {"skip_locked": True}, ('WITH LOCK', 'SKIP LOCKED')),
     ])
     def test_for_update_renders_through_query_path(self, version, kwargs, fragments):
-        """FOR UPDATE/SKIP LOCKED must render through the real query path.
+        """The real query path must emit ``WITH LOCK`` and nothing else.
 
-        F2/F3 anchor flip: this used to assert that every version raised
-        UnsupportedFeatureError because the mixin method name missed the
-        LockingSupport protocol; now the clause renders positively.
+        A bare ``FOR UPDATE`` is not a lock on Firebird: an unfetched cursor
+        holds nothing, and a fetched one does not block another transaction.
+        The clause therefore starts at ``WITH LOCK`` whether or not a wait
+        modifier was asked for; only ``SKIP LOCKED`` is added on top of it.
         """
         dialect = FirebirdDialect(version)
         query = E.QueryStatement(
@@ -674,11 +674,15 @@ class TestSkipLockedBranches:
         sql, params = query.to_sql()
         for fragment in fragments:
             assert fragment in sql
-        if kwargs.get("skip_locked") and not dialect.supports_skip_locked():
-            assert "SKIP LOCKED" not in sql
+        assert "FOR UPDATE" not in sql
         assert params == ()
 
-    def test_for_update_of_columns_render_through_query_path(self):
+    def test_for_update_of_columns_is_refused(self):
+        """Firebird locks the whole row; a column-scoped lock cannot exist.
+
+        ``WITH LOCK`` has no ``OF`` grammar, and silently widening the request
+        to the whole row would lock more than the caller asked for.
+        """
         dialect = FirebirdDialect((3, 0, 0))
         query = E.QueryStatement(
             dialect, select=[E.Column(dialect, "id")], from_="t",
@@ -688,15 +692,27 @@ class TestSkipLockedBranches:
                 nowait=True,
             ),
         )
-        sql, _ = query.to_sql()
-        assert sql.endswith('FOR UPDATE OF "ID", "NAME" WITH LOCK')
+        with pytest.raises(UnsupportedFeatureError, match="FOR UPDATE OF"):
+            query.to_sql()
+
+    @pytest.mark.parametrize("version", [(3, 0, 0)])
+    def test_skip_locked_below_four_is_refused(self, version):
+        """Firebird 3 has no ``SKIP LOCKED``; blocking instead of skipping is
+        the opposite of the request, so it is refused rather than dropped."""
+        dialect = FirebirdDialect(version)
+        query = E.QueryStatement(
+            dialect, select=[E.Column(dialect, "id")], from_="t",
+            for_update=ForUpdateClause(dialect, skip_locked=True),
+        )
+        with pytest.raises(UnsupportedFeatureError, match="SKIP LOCKED"):
+            query.to_sql()
 
     @pytest.mark.parametrize("version,kwargs,expected", [
-        ((3, 0, 0), {}, "FOR UPDATE"),
-        ((3, 0, 0), {"skip_locked": True}, "FOR UPDATE"),
-        ((4, 0, 0), {"skip_locked": True}, "FOR UPDATE SKIP LOCKED"),
-        ((5, 0, 0), {"skip_locked": True}, "FOR UPDATE SKIP LOCKED"),
-        ((4, 0, 0), {"nowait": True}, "FOR UPDATE WITH LOCK"),
+        ((3, 0, 0), {}, "WITH LOCK"),
+        ((3, 0, 0), {"nowait": True}, "WITH LOCK"),
+        ((4, 0, 0), {"skip_locked": True}, "WITH LOCK SKIP LOCKED"),
+        ((5, 0, 0), {"skip_locked": True}, "WITH LOCK SKIP LOCKED"),
+        ((4, 0, 0), {"nowait": True}, "WITH LOCK"),
     ])
     def test_for_update_expression_snapshots(self, version, kwargs, expected):
         dialect = FirebirdDialect(version)
