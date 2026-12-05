@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -26,9 +27,9 @@ class FirebirdPartitionAddSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_add(self, request: "PartitionRequest") -> PartitionAddSuggestion:
         reason = "Firebird has no table partitioning; no ADD PARTITION DDL."
         report_reasons = {
-            "strategy": "Firebird has no PARTITION BY clause to add to.",
-            "table": "Firebird has no partitioned table to add to.",
-            "definitions": "Firebird has no partition-boundary DDL.",
+            PartitionProperty.STRATEGY: "Firebird has no PARTITION BY clause to add to.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to add to.",
+            PartitionProperty.DEFINITIONS: "Firebird has no partition-boundary DDL.",
         }
         return PartitionAddSuggestion(
             False,

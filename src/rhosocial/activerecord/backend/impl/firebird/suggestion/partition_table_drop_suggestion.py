@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionTableDropSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -28,8 +29,8 @@ class FirebirdPartitionTableDropSuggestionMixin(FirebirdPartitionSuggestionBase)
     ) -> PartitionTableDropSuggestion:
         reason = "Firebird has no table partitioning; no partitioned table to drop."
         report_reasons = {
-            "strategy": "Firebird has no partition strategy to drop.",
-            "table": "Firebird has no partitioned table to drop.",
+            PartitionProperty.STRATEGY: "Firebird has no partition strategy to drop.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to drop.",
         }
         return PartitionTableDropSuggestion(
             False,

@@ -9,9 +9,11 @@ dialect, so it runs with ``--noconftest`` if the root conftest lacks config.
 """
 
 import pytest
-from rhosocial.activerecord.backend.expression.column_types.column import Column
-from rhosocial.activerecord.backend.expression.statements import PartitionByRangeClause
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionProperty,
+    PartitionRequest,
+    PartitionStrategy,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -48,15 +50,36 @@ CASES = [
 
 # Properties the caller must supply for each lifecycle operation; every one is
 # refused, so a report must exist for exactly this set with no honoured entry.
+# The vocabulary has no singular ``"partition"`` word: that fact travels as
+# ``PartitionProperty.NAMES`` (the closest member) and each verb keeps its prose
+# in the report's ``reason``.
 REQUESTED = {
-    "build": ("strategy", "table", "keys", "definitions"),
-    "table_drop": ("strategy", "table"),
-    "table_alter": ("strategy", "table", "definitions"),
-    "add": ("strategy", "table", "definitions"),
-    "drop": ("strategy", "table", "partition"),
-    "split": ("strategy", "table", "partition", "definitions"),
-    "merge": ("strategy", "table", "partitions"),
-    "retention": ("strategy", "table", "cutoff"),
+    "build": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.KEYS,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "table_drop": (PartitionProperty.STRATEGY, PartitionProperty.TABLE),
+    "table_alter": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "add": (PartitionProperty.STRATEGY, PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+    "drop": (PartitionProperty.STRATEGY, PartitionProperty.TABLE, PartitionProperty.NAMES),
+    "split": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.NAMES,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "merge": (PartitionProperty.STRATEGY, PartitionProperty.TABLE, PartitionProperty.PARTITIONS),
+    "retention": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.CUTOFF,
+    ),
 }
 
 REQUESTS = {
@@ -96,7 +119,7 @@ def test_dialect_satisfies_all_eight_protocols():
 @pytest.mark.parametrize("name,protocol,method", CASES, ids=[c[0] for c in CASES])
 def test_suggestion_is_explicitly_unsupported(name, protocol, method):
     dialect = FirebirdDialect()
-    strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
+    strategy = PartitionStrategy.RANGE
     request = REQUESTS[name](strategy, requested=REQUESTED[name])
     suggestion = getattr(dialect, method)(request)
     assert suggestion.operations is False
@@ -110,9 +133,9 @@ def test_suggestion_is_explicitly_unsupported(name, protocol, method):
 
 def test_reports_follow_the_request_not_a_fixed_property_set():
     dialect = FirebirdDialect()
-    strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
-    request = PartitionRequest.for_build(strategy, requested=("table",))
+    strategy = PartitionStrategy.RANGE
+    request = PartitionRequest.for_build(strategy, requested=(PartitionProperty.TABLE,))
     suggestion = dialect.suggest_partition_build(request)
-    assert [report.name for report in suggestion.property_reports] == ["table"]
+    assert [report.name for report in suggestion.property_reports] == [PartitionProperty.TABLE]
     assert suggestion.property_reports[0].honoured is False
     assert suggestion.property_reports[0].reason

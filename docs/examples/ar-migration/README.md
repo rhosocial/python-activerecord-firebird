@@ -5,8 +5,10 @@ suggestions. The single script instantiates a `FirebirdDialect`, builds one
 `PartitionRequest` per lifecycle verb with the matching
 `PartitionRequest.for_*` constructor, calls all eight `suggest_partition_*`
 methods, and prints each suggestion's tri-state `operations` value. There is no
-`(strategy, plan)` pair: the strategy and every named input travel in the
-request. No connection and no `ctx.apply()` are used.
+`(strategy, plan)` pair: the strategy travels as a `PartitionStrategy`
+member and every named input -- including the requested
+`PartitionProperty` reports -- travels as a field of the request. No
+connection and no `ctx.apply()` are used.
 
 Run from the repository root with `PYTHONPATH=src`:
 

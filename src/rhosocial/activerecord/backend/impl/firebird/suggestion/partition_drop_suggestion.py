@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionDropSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -26,10 +27,9 @@ class FirebirdPartitionDropSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_drop(self, request: "PartitionRequest") -> PartitionDropSuggestion:
         reason = "Firebird has no table partitioning; no DROP PARTITION DDL."
         report_reasons = {
-            "strategy": "Firebird has no PARTITION BY clause to drop from.",
-            "table": "Firebird has no partitioned table to drop from.",
-            "partition": "Firebird has no named partitions.",
-            "names": "Firebird has no named partitions to detach.",
+            PartitionProperty.STRATEGY: "Firebird has no PARTITION BY clause to drop from.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to drop from.",
+            PartitionProperty.NAMES: "Firebird has no named partitions to detach.",
         }
         return PartitionDropSuggestion(
             False,

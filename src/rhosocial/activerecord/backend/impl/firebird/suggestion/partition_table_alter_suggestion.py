@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionTableAlterSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -28,11 +29,11 @@ class FirebirdPartitionTableAlterSuggestionMixin(FirebirdPartitionSuggestionBase
     ) -> PartitionTableAlterSuggestion:
         reason = "Firebird has no table partitioning; no ALTER TABLE ... PARTITION BY DDL."
         report_reasons = {
-            "strategy": "Firebird has no PARTITION BY clause to alter.",
-            "table": "Firebird has no partitioned table to alter.",
-            "definitions": "Firebird has no partition-boundary DDL.",
-            "count": "Firebird has no partition-count construct to alter.",
-            "mode": "Firebird has no partitioning mode to alter.",
+            PartitionProperty.STRATEGY: "Firebird has no PARTITION BY clause to alter.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to alter.",
+            PartitionProperty.DEFINITIONS: "Firebird has no partition-boundary DDL.",
+            PartitionProperty.COUNT: "Firebird has no partition-count construct to alter.",
+            PartitionProperty.MODE: "Firebird has no partitioning mode to alter.",
         }
         return PartitionTableAlterSuggestion(
             False,

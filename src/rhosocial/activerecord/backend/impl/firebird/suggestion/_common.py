@@ -15,6 +15,12 @@ inherits :class:`FirebirdPartitionSuggestionBase` so the contract is stated in a
 single place. Firebird is a pseudo-async backend (firebird-driver has no real
 async), so only synchronous suggestions are meaningful; there is no async
 counterpart.
+
+The refusal is strategy-agnostic and names no fallback: a refusal's requested
+fact travels as a ``PartitionProperty`` member and the answer carries no
+``alternatives``, because Firebird has no partition mechanism to point at --
+neither the request's strategy nor its extra ``subpartition`` / ``interval`` /
+``cluster_keys`` fields change the answer.
 """
 
 from typing import TYPE_CHECKING

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionMergeSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -26,11 +27,11 @@ class FirebirdPartitionMergeSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_merge(self, request: "PartitionRequest") -> PartitionMergeSuggestion:
         reason = "Firebird has no table partitioning; no MERGE PARTITION DDL."
         report_reasons = {
-            "strategy": "Firebird has no PARTITION BY clause to merge within.",
-            "table": "Firebird has no partitioned table to merge within.",
-            "partitions": "Firebird has no adjacent partitions to merge.",
-            "source": "Firebird has no source partitions to merge.",
-            "target": "Firebird has no merged partition to produce.",
+            PartitionProperty.STRATEGY: "Firebird has no PARTITION BY clause to merge within.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to merge within.",
+            PartitionProperty.PARTITIONS: "Firebird has no adjacent partitions to merge.",
+            PartitionProperty.SOURCE: "Firebird has no source partitions to merge.",
+            PartitionProperty.TARGET: "Firebird has no merged partition to produce.",
         }
         return PartitionMergeSuggestion(
             False,

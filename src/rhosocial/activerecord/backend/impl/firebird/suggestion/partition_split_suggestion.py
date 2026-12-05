@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionSplitSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -26,12 +27,12 @@ class FirebirdPartitionSplitSuggestionMixin(FirebirdPartitionSuggestionBase):
     def suggest_partition_split(self, request: "PartitionRequest") -> PartitionSplitSuggestion:
         reason = "Firebird has no table partitioning; no SPLIT PARTITION DDL."
         report_reasons = {
-            "strategy": "Firebird has no PARTITION BY clause to split within.",
-            "table": "Firebird has no partitioned table to split within.",
-            "partition": "Firebird has no named partitions to split.",
-            "definitions": "Firebird has no partition-boundary DDL.",
-            "source": "Firebird has no source partition to split.",
-            "target": "Firebird has no replacement partitions to split into.",
+            PartitionProperty.STRATEGY: "Firebird has no PARTITION BY clause to split within.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to split within.",
+            PartitionProperty.NAMES: "Firebird has no named partitions to split.",
+            PartitionProperty.DEFINITIONS: "Firebird has no partition-boundary DDL.",
+            PartitionProperty.SOURCE: "Firebird has no source partition to split.",
+            PartitionProperty.TARGET: "Firebird has no replacement partitions to split into.",
         }
         return PartitionSplitSuggestion(
             False,

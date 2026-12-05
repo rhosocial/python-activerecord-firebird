@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion import (
     PartitionRetentionSuggestion,
+    PartitionProperty,
     partition_property_reports,
 )
 
@@ -28,10 +29,10 @@ class FirebirdPartitionRetentionSuggestionMixin(FirebirdPartitionSuggestionBase)
     ) -> PartitionRetentionSuggestion:
         reason = "Firebird has no table partitioning; no partition-retention DDL."
         report_reasons = {
-            "strategy": "Firebird has no PARTITION BY clause to retire from.",
-            "table": "Firebird has no partitioned table to retire from.",
-            "cutoff": "Firebird has no partition-retention mechanism.",
-            "definitions": "Firebird has no partition-boundary DDL to retire.",
+            PartitionProperty.STRATEGY: "Firebird has no PARTITION BY clause to retire from.",
+            PartitionProperty.TABLE: "Firebird has no partitioned table to retire from.",
+            PartitionProperty.CUTOFF: "Firebird has no partition-retention mechanism.",
+            PartitionProperty.DEFINITIONS: "Firebird has no partition-boundary DDL to retire.",
         }
         return PartitionRetentionSuggestion(
             False,

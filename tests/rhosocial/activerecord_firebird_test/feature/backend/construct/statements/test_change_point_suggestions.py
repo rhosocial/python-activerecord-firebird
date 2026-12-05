@@ -41,6 +41,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ColumnReorderSuggestion,
     PartitionRequest,
     PartitionSchemeChangeSuggestion,
+    PartitionStrategy,
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
 )
@@ -466,7 +467,7 @@ def test_partition_scheme_false_is_backed_by_the_eight_lifecycle_answers():
     dialect = _dialect()
     assert dialect.supports_table_partitioning() is False
     assert dialect.supports_partitioned_table_creation() is False
-    strategy = _partition(dialect)
+    strategy = PartitionStrategy.RANGE
     requests = {
         "suggest_partition_build": PartitionRequest.for_build,
         "suggest_partition_table_drop": PartitionRequest.for_table_drop,
