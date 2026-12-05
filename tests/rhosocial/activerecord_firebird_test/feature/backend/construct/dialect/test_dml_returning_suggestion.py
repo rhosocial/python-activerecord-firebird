@@ -8,13 +8,11 @@ INSERT, UPDATE and a single DELETE. A bulk DELETE is one statement over an
 than one row, so those versions read the rows before the write instead. Older
 versions can only read back with a follow-up statement whose timing depends on
 the operation: after the write for INSERT/UPDATE, before it for DELETE. Every
-follow-up answer carries the executable recipe (timing, key source, scope,
-consistency, lock), never a bare promise.
+follow-up answer carries the executable recipe (timing, key source, lock),
+never a bare promise.
 """
 
 import pytest
-
-from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.suggestion import (
     DMLOperation,
     DMLReturningRequest,
@@ -27,12 +25,12 @@ from rhosocial.activerecord.backend.suggestion import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
+
+from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
 pytestmark = [pytest.mark.feature, pytest.mark.backend]
 
@@ -87,43 +85,33 @@ def _assert_none(result, *, writable):
     assert result.mechanism is ReturningMechanism.NONE
     assert result.result is ReturningResult.NONE
     assert result.columns is ReturningColumns.NONE
-    assert result.value_type is ReturningValueType.NONE
     assert result.scope is ReturningScope.NONE
-    assert result.consistency is ReturningConsistency.NONE
     # Only FOLLOW_UP carries a recipe; NONE must not.
     assert result.follow_up is None
 
 
 def _assert_returning(result, *, scope=ReturningScope.SINGLE):
     assert result.writable is True
-    assert result.mechanism is ReturningMechanism.RETURNING
+    assert result.mechanism is ReturningMechanism.IMMEDIATE
     assert result.result is ReturningResult.ROW
     assert result.columns is ReturningColumns.ANY
-    assert result.value_type is ReturningValueType.ANY
     assert result.scope is scope
-    assert result.consistency is ReturningConsistency.NONE
-    # RETURNING is immediate: no follow-up recipe is attached.
+    # Immediate returning carries the row with the statement: no recipe.
     assert result.follow_up is None
 
 
 def _assert_follow_up(result, *, key_source, timing):
-    consistency = ReturningConsistency.SAME_TRANSACTION
     lock = _expected_lock(timing)
     assert result.writable is True
     assert result.mechanism is ReturningMechanism.FOLLOW_UP
     assert result.result is ReturningResult.ROW
     assert result.columns is ReturningColumns.ANY
-    assert result.value_type is ReturningValueType.ANY
     assert result.scope is ReturningScope.SINGLE
-    assert result.consistency is consistency
 
     plan = result.follow_up
     assert isinstance(plan, FollowUpReadPlan)
     assert plan.timing is timing
     assert plan.key_source is key_source
-    assert plan.columns is ReturningColumns.ANY
-    assert plan.scope is ReturningScope.SINGLE
-    assert plan.consistency is consistency
     assert plan.lock is lock
 
 
@@ -387,14 +375,14 @@ class TestFollowUpLockContract:
         result = fb25_dialect.suggest_dml_returning(
             _request(operation=operation, natural_key=True, caller_key=True)
         )
-        assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert isinstance(result.follow_up, FollowUpReadPlan)
         assert result.follow_up.lock is FollowUpLock.NONE
 
     def test_delete_pre_read_takes_a_row_lock(self, fb25_dialect):
         result = fb25_dialect.suggest_dml_returning(
             _request(operation=DMLOperation.DELETE, caller_key=True)
         )
-        assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert isinstance(result.follow_up, FollowUpReadPlan)
         assert result.follow_up.lock is FollowUpLock.ROW
 
     @pytest.mark.parametrize("version", [(3, 0, 0), (4, 0, 0)])
@@ -403,18 +391,21 @@ class TestFollowUpLockContract:
         result = dialect.suggest_dml_returning(
             _request(operation=DMLOperation.DELETE, caller_key=True, bulk=True)
         )
-        assert result.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert isinstance(result.follow_up, FollowUpReadPlan)
         assert result.follow_up.lock is FollowUpLock.ROW
 
-    def test_same_session_is_not_offered(self):
-        """``SAME_SESSION`` is gone from the shared vocabulary.
+    def test_plan_keeps_no_separate_consistency(self):
+        """The plan is timing, key source and lock, and nothing else.
 
-        A follow-up read that cannot share the write's transaction is not a
-        usable plan at all: the row it reads may never be visible, and the
-        suggestion type refuses the combination. Requiring the plan to carry
-        ``SAME_TRANSACTION`` is what keeps the recipe executable.
+        ``FOLLOW_UP`` structurally means the read runs in the write's
+        transaction, so a separate consistency field only had room to disagree
+        with the mechanism. The recipe's field set is the contract.
         """
-        assert not hasattr(ReturningConsistency, "SAME_SESSION")
+        assert set(FollowUpReadPlan.__dataclass_fields__) == {
+            "timing",
+            "key_source",
+            "lock",
+        }
 
 
 class TestFollowUpRecipeInvariant:
@@ -456,9 +447,7 @@ class TestRequestReports:
     @pytest.mark.parametrize("version", [(2, 5, 0), (3, 0, 0)])
     @pytest.mark.parametrize("object_kind", [ObjectKind.TABLE, ObjectKind.VIEW])
     @pytest.mark.parametrize("operation", ALL_OPERATIONS)
-    def test_every_answer_covers_the_six_request_facts(
-        self, version, object_kind, operation
-    ):
+    def test_every_answer_covers_the_six_request_facts(self, version, object_kind, operation):
         dialect = FirebirdDialect(version=version)
         result = dialect.suggest_dml_returning(
             _request(
@@ -470,9 +459,7 @@ class TestRequestReports:
                 bulk=True,
             )
         )
-        assert [report.name for report in result.property_reports] == list(
-            self.PROPERTIES
-        )
+        assert [report.name for report in result.property_reports] == list(self.PROPERTIES)
         assert all(isinstance(report.reason, str) for report in result.property_reports)
 
     def test_state_separates_valued_from_absent(self, fb3_dialect, fb25_dialect):
@@ -485,9 +472,7 @@ class TestRequestReports:
         )
         assert fb25_dialect.suggest_dml_returning(_request()).state == "absent"
         assert (
-            fb3_dialect.suggest_dml_returning(
-                _request(object_kind=ObjectKind.VIEW)
-            ).state
+            fb3_dialect.suggest_dml_returning(_request(object_kind=ObjectKind.VIEW)).state
             == "absent"
         )
 
@@ -508,9 +493,7 @@ class TestRequestReports:
         assert result.alternatives == ()
 
     def test_view_refusal_is_explained(self, fb3_dialect):
-        result = fb3_dialect.suggest_dml_returning(
-            _request(object_kind=ObjectKind.VIEW)
-        )
+        result = fb3_dialect.suggest_dml_returning(_request(object_kind=ObjectKind.VIEW))
         assert result.reason
         assert result.alternatives
         assert self._report(result, "object_kind").honoured is False
@@ -527,9 +510,7 @@ class TestRequestReports:
         assert result.state == "absent"
         assert result.reason
         assert result.alternatives
-        refused = {
-            report.name for report in result.property_reports if not report.honoured
-        }
+        refused = {report.name for report in result.property_reports if not report.honoured}
         assert refused == {"primary_key", "natural_key", "caller_key", "bulk"}
         assert all(self._report(result, name).reason for name in refused)
 

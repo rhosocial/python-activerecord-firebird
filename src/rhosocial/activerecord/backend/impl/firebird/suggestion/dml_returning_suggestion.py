@@ -2,9 +2,9 @@
 """FirebirdDMLReturningSuggestionMixin -- how a write hands its row back.
 
 Firebird 3.0 and later expose a ``RETURNING`` clause on INSERT, UPDATE and
-DELETE. Unlike Oracle's bind-variable form, Firebird's ``RETURNING`` produces a
-result set, so the dialect answers with the ``RETURNING`` mechanism and never
-with ``RETURNING_INTO``.
+DELETE. Because it produces a result set, the answer is the immediate
+mechanism with ``result=ROW``: the clause's spelling belongs to the renderer,
+not to the suggestion.
 
 The answer is operation-aware. On 3.0+ all three writes return their row
 immediately. Before 3.0 there is no ``RETURNING`` at all, so a writable table is
@@ -40,11 +40,9 @@ from rhosocial.activerecord.backend.suggestion import (
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
     suggestion_property_reports,
 )
@@ -87,9 +85,7 @@ def _not_writable() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=("write the row through the view's base table",),
         reason=reason,
         property_reports=_reports((), reasons),
@@ -113,9 +109,7 @@ def _no_return() -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=(
             "supply caller_key=True or natural_key=True",
             "use a Firebird 3.0+ server whose RETURNING clause returns the row",
@@ -143,12 +137,10 @@ def _returning(bulk: bool) -> DMLReturningSuggestion:
     """
     return DMLReturningSuggestion(
         writable=True,
-        mechanism=ReturningMechanism.RETURNING,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.PER_ROW if bulk else ReturningScope.SINGLE,
-        consistency=ReturningConsistency.NONE,
         property_reports=_reports(REQUESTED),
     )
 
@@ -172,7 +164,6 @@ def _follow_up(
     natural key an operation ignores is reported as not honoured rather than
     silently dropped.
     """
-    consistency = ReturningConsistency.SAME_TRANSACTION
     honoured = ["object_kind", "primary_key", "operation", "caller_key"]
     reasons = {}
     if request.bulk:
@@ -190,10 +181,8 @@ def _follow_up(
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
+        follow_up=follow_up_read(key_source, timing=timing, lock=lock),
         property_reports=_reports(honoured, reasons),
     )
 

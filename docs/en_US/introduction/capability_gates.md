@@ -29,7 +29,8 @@ supported by the transaction manager.
 
 Firebird returns affected rows with `RETURNING` (3.0+), not with `RETURNING ... INTO`.
 The mechanism is immediate for `INSERT`, `UPDATE` and `DELETE` alike, so the
-dialect's `suggest_dml_returning` answers `RETURNING` from that floor:
+dialect's `suggest_dml_returning` answers `mechanism=IMMEDIATE`,
+`result=ROW` from that floor:
 
 - a single-row write gets `scope=SINGLE`;
 - `bulk_create` gets `scope=PER_ROW`, because the backend writes one INSERT per
@@ -46,9 +47,9 @@ dialect's `suggest_dml_returning` answers `RETURNING` from that floor:
 
 The follow-up is a recipe, not SQL: `follow_up` carries the `timing`
 (`AFTER_WRITE` / `BEFORE_WRITE`), the `key_source` (`PRIMARY_KEY` /
-`NATURAL_KEY` / `WRITE_PREDICATE`) and the `consistency` (`SAME_SESSION` for an
-after-write read, `SAME_TRANSACTION` for a before-write read). The follow-up
-read itself is single-row.
+`NATURAL_KEY` / `WRITE_PREDICATE`) and the `lock` (`NONE` for an after-write
+read, `ROW` for a before-write read). The read always runs in the write's
+transaction — that is what `FOLLOW_UP` means — and it is single-row.
 
 A bulk insert that needs every key should supply caller keys or run per-row inserts.
 See the core
