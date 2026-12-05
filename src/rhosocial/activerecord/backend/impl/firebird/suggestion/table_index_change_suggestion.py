@@ -16,6 +16,7 @@ import dataclasses
 from typing import Any, Dict, Optional, Tuple
 
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     TableIndexChangeSuggestion,
     suggestion_property_reports,
 )
@@ -31,9 +32,14 @@ REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
 def _refuse(
     point: TableIndexChangeSuggestion,
     reason: str,
-    alternatives: tuple = (),
+    alternatives: Tuple[ChangePointFallback, ...] = (),
 ) -> TableIndexChangeSuggestion:
-    """Record a refusal without changing the ``operations`` tri-state rules."""
+    """Record a refusal without changing the ``operations`` tri-state rules.
+
+    ``alternatives`` carries the closed ``ChangePointFallback`` members a caller
+    can act on; the words that used to live in the free strings stay in
+    ``reason``.
+    """
     return dataclasses.replace(
         point,
         operations=False,
@@ -91,8 +97,8 @@ class FirebirdTableIndexChangeSuggestionMixin:
             return _refuse(
                 point,
                 "Firebird's DROP INDEX names an index; an unnamed declaration "
-                "cannot be addressed.",
-                ("supply a named index declaration",),
+                "cannot be addressed: supply a named index declaration.",
+                (ChangePointFallback.SUPPLY_FIELD,),
             )
 
         removed = [
@@ -116,8 +122,9 @@ class FirebirdTableIndexChangeSuggestionMixin:
                 return _refuse(
                     point,
                     "Firebird has no DROP INDEX IF EXISTS; the requested "
-                    "conditional drop cannot be expressed.",
-                    ("check RDB$INDICES for the index before dropping it",),
+                    "conditional drop cannot be expressed: check RDB$INDICES "
+                    "for the index before dropping it.",
+                    (ChangePointFallback.MIGRATION,),
                 )
             if concurrent and not self.supports_concurrent_index():
                 return _refuse(
@@ -156,8 +163,9 @@ class FirebirdTableIndexChangeSuggestionMixin:
                 return _refuse(
                     point,
                     "Firebird has no CREATE INDEX IF NOT EXISTS; the requested "
-                    "conditional create cannot be expressed.",
-                    ("check RDB$INDICES for the index before creating it",),
+                    "conditional create cannot be expressed: check RDB$INDICES "
+                    "for the index before creating it.",
+                    (ChangePointFallback.MIGRATION,),
                 )
             concurrent = bool(params.get("concurrent", False))
             if concurrent and not self.supports_concurrent_index():

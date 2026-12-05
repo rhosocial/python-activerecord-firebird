@@ -15,6 +15,7 @@ never a bare promise.
 import pytest
 from rhosocial.activerecord.backend.suggestion import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     DMLReturningSuggestionSupport,
@@ -428,7 +429,8 @@ class TestRequestReports:
     A report exists for each of ``object_kind``, ``primary_key``,
     ``natural_key``, ``caller_key``, ``bulk`` and ``operation``, in request
     order. An answer with no mechanism also carries its reason and the
-    alternatives the caller can take.
+    ``alternatives`` the caller can take, each a closed ``DMLReturningFallback``
+    member; the prose that used to live in the free strings stays in ``reason``.
     """
 
     PROPERTIES = (
@@ -496,6 +498,9 @@ class TestRequestReports:
         result = fb3_dialect.suggest_dml_returning(_request(object_kind=ObjectKind.VIEW))
         assert result.reason
         assert result.alternatives
+        assert result.alternatives == (DMLReturningFallback.WRITABLE_OBJECT,)
+        # The dropped prose survives in ``reason``.
+        assert "write the row through the view's base table" in result.reason
         assert self._report(result, "object_kind").honoured is False
         assert all(
             report.honoured is False
@@ -509,7 +514,13 @@ class TestRequestReports:
         assert result.mechanism is ReturningMechanism.NONE
         assert result.state == "absent"
         assert result.reason
-        assert result.alternatives
+        assert result.alternatives == (
+            DMLReturningFallback.SUPPLY_KEY,
+            DMLReturningFallback.NEWER_VERSION,
+        )
+        # The dropped prose survives in ``reason``.
+        assert "supply caller_key=True or natural_key=True" in result.reason
+        assert "use a Firebird 3.0+ server whose RETURNING clause returns the row" in result.reason
         refused = {report.name for report in result.property_reports if not report.honoured}
         assert refused == {"primary_key", "natural_key", "caller_key", "bulk"}
         assert all(self._report(result, name).reason for name in refused)

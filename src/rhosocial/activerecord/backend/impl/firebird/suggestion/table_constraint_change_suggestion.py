@@ -21,6 +21,7 @@ import dataclasses
 from typing import Any, Dict, Optional, Tuple
 
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     TableConstraintChangeSuggestion,
     suggestion_property_reports,
 )
@@ -36,9 +37,14 @@ REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declar
 def _refuse(
     point: TableConstraintChangeSuggestion,
     reason: str,
-    alternatives: tuple = (),
+    alternatives: Tuple[ChangePointFallback, ...] = (),
 ) -> TableConstraintChangeSuggestion:
-    """Record a refusal without changing the ``operations`` tri-state rules."""
+    """Record a refusal without changing the ``operations`` tri-state rules.
+
+    ``alternatives`` carries the closed ``ChangePointFallback`` members a caller
+    can act on; the words that used to live in the free strings stay in
+    ``reason``.
+    """
     return dataclasses.replace(
         point,
         operations=False,
@@ -103,8 +109,9 @@ class FirebirdTableConstraintChangeSuggestionMixin:
             return _refuse(
                 point,
                 "Firebird's DROP CONSTRAINT names a constraint; an unnamed "
-                "declaration cannot be addressed without inventing INTEG_n.",
-                ("supply a named constraint declaration",),
+                "declaration cannot be addressed without inventing INTEG_n: "
+                "supply a named constraint declaration.",
+                (ChangePointFallback.SUPPLY_FIELD,),
             )
 
         removed = [
@@ -122,8 +129,9 @@ class FirebirdTableConstraintChangeSuggestionMixin:
             return _refuse(
                 point,
                 "a frozen constraint projection cannot distinguish PRIMARY "
-                "KEY from UNIQUE, so a re-added constraint would be guessed.",
-                ("supply the live TableConstraint declaration",),
+                "KEY from UNIQUE, so a re-added constraint would be guessed: "
+                "supply the live TableConstraint declaration.",
+                (ChangePointFallback.SUPPLY_DECLARATION,),
             )
 
         table = Table(self, point.table_name)

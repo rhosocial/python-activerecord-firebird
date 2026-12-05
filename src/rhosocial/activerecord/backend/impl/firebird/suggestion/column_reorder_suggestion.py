@@ -16,9 +16,10 @@ drop one. A point whose old and new orders hold different columns is declined.
 from __future__ import annotations
 
 import dataclasses
-from typing import List
+from typing import List, Tuple
 
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     suggestion_property_reports,
 )
@@ -40,9 +41,14 @@ REQUESTED = ("table_name", "old_fields", "new_fields")
 def _refuse(
     point: ColumnReorderSuggestion,
     reason: str,
-    alternatives: tuple = (),
+    alternatives: Tuple[ChangePointFallback, ...] = (),
 ) -> ColumnReorderSuggestion:
-    """Record a refusal without changing the ``operations`` tri-state rules."""
+    """Record a refusal without changing the ``operations`` tri-state rules.
+
+    ``alternatives`` carries the closed ``ChangePointFallback`` members a caller
+    can act on; the words that used to live in the free strings stay in
+    ``reason``.
+    """
     return dataclasses.replace(
         point,
         operations=False,
@@ -83,14 +89,16 @@ class FirebirdColumnReorderSuggestionMixin:
             return _refuse(
                 point,
                 "POSITION moves an existing column; a changed column set "
-                "cannot be fixed by repositioning alone.",
-                ("rebuild the table with the declared column order",),
+                "cannot be fixed by repositioning alone: rebuild the table "
+                "with the declared column order.",
+                (ChangePointFallback.REBUILD,),
             )
         if not self.version_at_least(POSITION_VERSION_FLOOR):
             return _refuse(
                 point,
-                "ALTER COLUMN ... POSITION requires Firebird 3.0 or later.",
-                ("upgrade to Firebird 3.0 or later",),
+                "ALTER COLUMN ... POSITION requires Firebird 3.0 or later: "
+                "upgrade to Firebird 3.0 or later.",
+                (ChangePointFallback.MIGRATION,),
             )
 
         current: List[str] = list(old_order)

@@ -38,6 +38,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionRequest,
     PartitionSchemeChangeSuggestion,
@@ -128,6 +129,8 @@ def _assert_refusal(answer, method, *, alternatives=False):
     assert [report.name for report in answer.property_reports] == list(REPORTED[method])
     assert all(report.honoured is False for report in answer.property_reports)
     assert all(report.reason for report in answer.property_reports)
+    # ``alternatives`` is a closed vocabulary: every entry is a member.
+    assert all(isinstance(entry, ChangePointFallback) for entry in answer.alternatives)
     if alternatives:
         assert answer.alternatives
 
@@ -200,6 +203,8 @@ def test_position_version_floor_is_pinned_at_firebird_3(version):
         assert action.to_sql() == ('ALTER COLUMN "CREATED_AT" POSITION 1', ())
     else:
         _assert_refusal(answer, "suggest_column_reorder", alternatives=True)
+        assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+        assert "upgrade to Firebird 3.0 or later" in answer.reason
         # A pre-3.0 server is refused for the clause; an unadapted dialect has
         # no version to gate against and is refused just as strictly.
         expected = DialectNotAdaptedException if version is None else UnsupportedFeatureError
@@ -227,6 +232,9 @@ def test_column_reorder_no_action_and_changed_column_set():
     # POSITION cannot add a column; the planner emits that as its own statement.
     answer = dialect.suggest_column_reorder(added)
     _assert_refusal(answer, "suggest_column_reorder", alternatives=True)
+    assert answer.alternatives == (ChangePointFallback.REBUILD,)
+    # The dropped prose survives in ``reason``.
+    assert "rebuild the table with the declared column order" in answer.reason
 
 
 def test_a_non_refusal_answer_leaves_the_refusal_fields_empty():
@@ -302,6 +310,8 @@ def test_constraint_add_from_frozen_projection_is_false():
     )
     answer = dialect.suggest_table_constraint_change(point)
     _assert_refusal(answer, "suggest_table_constraint_change", alternatives=True)
+    assert answer.alternatives == (ChangePointFallback.SUPPLY_DECLARATION,)
+    assert "supply the live TableConstraint declaration" in answer.reason
     doc = dialect.suggest_table_constraint_change.__doc__
     assert "PRIMARY KEY" in doc and "UNIQUE" in doc
 
@@ -324,6 +334,8 @@ def test_constraint_change_without_a_name_is_false():
     )
     answer = dialect.suggest_table_constraint_change(point)
     _assert_refusal(answer, "suggest_table_constraint_change", alternatives=True)
+    assert answer.alternatives == (ChangePointFallback.SUPPLY_FIELD,)
+    assert "supply a named constraint declaration" in answer.reason
 
 
 def test_constraint_change_is_gated_by_capability_probes():
@@ -435,6 +447,29 @@ def test_index_options_firebird_cannot_render_are_false(kwargs):
     point = TableIndexChangeSuggestion(table_name="events", **{field: (_freeze(index),)})
     answer = dialect.suggest_table_index_change(point)
     _assert_refusal(answer, "suggest_table_index_change")
+    if kwargs.get("if_exists"):
+        # No conditional drop: the caller must consult the catalogue itself.
+        assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+        assert "check RDB$INDICES for the index before dropping it" in answer.reason
+    elif kwargs.get("if_not_exists"):
+        # No conditional create: the caller must consult the catalogue itself.
+        assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+        assert "check RDB$INDICES for the index before creating it" in answer.reason
+    else:
+        assert answer.alternatives == ()
+
+
+def test_index_change_without_a_name_is_false():
+    dialect = _dialect()
+    unnamed = _index(dialect)
+    unnamed.name = None
+    point = TableIndexChangeSuggestion(
+        table_name="events", old_indexes=(_freeze(unnamed),), new_indexes=()
+    )
+    answer = dialect.suggest_table_index_change(point)
+    _assert_refusal(answer, "suggest_table_index_change", alternatives=True)
+    assert answer.alternatives == (ChangePointFallback.SUPPLY_FIELD,)
+    assert "supply a named index declaration" in answer.reason
 
 
 # ------------------------------------------------------------- partition scheme

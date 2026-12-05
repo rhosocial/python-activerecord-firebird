@@ -23,8 +23,9 @@ The answer is assembled from the dialect's version and the request's operation
 and key facts; the suggestion layer renders no SQL and reads no database. Every
 answer reports the six request facts (``object_kind``, ``primary_key``,
 ``natural_key``, ``caller_key``, ``bulk``, ``operation``) as honoured or
-refused; an answer with no mechanism also carries its ``reason`` and any
-``alternatives``.
+refused; an answer with no mechanism also carries its ``reason`` and the
+``alternatives`` a caller can take, each a closed ``DMLReturningFallback``
+member -- the words that used to live in the free strings stay in ``reason``.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from typing import Optional
 
 from rhosocial.activerecord.backend.suggestion import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -70,7 +72,10 @@ def _reports(honoured, reasons=None):
 
 def _not_writable() -> DMLReturningSuggestion:
     """A view is refused outright, with no mechanism attached."""
-    reason = "a view is not writable, so no write can hand its row back."
+    reason = (
+        "a view is not writable, so no write can hand its row back: write the "
+        "row through the view's base table."
+    )
     reasons = {
         "object_kind": "the requested object is a view, and this dialect does not write views.",
     }
@@ -86,7 +91,7 @@ def _not_writable() -> DMLReturningSuggestion:
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
         scope=ReturningScope.NONE,
-        alternatives=("write the row through the view's base table",),
+        alternatives=(DMLReturningFallback.WRITABLE_OBJECT,),
         reason=reason,
         property_reports=_reports((), reasons),
     )
@@ -96,7 +101,9 @@ def _no_return() -> DMLReturningSuggestion:
     """A writable table with nothing the caller can use to read it back."""
     reason = (
         "Firebird before 3.0 has no RETURNING, and an INSERT cannot be read "
-        "back without a caller-supplied or natural key."
+        "back without a caller-supplied or natural key: supply "
+        "caller_key=True or natural_key=True, or use a Firebird 3.0+ server "
+        "whose RETURNING clause returns the row."
     )
     reasons = {
         "primary_key": "the primary-key shape alone does not identify the inserted row.",
@@ -111,8 +118,8 @@ def _no_return() -> DMLReturningSuggestion:
         columns=ReturningColumns.NONE,
         scope=ReturningScope.NONE,
         alternatives=(
-            "supply caller_key=True or natural_key=True",
-            "use a Firebird 3.0+ server whose RETURNING clause returns the row",
+            DMLReturningFallback.SUPPLY_KEY,
+            DMLReturningFallback.NEWER_VERSION,
         ),
         reason=reason,
         property_reports=_reports(("object_kind", "operation"), reasons),
