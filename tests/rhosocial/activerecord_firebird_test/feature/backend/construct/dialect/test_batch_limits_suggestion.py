@@ -18,7 +18,8 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.suggestion.batch_limits_suggestion import (
-    FIREBIRD_MAX_STATEMENT_PARAMETERS,
+    FIREBIRD_MEMBER_LIST_CEILING,
+    FIREBIRD_STATEMENT_PARAMETER_CEILING,
 )
 
 #: The engines the ceiling was measured against: (3.0.14), (4.0.7), (5.0.4),
@@ -27,12 +28,21 @@ MEASURED_VERSIONS = [(3, 0, 14), (4, 0, 7), (5, 0, 4), (6, 0, 0)]
 
 
 class TestFirebirdBatchLimits:
-    @pytest.mark.parametrize("version", MEASURED_VERSIONS)
-    def test_the_declared_parameter_budget_is_engine_independent(self, version):
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [
+            ((3, 0, 14), FIREBIRD_MEMBER_LIST_CEILING),
+            ((4, 0, 7), FIREBIRD_MEMBER_LIST_CEILING),
+            ((5, 0, 4), FIREBIRD_STATEMENT_PARAMETER_CEILING),
+            ((6, 0, 0), FIREBIRD_STATEMENT_PARAMETER_CEILING),
+        ],
+    )
+    def test_the_declared_parameter_budget_is_version_split(self, version, expected):
+        """The measured ceilings differ by version, so the answer does too."""
         dialect = FirebirdDialect(version)
         limits = dialect.suggest_batch_limits()
-        assert limits == BatchLimitsSuggestion(max_parameters=1500)
-        assert limits.max_parameters == FIREBIRD_MAX_STATEMENT_PARAMETERS
+        assert limits == BatchLimitsSuggestion(max_parameters=expected)
+        assert limits.max_parameters == expected
 
     def test_the_dialect_answers_the_batch_limits_protocol(self):
         dialect = FirebirdDialect((4, 0, 7))

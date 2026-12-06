@@ -27,27 +27,45 @@ engine                             accepted   first rejected value
 6.0.0                              32767      32768, ``-901`` above
 =================================  =========  ============================
 
-The smallest ceiling is declared unconditionally, so one answer is safe on
-every version: a caller on Firebird 5 or 6 sends smaller delete batches than
-the server allows, but never a statement that Firebird 3 or 4 rejects. The
-value names the parameter budget of the statement shape, not the engine's
-theoretical maximum; no row or preferred-size limit is invented.
+The answer is version-split on the measured boundary: Firebird 3 and 4 get
+the member-list ceiling (1500), Firebird 5 and 6 the general statement
+ceiling (32767), so a caller on the newer engine gets the wider budget and one
+on the older still gets a safe answer. The value names the parameter budget of
+the statement shape, not the engine's theoretical maximum; no row or
+preferred-size limit is invented, and no rendered-length ceiling is declared
+because Firebird documents none.
 """
 
 from ....suggestion import BatchLimitsSuggestion
 
-#: The smallest member-list ceiling, measured on Firebird 3.0.14 and 4.0.7.
-FIREBIRD_MAX_STATEMENT_PARAMETERS = 1500
+#: The IN member-list ceiling, measured on Firebird 3.0.14 and 4.0.7.
+FIREBIRD_MEMBER_LIST_CEILING = 1500
+
+#: The general statement parameter ceiling, measured on Firebird 5.0.4 and 6.0.0.
+FIREBIRD_STATEMENT_PARAMETER_CEILING = 32767
 
 
 class FirebirdBatchLimitsSuggestionMixin:
-    """Answer the parameter budget one Firebird statement may carry."""
+    """Answer the parameter budget one Firebird statement may carry.
+
+    The budget is version-split because the measured ceilings are: Firebird 3
+    and 4 reject the 1501st value of a member list, Firebird 5 and 6 raised it
+    to a general statement limit of 32767 parameters. A caller on the newer
+    engine therefore gets the wider budget, and one on the older still gets a
+    safe answer -- which the single unconditional value could not express.
+    """
 
     def suggest_batch_limits(self) -> BatchLimitsSuggestion:
-        return BatchLimitsSuggestion(max_parameters=FIREBIRD_MAX_STATEMENT_PARAMETERS)
+        limit = (
+            FIREBIRD_STATEMENT_PARAMETER_CEILING
+            if self.version_at_least((5, 0, 0))
+            else FIREBIRD_MEMBER_LIST_CEILING
+        )
+        return BatchLimitsSuggestion(max_parameters=limit)
 
 
 __all__ = [
     "FirebirdBatchLimitsSuggestionMixin",
-    "FIREBIRD_MAX_STATEMENT_PARAMETERS",
+    "FIREBIRD_MEMBER_LIST_CEILING",
+    "FIREBIRD_STATEMENT_PARAMETER_CEILING",
 ]
