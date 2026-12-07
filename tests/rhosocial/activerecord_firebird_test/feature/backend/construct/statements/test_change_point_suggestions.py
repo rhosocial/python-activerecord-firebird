@@ -505,8 +505,7 @@ def test_partition_scheme_false_is_backed_by_the_eight_lifecycle_answers():
     strategy = PartitionStrategy.RANGE
     requests = {
         "suggest_partition_build": PartitionRequest.for_build,
-        "suggest_partition_table_drop": PartitionRequest.for_table_drop,
-        "suggest_partition_table_alter": PartitionRequest.for_table_alter,
+        "suggest_partition_remove_partitioning": PartitionRequest.for_remove_partitioning,
         "suggest_partition_add": PartitionRequest.for_add,
         "suggest_partition_drop": PartitionRequest.for_drop,
         "suggest_partition_split": PartitionRequest.for_split,
@@ -514,4 +513,9 @@ def test_partition_scheme_false_is_backed_by_the_eight_lifecycle_answers():
         "suggest_partition_retention": PartitionRequest.for_retention,
     }
     for method, factory in requests.items():
-        assert getattr(dialect, method)(factory(strategy)).operations is False
+        assert getattr(dialect, method)(factory(strategy)).operations == ()
+    # The whole-table drop is ordinary DDL, not a partition statement.
+    table_drop = dialect.suggest_partition_table_drop(
+        PartitionRequest.for_table_drop(strategy, table=Table(dialect, "events"))
+    )
+    assert len(table_drop.operations) == 1

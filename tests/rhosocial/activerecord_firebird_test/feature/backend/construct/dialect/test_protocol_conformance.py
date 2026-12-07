@@ -121,7 +121,7 @@ FIREBIRD_PROTOCOLS = [
     suggestion_protocols.PartitionSchemeChangeSuggestionSupport,
     suggestion_protocols.PartitionBuildSuggestionSupport,
     suggestion_protocols.PartitionTableDropSuggestionSupport,
-    suggestion_protocols.PartitionTableAlterSuggestionSupport,
+    suggestion_protocols.PartitionRemovePartitioningSuggestionSupport,
     suggestion_protocols.PartitionAddSuggestionSupport,
     suggestion_protocols.PartitionDropSuggestionSupport,
     suggestion_protocols.PartitionSplitSuggestionSupport,
@@ -264,6 +264,11 @@ FIREBIRD_NOT_IMPLEMENTED = [
     # recorded decision rather than a gap; move it to the implemented list
     # when the mixin lands.
     dialect_protocols.UUIDSupport,
+    # Firebird's partition mixin answers the parent maintenance probes it has,
+    # but no exchange-validation pair exists, so the full protocol is not
+    # implemented. Firebird has no subpartitioning at all.
+    dialect_protocols.PartitionMaintenanceSupport,
+    dialect_protocols.SubpartitionMaintenanceSupport,
     # --- Intentional non-support ---
     # Firebird databases are created and dropped outside the connection, so the
     # per-statement database protocols are not composed; FirebirdDatabaseMixin

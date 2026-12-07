@@ -36,11 +36,15 @@ from .partition_add_suggestion import FirebirdPartitionAddSuggestionMixin
 from .partition_build_suggestion import FirebirdPartitionBuildSuggestionMixin
 from .partition_drop_suggestion import FirebirdPartitionDropSuggestionMixin
 from .partition_merge_suggestion import FirebirdPartitionMergeSuggestionMixin
+from .partition_remove_partitioning_suggestion import (
+    FirebirdPartitionRemovePartitioningSuggestionMixin,
+)
 from .partition_retention_suggestion import FirebirdPartitionRetentionSuggestionMixin
 from .partition_scheme_change_suggestion import FirebirdPartitionSchemeChangeSuggestionMixin
 from .partition_split_suggestion import FirebirdPartitionSplitSuggestionMixin
-from .partition_table_alter_suggestion import FirebirdPartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import FirebirdPartitionTableDropSuggestionMixin
+from .create_table_suggestion import FirebirdCreateTableSuggestionMixin
+from .drop_table_suggestion import FirebirdDropTableSuggestionMixin
 from .substitute_type_suggestion import FirebirdSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import FirebirdTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import FirebirdTableIndexChangeSuggestionMixin
@@ -67,8 +71,10 @@ __all__ = [
     "FirebirdPartitionRetentionSuggestionMixin",
     "FirebirdPartitionSchemeChangeSuggestionMixin",
     "FirebirdPartitionSplitSuggestionMixin",
-    "FirebirdPartitionTableAlterSuggestionMixin",
+    "FirebirdPartitionRemovePartitioningSuggestionMixin",
     "FirebirdPartitionTableDropSuggestionMixin",
+    "FirebirdCreateTableSuggestionMixin",
+    "FirebirdDropTableSuggestionMixin",
     "FirebirdSubstituteTypeSuggestionMixin",
     "FirebirdTableConstraintChangeSuggestionMixin",
     "FirebirdTableIndexChangeSuggestionMixin",
