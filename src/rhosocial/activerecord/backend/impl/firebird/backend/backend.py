@@ -2,10 +2,11 @@
 """Firebird synchronous backend implementation."""
 
 import logging
+import threading
 import time
 from typing import Any, List, Optional, Tuple
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.operations import execution_log_context
 from rhosocial.activerecord.backend.introspection.backend_mixin import IntrospectorBackendMixin
 from rhosocial.activerecord.backend.result import QueryResult
@@ -63,6 +64,9 @@ class FirebirdBackend(
         self._cursor = None
         self._transaction_manager = FirebirdTransactionManager(self)
         self._is_connected = False
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # ping() holds it while _reconnect() takes it again.
+        self._connection_lock = threading.RLock()
         self._register_firebird_adapters()
 
     def _ensure_client_library(self) -> None:
@@ -75,77 +79,161 @@ class FirebirdBackend(
                 load_api(filename=Path(lib_path))
 
     def connect(self) -> None:
-        self._ensure_client_library()
-        import firebird.driver as fdb
-        try:
-            config = self.config
-            if config.host and config.port and config.database:
-                dsn = f"{config.host}/{config.port}:{config.database}"
-            elif config.database:
-                dsn = config.database
-            else:
-                raise exc.ConnectionError("No database specified in config")
-            connect_params = {
-                'database': dsn,
-                'user': config.username or config.user,
-                'password': config.password,
-                'charset': config.charset,
-            }
-            if config.role:
-                connect_params['role'] = config.role
-            if config.timezone:
-                connect_params['session_time_zone'] = config.timezone
-            self._connection = fdb.connect(**connect_params)
-            track_firebird_connection(self._connection)
-            self._cursor = self._connection.cursor()
-            self._is_connected = True
-            self._fetch_concurrency_hint()
-            track_firebird_backend(self)
-        except Exception as e:
-            self._handle_error(e)
+        with self._connection_lock:
+            # Two threads that both saw "no connection" must not each open
+            # one: the second would overwrite the first and leak it.
+            if self._connection is not None:
+                return
+            ensure_reconnect_allowed(self, "connect")
+            self._ensure_client_library()
+            import firebird.driver as fdb
+            try:
+                config = self.config
+                if config.host and config.port and config.database:
+                    dsn = f"{config.host}/{config.port}:{config.database}"
+                elif config.database:
+                    dsn = config.database
+                else:
+                    raise exc.ConnectionError("No database specified in config")
+                connect_params = {
+                    'database': dsn,
+                    'user': config.username or config.user,
+                    'password': config.password,
+                    'charset': config.charset,
+                }
+                if config.role:
+                    connect_params['role'] = config.role
+                if config.timezone:
+                    connect_params['session_time_zone'] = config.timezone
+                self._connection = fdb.connect(**connect_params)
+                track_firebird_connection(self._connection)
+                self._cursor = self._connection.cursor()
+                self._is_connected = True
+                self._fetch_concurrency_hint()
+                track_firebird_backend(self)
+            except Exception as e:
+                self._handle_error(e)
 
     def disconnect(self) -> None:
-        try:
-            if self._cursor:
-                try:
-                    self._cursor.close()
-                except Exception:
-                    pass
-                self._cursor = None
-            if self._connection:
-                untrack_firebird_connection(self._connection)
-                try:
-                    self._connection.close()
-                except Exception:
-                    pass
+        """Close the connection to the Firebird database.
+
+        An active transaction is rolled back first. Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection around would let the next
+        statement silently run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            connection = self._connection
+            cursor = self._cursor
+            manager = self._transaction_manager
+            if connection is None:
                 self._connection = None
-        finally:
-            self._is_connected = False
-            untrack_firebird_backend(self)
+                self._cursor = None
+                self._transaction_manager = None
+                self._is_connected = False
+                untrack_firebird_backend(self)
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from Firebird database")
+            try:
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as rollback_error:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {rollback_error}",
+                        )
+                if cursor is not None:
+                    try:
+                        cursor.close()
+                    except Exception as cursor_error:
+                        self.log(logging.DEBUG, f"Error closing cursor during disconnect: {cursor_error}")
+                untrack_firebird_connection(connection)
+                try:
+                    connection.close()
+                except Exception as close_error:
+                    self.log(logging.DEBUG, f"Error closing connection during disconnect: {close_error}")
+                self.log(logging.INFO, "Disconnected from Firebird database")
+            finally:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self._is_connected = False
+                untrack_firebird_backend(self)
 
     def ping(self, reconnect: bool = True) -> bool:
-        if not self._is_connected or self._connection is None:
-            if reconnect:
-                try:
-                    self.connect()
-                    return True
-                except Exception:
+        """Test the database connection and optionally reconnect.
+
+        Returns:
+            True if the connection is alive or was successfully reconnected.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
+        """
+        with self._connection_lock:
+            if not self._is_connected or self._connection is None:
+                self.log(logging.DEBUG, "No active connection during ping")
+                if not reconnect:
                     return False
-            return False
-        try:
-            probe, probe_params = health_check_sql(self.dialect)
-            self._cursor.execute(probe, probe_params or None)
-            self._cursor.fetchone()
-            return True
-        except Exception:
-            if reconnect:
+                ensure_reconnect_allowed(self, "ping")
                 try:
-                    self.disconnect()
+                    self.log(logging.INFO, "Reconnecting during ping")
                     self.connect()
                     return True
-                except Exception:
-                    pass
-            return False
+                except exc.ConnectionLostError:
+                    raise
+                except Exception as connect_error:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {connect_error}")
+                    return False
+            try:
+                probe, probe_params = health_check_sql(self.dialect)
+                self._cursor.execute(probe, probe_params or None)
+                self._cursor.fetchone()
+                return True
+            except Exception:
+                self.log(logging.WARNING, "Firebird connection ping failed")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
+
+    def _reconnect(self) -> bool:
+        """Replace the connection, serialised and guarded.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection; the
+                caller must roll it back or abort it first.
+        """
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as reconnect_error:
+                self.log(logging.WARNING, f"Reconnection failed: {reconnect_error}")
+                return False
 
     def _get_cursor(self):
         if not self._is_connected or self._connection is None:
@@ -537,6 +625,13 @@ class FirebirdBackend(
 
     @property
     def transaction_manager(self) -> FirebirdTransactionManager:
+        """Get the Firebird transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so the next transaction starts from a clean one.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = FirebirdTransactionManager(self)
         return self._transaction_manager
 
     def __del__(self):
