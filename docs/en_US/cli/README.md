@@ -56,3 +56,26 @@ a type whose probe answers `False` exits 2 without running a query, and a name a
 type cannot use is also refused rather than ignored. The complete list of the
 twenty-nine introspect types, their flags and their capability probes is in
 [Command Line Introspection](../introspection/README.md#command-line-introspection).
+
+## Table lifecycle suggestions
+
+The shared `partition` CLI group (`status`, `list`, `plan`, `apply`) is registered only by
+backends that supply an adapter for it; this backend's CLI does not, so `partition` is not
+one of the commands above. The CREATE / DROP TABLE plans are reached from Python:
+
+```python
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.suggestion import DropTableRequest
+
+answer = dialect.suggest_drop_table(DropTableRequest(table=Table(dialect, "events")))
+```
+
+On backends with the group, the equivalent commands are `partition plan --table T --op
+build`, `partition apply --table T --op build --yes`, `partition plan --table T --op
+table_drop` and `partition apply --table T --op table_drop --yes`, plus `partition status`.
+Their exit codes are 0 for a valued answer, 1 for a refusal, 2 for no action, 3 for a
+structurally absent operation, 4 for a usage error and 5 for an execution failure.
+
+`partition_cli_regression.ps1` in the package's `examples/` directory prints those
+commands with the structural-absence annotation and the documented exit codes. The plan
+fields are documented in [DDL](../ddl/README.md#table-lifecycle-suggestion-plans).
