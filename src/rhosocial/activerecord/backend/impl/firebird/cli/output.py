@@ -67,14 +67,6 @@ def render_csv(expr: List[Dict[str, Any]]) -> str:
 #: every member, is what keeps "offered" and "producible" from drifting apart.
 OUTPUT_CHOICES = ["table", "json", "csv", "tsv"]
 
-#: The narrower set ``info`` offers.
-#:
-#: ``info`` prints one object's facts, a shape the plain-text provider lays out
-#: better than a record table; offering csv and tsv there would advertise two
-#: renderings of a single row. The name says which surface it belongs to, so
-#: the two lists are not one name answering two questions.
-INFO_OUTPUT_CHOICES = ["table", "json"]
-
 
 #: Whether the optional ``rich`` dependency can provide the table renderer.
 #:

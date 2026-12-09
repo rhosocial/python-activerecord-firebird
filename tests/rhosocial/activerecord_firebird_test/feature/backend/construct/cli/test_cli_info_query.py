@@ -1,11 +1,10 @@
 # tests/rhosocial/activerecord_firebird_test/feature/backend/construct/cli/test_cli_info_query.py
-"""Offline black-box tests for the ``firebird info`` and ``firebird query``
-CLI subcommands.
+"""Offline black-box tests for the ``firebird query`` CLI subcommand.
 
-``info`` runs against a simulated dialect (or a fake backend when
-``--database`` is given); ``query`` runs against a fake backend returning a
-fixed QueryResult. Output formats, exit codes and connection-argument
-resolution are asserted through capsys.
+``query`` runs against a fake backend returning a fixed QueryResult. Output
+formats, exit codes and connection-argument resolution are asserted through
+capsys. The ``info`` half moved to ``test_info_command.py`` when ``info``
+became an adapter over the shared backend info command.
 
 Content assertions belong to the no-rich run: without ``rich`` the default
 ``table`` format is JSON, and that is the deliverable these tests describe.
@@ -23,10 +22,7 @@ import pytest
 from support.rich_env import no_rich
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
-from rhosocial.activerecord.backend.impl.firebird import backend as firebird_backend_mod
-from rhosocial.activerecord.backend.impl.firebird.cli import info as info_mod
 from rhosocial.activerecord.backend.impl.firebird.cli import query as query_mod
-from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.result import QueryResult
 
 
@@ -42,28 +38,6 @@ def clean_fb_env(monkeypatch):
     for name in ("FIREBIRD_HOST", "FIREBIRD_PORT", "FIREBIRD_DATABASE",
                  "FIREBIRD_USER", "FIREBIRD_PASSWORD", "FIREBIRD_ROLE"):
         monkeypatch.delenv(name, raising=False)
-
-
-class FakeInfoBackend:
-    last_instance = None
-
-    def __init__(self, connection_config=None):
-        self.connection_config = connection_config
-        self.dialect = FirebirdDialect((5, 0, 0))
-        self.disconnect_calls = 0
-        FakeInfoBackend.last_instance = self
-
-    def connect(self):
-        pass
-
-    def introspect_and_adapt(self):
-        pass
-
-    def get_server_version(self):
-        return (5, 0, 2)
-
-    def disconnect(self):
-        self.disconnect_calls += 1
 
 
 def install_query_fake(monkeypatch, result="DEFAULT", connect_exc=None, execute_exc=None):
@@ -102,157 +76,6 @@ def install_query_fake(monkeypatch, result="DEFAULT", connect_exc=None, execute_
     return created
 
 
-class TestInfoParserContract:
-    def test_defaults(self):
-        args = parse_args(info_mod, ["info"])
-        assert args.command == "info"
-        assert args.output == "table"
-        assert args.verbose == 0
-        assert args.version is None
-        assert args.database is None
-        assert args.host == "localhost"
-
-    def test_connection_arguments_optional(self):
-        args = parse_args(info_mod, [
-            "info", "--host", "h", "--port", "3054", "--database", "/d.fdb",
-            "--user", "u", "--password", "p", "--role", "r",
-        ])
-        assert args.host == "h"
-        assert args.port == 3054
-        assert args.database == "/d.fdb"
-        assert args.user == "u"
-        assert args.password == "p"
-        assert args.role == "r"
-
-    def test_output_limited_to_table_and_json(self):
-        for fmt in ("table", "json"):
-            assert parse_args(info_mod, ["info", "-o", fmt]).output == fmt
-        with pytest.raises(SystemExit) as excinfo:
-            parse_args(info_mod, ["info", "-o", "csv"])
-        assert excinfo.value.code == 2
-
-    def test_verbose_counts(self):
-        assert parse_args(info_mod, ["info"]).verbose == 0
-        assert parse_args(info_mod, ["info", "-v"]).verbose == 1
-        assert parse_args(info_mod, ["info", "-vv"]).verbose == 2
-
-
-class TestInfoHandle:
-    # The two explicit-``-o json`` reports run in both environments: asking
-    # for JSON is what makes them independent of the optional renderer. The
-    # ones that read the default format's content are the no-rich half.
-    @no_rich
-    def test_default_run_reports_simulated_4_0(self, capsys):
-        args = parse_args(info_mod, ["info"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["database"]["type"] == "firebird"
-        assert payload["database"]["version"] == "4.0.0"
-        assert payload["database"]["version_tuple"] == [4, 0, 0]
-        assert payload["database"]["connected"] is False
-        assert "Firebird-specific" in payload["protocols"]
-
-    @no_rich
-    def test_version_override(self, capsys):
-        args = parse_args(info_mod, ["info", "--version", "3.0.7"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["database"]["version"] == "3.0.7"
-        assert payload["database"]["version_tuple"] == [3, 0, 7]
-
-    @no_rich
-    def test_verbose_json_includes_method_details(self, capsys):
-        args = parse_args(info_mod, ["info", "-vv"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        firebird_protocols = payload["capabilities"]["Firebird-specific"]
-        assert firebird_protocols
-        for stats in firebird_protocols.values():
-            assert set(stats) == {
-                "supported", "total", "percentage", "origin", "methods", "method_origins",
-            }
-            assert stats["origin"] == "proprietary"
-
-    def test_report_has_capabilities_server_and_suggestions(self, capsys):
-        args = parse_args(info_mod, ["info", "-o", "json"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        assert set(payload) == {
-            "database", "server", "features", "capabilities", "suggestions",
-            "protocols", "capability_surface",
-        }
-        assert payload["server"]["connected"] is False
-        assert payload["server"]["variables"] == {}
-        assert payload["protocols"] == payload["capabilities"]
-        assert payload["suggestions"]
-        origins = {
-            entry["origin"]
-            for group in payload["capabilities"].values()
-            for entry in group.values()
-        }
-        assert origins <= {"reuse", "override", "proprietary"}
-
-    def test_report_carries_capability_surface(self, capsys):
-        args = parse_args(info_mod, ["info", "-o", "json"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        surface = payload["capability_surface"]
-        assert surface["target"] == "firebird"
-        assert surface["dialect_class"] == "FirebirdDialect"
-        assert surface["totals"]["groups"] == len(surface["groups"])
-        assert surface["specific_groups"]
-        # A refusal is reported in the domain it refuses, not in a group of its own.
-        assert "firebird:unsupported" not in surface["groups"]
-        for group in surface["specific_groups"]:
-            assert surface["groups"][group]["members"] > 0
-
-    def test_vv_json_carries_the_member_detail(self, capsys):
-        """``-vv`` asks ``describe_dialect`` for the diagnostic view."""
-        args = parse_args(info_mod, ["info", "-o", "json", "-vv"])
-        info_mod.handle(args)
-        surface = json.loads(capsys.readouterr().out)["capability_surface"]
-        detailed = [
-            group for group in surface["groups"].values() if group.get("member_detail")
-        ]
-        assert detailed, "info -vv did not ask for member detail"
-        detail = detailed[0]["member_detail"]
-        assert detail
-        assert set(next(iter(detail.values()))) == {
-            "role", "value", "support", "provider", "signature", "error",
-        }
-
-    def test_default_json_is_a_summary_without_member_detail(self, capsys):
-        """The default payload stays small; the detail is a diagnostic view."""
-        args = parse_args(info_mod, ["info", "-o", "json"])
-        info_mod.handle(args)
-        surface = json.loads(capsys.readouterr().out)["capability_surface"]
-        assert not any(
-            "member_detail" in group for group in surface["groups"].values()
-        )
-
-    @no_rich
-    def test_connected_run_uses_backend_dialect(self, monkeypatch, capsys):
-        monkeypatch.setattr(firebird_backend_mod, "FirebirdBackend", FakeInfoBackend)
-        args = parse_args(info_mod, ["info", "--database", "/tmp/live.fdb"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["database"]["connected"] is True
-        assert payload["database"]["version"] == "5.0.2"
-        assert FakeInfoBackend.last_instance.disconnect_calls == 1
-
-    def test_connection_failure_falls_back_to_defaults(self, monkeypatch, capsys, caplog):
-        class RefusedBackend(FakeInfoBackend):
-            def connect(self):
-                raise ConnectionError("no listener")
-
-        monkeypatch.setattr(firebird_backend_mod, "FirebirdBackend", RefusedBackend)
-        args = parse_args(info_mod, ["info", "--database", "/tmp/live.fdb", "-o", "json"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["database"]["connected"] is False
-        assert payload["database"]["version"] == "4.0.0"
-
-
 @no_rich
 class TestOutputFallback:
     """Pin what the default format resolves to when rich is not installed.
@@ -263,62 +86,11 @@ class TestOutputFallback:
     the default format is exercised as it really is in that run.
     """
 
-    def test_info_without_rich_falls_back_to_json(self, capsys):
-        args = parse_args(info_mod, ["info"])
-        info_mod.handle(args)
-        payload = json.loads(capsys.readouterr().out)
-        assert payload["database"]["type"] == "firebird"
-        assert payload["database"]["version"] == "4.0.0"
-
     def test_query_without_rich_falls_back_to_json(self, monkeypatch, capsys):
         install_query_fake(monkeypatch, QueryResult(data=[{"A": 1}], affected_rows=1))
         args = parse_args(query_mod, ["query", "SELECT A FROM T", "--database", "/tmp/q.fdb"])
         query_mod.handle(args)
         assert json.loads(capsys.readouterr().out) == [{"A": 1}]
-
-
-class TestInfoHelpers:
-    def test_parse_version_variants(self):
-        assert info_mod.parse_version("4") == (4, 0, 0)
-        assert info_mod.parse_version("3.1") == (3, 1, 0)
-        assert info_mod.parse_version("2.5.9") == (2, 5, 9)
-
-    def test_get_protocol_support_methods_filters_naming_patterns(self):
-        class Dummy:
-            def supports_alpha(self):
-                return True
-
-            def is_beta_available(self):
-                return True
-
-            def format_gamma(self):
-                return ""
-
-        methods = info_mod.get_protocol_support_methods(Dummy)
-        assert methods == ["is_beta_available", "supports_alpha"]
-
-    def test_check_protocol_support_parameters_are_bool(self):
-        from rhosocial.activerecord.backend.impl.firebird.protocols import (
-            FirebirdBlobSupport,
-            FirebirdWindowFunctionSupport,
-        )
-
-        dialect = FirebirdDialect((4, 0, 0))
-        blob = info_mod.check_protocol_support(dialect, FirebirdBlobSupport)
-        assert blob["supports_blob"] is True
-        assert blob["supports_blob_sub_type_binary"] is True
-        assert blob["supports_blob_sub_type_text"] is True
-        # Every switch takes no arguments, so every reported value is a bool.
-        assert all(isinstance(value, bool) for value in blob.values())
-
-        window = info_mod.check_protocol_support(dialect, FirebirdWindowFunctionSupport)
-        assert window["supports_window_functions"] is True
-
-    def test_calculate_protocol_stats_mixed_shapes(self):
-        stats = {"yes": True, "no": False, "multi": {"supported": 2, "total": 3}}
-        supported, total = info_mod._calculate_protocol_stats(stats)
-        assert supported == 3
-        assert total == 5
 
 
 class TestQueryBuilderContract:
