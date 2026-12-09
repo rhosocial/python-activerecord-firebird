@@ -54,12 +54,7 @@ from rhosocial.activerecord.backend.suggestion import (
     CreateTableRequest,
     DropTableProperty,
     DropTableRequest,
-    GeneratedKeyAction,
-    GeneratedKeyOrigin,
     GeneratedKeyRequest,
-    GeneratedKeySequencePlan,
-    GeneratedKeySuggestion,
-    GeneratedMechanism,
     IndexShape,
     PartitionProperty,
     PartitionRequest,
@@ -83,24 +78,6 @@ INSTRUCTIONS = """\
 No Firebird database is configured. Set FIREBIRD_DATABASE (and FIREBIRD_HOST,
 FIREBIRD_PORT, FIREBIRD_USER, FIREBIRD_PASSWORD) to run --apply, or omit
 --apply for the offline walkthrough."""
-
-
-class _NamedSequenceDialect(FirebirdDialect):
-    """A Firebird variant whose generated-key answer names its generator.
-
-    The stock dialect answers IDENTITY, which needs no prelude.  This variant
-    exists only to show the other shape -- a key backed by a standalone
-    generator -- because the plan orders that object *before* the table.
-    """
-
-    def suggest_generated_key(self, request) -> GeneratedKeySuggestion:
-        return GeneratedKeySuggestion(
-            mechanism=GeneratedMechanism.SEQUENCE,
-            origin=GeneratedKeyOrigin.NATIVE,
-            action=GeneratedKeyAction.NO_ACTION,
-            storage_type=request.default_type,
-            sequence=GeneratedKeySequencePlan(create=True, name="events_id_seq"),
-        )
 
 
 def _dialect() -> FirebirdDialect:
@@ -243,19 +220,6 @@ def _create_walkthrough(dialect) -> None:
         f"{dialect.defers_foreign_keys}; Firebird carries them on the "
         "CREATE TABLE statement, so no trailing CONSTRAINT step is planned"
     )
-
-    named = _NamedSequenceDialect()
-    named.version = (4, 0, 0)
-    named_answer = named.suggest_create_table(
-        CreateTableRequest(
-            table=Table(named, TABLE),
-            generated_key=GeneratedKeyRequest(default_type=IntegerType()),
-        )
-    )
-    _print_answer("create events (named generator variant)", named_answer)
-    _print_steps(named_answer)
-    _print_generated_key(named_answer)
-
 
 def _drop_walkthrough(dialect) -> None:
     """DROP is the reverse of CREATE: dependents, table, then sequences."""
