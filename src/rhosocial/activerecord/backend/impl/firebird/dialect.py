@@ -151,6 +151,7 @@ from .suggestion import (
     FirebirdPartitionTableDropSuggestionMixin,
     FirebirdCreateTableSuggestionMixin,
     FirebirdDropTableSuggestionMixin,
+    FirebirdAlterTableSuggestionMixin,
     FirebirdTableConstraintChangeSuggestionMixin,
     FirebirdTableIndexChangeSuggestionMixin,
 )
@@ -181,6 +182,7 @@ class FirebirdDialect(
     FirebirdPartitionRetentionSuggestionMixin,
     FirebirdCreateTableSuggestionMixin,
     FirebirdDropTableSuggestionMixin,
+    FirebirdAlterTableSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
     # The batch budget: the measured ``IN`` member-list ceiling, so a bulk
