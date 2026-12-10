@@ -24,6 +24,7 @@ from ....suggestion import (
     constraint_step_statements,
     create_index_statements,
     create_table_steps,
+    dialect_transactional_ddl,
     failure_policy,
     generated_key_object,
     has_plan_facts,
@@ -61,20 +62,20 @@ class FirebirdCreateTableSuggestionMixin:
             else:
                 reasons[name] = "the requested CREATE TABLE property was not supplied"
         reports = partition_property_reports(request.requested, honoured, reasons)
-        transactional = getattr(self, "supports_transactional_ddl", lambda: False)()
+        transactional = dialect_transactional_ddl(self)
         steps = ()
         layout = None
         generated_key = None
         if supported and has_plan_facts(request):
             layout = self.suggest_create_table_layout()
-            generated_key_request = getattr(request, "generated_key", None)
+            generated_key_request = request.generated_key
             if generated_key_request is not None and isinstance(
                 self, GeneratedKeySuggestionSupport
             ):
                 generated_key = self.suggest_generated_key(generated_key_request)
-            comments = getattr(request, "comments", None)
-            indexes = tuple(getattr(request, "indexes", ()) or ())
-            constraints = tuple(getattr(request, "constraints", ()) or ())
+            comments = request.comments
+            indexes = request.indexes
+            constraints = request.constraints
             foreign_keys = tuple(
                 constraint
                 for constraint in constraints
@@ -84,10 +85,7 @@ class FirebirdCreateTableSuggestionMixin:
                 inline_index=layout.inline_index,
                 inline_comment=layout.inline_comment,
                 index_count=len(indexes),
-                comment_count=(
-                    (1 if getattr(comments, "table", False) else 0)
-                    + len(getattr(comments, "columns", ()))
-                ),
+                comment_count=((1 if comments.table else 0) + len(comments.columns)),
                 foreign_key_count=(len(foreign_keys) if self.defers_foreign_keys else 0),
                 generated_key_object=generated_key_object(self, generated_key),
                 index_statements=create_index_statements(self, table, indexes),
@@ -113,7 +111,7 @@ class FirebirdCreateTableSuggestionMixin:
             advisories=chain_advisories(transactional, step_count),
             layout=layout,
             generated_key=generated_key,
-            partition=getattr(request, "partition", None),
+            partition=request.partition,
         )
 
     def _comment_statements(self, table, comments):
@@ -132,8 +130,8 @@ class FirebirdCreateTableSuggestionMixin:
         if comments is None:
             return ()
         statements = []
-        table_text = getattr(comments, "table_text", None)
-        if getattr(comments, "table", False) and table_text is not None:
+        table_text = comments.table_text
+        if comments.table and table_text is not None:
             statements.append(
                 FirebirdCommentOnStatement(
                     self, FirebirdCommentObjectType.TABLE, table.name, table_text
@@ -141,7 +139,7 @@ class FirebirdCreateTableSuggestionMixin:
             )
         for column, text in zip(
             getattr(comments, "columns", ()),
-            getattr(comments, "column_texts", ()),
+            comments.column_texts,
             strict=False,
         ):
             if text is not None:
