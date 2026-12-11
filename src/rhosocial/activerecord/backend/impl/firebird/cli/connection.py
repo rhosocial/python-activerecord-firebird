@@ -49,11 +49,14 @@ def add_connection_args(parser):
         default="auto",
         help="SSL mode (env: FIREBIRD_SSL, default: auto)",
     )
+    # The driver is synchronous-only. Keep the option parseable so existing
+    # invocations get the explicit runtime refusal, but do not advertise it
+    # as available in --help.
     parser.add_argument(
         "--async",
         action="store_true",
         dest="is_async",
-        help="Use asynchronous backend",
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--named-connection",
