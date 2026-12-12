@@ -200,14 +200,14 @@ class TestPlainForms:
     def test_add_column_plain(self, dialect):
         action = AddColumnAction(dialect, ColumnDefinition(dialect, "content", TextType(dialect)))
         sql, params = action.to_sql()
-        assert sql.startswith("ADD COLUMN")
+        assert sql.startswith("ADD ")
         assert "IF NOT EXISTS" not in sql
         assert params == ()
 
     def test_drop_column_plain(self, dialect):
         action = DropColumnAction(dialect, column_name="x")
         sql, params = action.to_sql()
-        assert sql.startswith("DROP COLUMN")
+        assert sql.startswith("DROP ")
         assert "IF EXISTS" not in sql
         assert params == ()
 

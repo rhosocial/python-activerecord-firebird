@@ -299,7 +299,7 @@ class TestRightObjectKindStillRenders:
         sql, _ = ddl_alter.AlterTableStatement(
             dialect, Table(dialect, "users"), ddl_alter.DropColumnAction(dialect, "age")
         ).to_sql()
-        assert sql == 'ALTER TABLE "USERS" DROP COLUMN "AGE"'
+        assert sql == 'ALTER TABLE "USERS" DROP "AGE"'
 
     def test_insert(self, dialect):
         sql, params = dml.InsertStatement(

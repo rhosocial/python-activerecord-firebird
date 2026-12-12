@@ -105,8 +105,8 @@ class FirebirdAlterTableModifierMixin:
         """Format ALTER TABLE ADD COLUMN for Firebird.
 
         Firebird <= 5.0.4 does not support ``ADD COLUMN IF NOT EXISTS``.
-        Guard the modifier and delegate the plain form to the base
-        implementation.
+        Guard the modifier and render the plain form without the ``COLUMN``
+        keyword, which Firebird's grammar does not accept.
         """
         # ``if_not_exists`` is AddColumnAction's declared field; the guard
         # reads it under its own name rather than probing for it.
@@ -119,14 +119,15 @@ class FirebirdAlterTableModifierMixin:
                 "EXECUTE STATEMENT with WHEN ANY DO BEGIN END. Firebird "
                 "6.0 (unreleased) will support it natively.",
             )
-        return super().format_add_column_action(expr)
+        column_sql, column_params = self.format_column_definition(expr.column)
+        return f"ADD {column_sql}", column_params
 
     def format_drop_column_action(self, expr: Any) -> Tuple[str, tuple]:
         """Format ALTER TABLE DROP COLUMN for Firebird.
 
         Firebird <= 5.0.4 does not support ``DROP COLUMN IF EXISTS``.
-        Guard the modifier and delegate the plain form to the base
-        implementation.
+        Guard the modifier and render the plain form without the ``COLUMN``
+        keyword.
         """
         # ``if_exists`` is DropColumnAction's declared field; the guard
         # reads it under its own name rather than probing for it.
@@ -137,7 +138,8 @@ class FirebirdAlterTableModifierMixin:
                 "Firebird <= 5.0.4 does not support IF EXISTS on "
                 "DROP COLUMN. Pre-check RDB$RELATION_FIELDS.",
             )
-        return super().format_drop_column_action(expr)
+        self.validate_drop_column(expr)
+        return f"DROP {self.format_identifier(expr.column_name)}", ()
 
     def format_drop_table_constraint_action(self, expr: Any) -> Tuple[str, tuple]:
         """Format ALTER TABLE DROP CONSTRAINT for Firebird.
