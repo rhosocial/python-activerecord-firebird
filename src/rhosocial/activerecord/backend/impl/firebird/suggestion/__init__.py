@@ -46,6 +46,7 @@ from .partition_table_drop_suggestion import FirebirdPartitionTableDropSuggestio
 from .create_table_suggestion import FirebirdCreateTableSuggestionMixin
 from .drop_table_suggestion import FirebirdDropTableSuggestionMixin
 from .alter_table_suggestion import FirebirdAlterTableSuggestionMixin
+from .table_reshape_suggestion import FirebirdTableReshapeSuggestionMixin
 from .substitute_type_suggestion import FirebirdSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import FirebirdTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import FirebirdTableIndexChangeSuggestionMixin
@@ -77,6 +78,7 @@ __all__ = [
     "FirebirdCreateTableSuggestionMixin",
     "FirebirdDropTableSuggestionMixin",
     "FirebirdAlterTableSuggestionMixin",
+    "FirebirdTableReshapeSuggestionMixin",
     "FirebirdSubstituteTypeSuggestionMixin",
     "FirebirdTableConstraintChangeSuggestionMixin",
     "FirebirdTableIndexChangeSuggestionMixin",
