@@ -1,5 +1,5 @@
 # tests/rhosocial/activerecord_firebird_test/feature/backend/construct/statements/test_alter_table_suggestion.py
-"""Firebird's ALTER TABLE answer carries a complete, executable statement chain.
+"""Firebird's per-operation ALTER TABLE answers carry executable chains.
 
 No server is required: every request is built from real expression declarations
 and answered by a real ``FirebirdDialect``, and the returned nodes render
@@ -10,7 +10,6 @@ refusals name the route the change needs instead.
 import pytest
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
-    AlterTableStatement,
     ColumnConstraint,
     ColumnDefaultConstraint,
     ColumnDefinition,
@@ -22,25 +21,35 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.suggestion import (
+    AlterAddColumnRequest,
+    AlterAddConstraintRequest,
+    AlterAddIndexRequest,
+    AlterCommentRequest,
+    AlterCreateSequenceRequest,
+    AlterDropColumnRequest,
+    AlterDropConstraintRequest,
+    AlterDropIndexRequest,
+    AlterDropSequenceRequest,
+    AlterModifyColumnRequest,
+    AlterPartitionRequest,
+    AlterRenameColumnRequest,
+    AlterRenameTableRequest,
+    AlterReorderColumnRequest,
     AlterStepRole,
-    AlterTableRequest,
+    AlterTableOperation,
+    AlterTableOptionsRequest,
     ChangePointFallback,
-    ColumnChangeShape,
     ColumnPosition,
     ColumnPositionKind,
-    CommentChangeShape,
     CommentTarget,
-    ConstraintChangeShape,
-    ConstraintKind,
-    IndexChangeShape,
     PartitionBuildRequest,
     PartitionSchemeChangeSuggestion,
     PartitionStrategy,
-    SequenceChangeShape,
     SuggestionAnswerStatus,
     SuggestionValueState,
-    TableObjectOperation,
-    TableOptionsChangeShape,
+    definitions,
+    protocols,
+    resolve_alter_suggestion,
 )
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
@@ -48,6 +57,20 @@ from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 EVENTS = "EVENTS"
 
 NO_DEFAULT = object()
+
+#: Facts an operation needs before its request is semantically complete.
+_REQUIRED = {
+    AlterTableOperation.DROP_COLUMN: {"name": "legacy"},
+    AlterTableOperation.RENAME_COLUMN: {"name": "legacy", "new_name": "current"},
+    AlterTableOperation.MODIFY_COLUMN: {"name": "amount"},
+    AlterTableOperation.REORDER_COLUMN: {"name": "amount"},
+    AlterTableOperation.DROP_INDEX: {"name": "ix_amount"},
+    AlterTableOperation.RENAME_INDEX: {"name": "ix_amount", "new_name": "ix_value"},
+    AlterTableOperation.RENAME_CONSTRAINT: {"name": "uq_amount", "new_name": "uq_value"},
+    AlterTableOperation.DROP_SEQUENCE: {"name": "amount_seq"},
+    AlterTableOperation.ALTER_SEQUENCE: {"name": "amount_seq"},
+    AlterTableOperation.RENAME_TABLE: {"new_name": "orders_v2"},
+}
 
 
 def _dialect():
@@ -78,11 +101,37 @@ def _sql(answer):
 def _assert_valued(answer):
     assert answer.status is SuggestionAnswerStatus.SATISFIED
     assert answer.state is SuggestionValueState.VALUED
-    assert answer.ordered
     assert answer.statements
     assert len(answer.statements) == len(answer.steps)
     assert all(step.statement is not None for step in answer.steps)
     assert answer.plan_or_none() == answer.statements
+
+
+def _camel(operation):
+    return "".join(part.capitalize() for part in operation.value.split("_"))
+
+
+def _request(operation):
+    request_class = vars(definitions)["Alter" + _camel(operation) + "Request"]
+    return request_class(**_REQUIRED.get(operation, {}))
+
+
+def test_every_operation_has_one_protocol_and_one_typed_answer():
+    """The dialect answers every ALTER decision point with its own value class."""
+    dialect = _dialect()
+    for operation in AlterTableOperation:
+        stem = "Alter" + _camel(operation)
+        protocol = vars(protocols)[stem + "SuggestionSupport"]
+        value_class = vars(definitions)[stem + "Suggestion"]
+        assert isinstance(dialect, protocol), protocol.__name__
+        request = _request(operation)
+        answer = resolve_alter_suggestion(dialect, request).answer
+        assert isinstance(answer, value_class), value_class.__name__
+        assert answer.reports_cover(request.requested)
+
+
+def test_the_dialect_has_no_family_wide_alter_method():
+    assert "suggest_alter_table" not in dir(FirebirdDialect)
 
 
 # ------------------------------------------------------------------- column type
@@ -90,18 +139,13 @@ def _assert_valued(answer):
 
 def test_type_change_emits_the_firebird_type_clause():
     dialect = _dialect()
-    request = AlterTableRequest(
+    request = AlterModifyColumnRequest(
         table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.ALTER,
-                old_declaration=_column(dialect, "code", IntegerType(dialect)),
-                new_declaration=_column(dialect, "code", VarCharType(dialect, length=20)),
-            ),
-        ),
+        name="code",
+        old_declaration=_column(dialect, "code", IntegerType(dialect)),
+        new_declaration=_column(dialect, "code", VarCharType(dialect, length=20)),
     )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_modify_column(request)
     _assert_valued(answer)
     assert _sql(answer) == [f'ALTER TABLE "{EVENTS}" ALTER COLUMN "CODE" TYPE VARCHAR(20)']
     assert answer.step_roles == (AlterStepRole.MODIFY_COLUMN,)
@@ -109,24 +153,19 @@ def test_type_change_emits_the_firebird_type_clause():
 
 
 def test_a_column_that_does_not_really_differ_is_refused():
-    """A MODIFY shape whose declarations agree has no executable property."""
+    """A MODIFY request whose declarations agree has no executable property."""
     dialect = _dialect()
     decl = _column(dialect, "code", IntegerType(dialect))
-    request = AlterTableRequest(
+    request = AlterModifyColumnRequest(
         table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.ALTER,
-                old_declaration=decl,
-                new_declaration=decl,
-            ),
-        ),
+        name="code",
+        old_declaration=decl,
+        new_declaration=decl,
     )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_modify_column(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+    assert answer.fallbacks == (ChangePointFallback.MIGRATION,)
     assert "column code" in answer.reason
 
 
@@ -142,18 +181,13 @@ def test_a_column_that_does_not_really_differ_is_refused():
 )
 def test_nullability_change_emits_set_or_drop_not_null(old_kwargs, new_kwargs, expected):
     dialect = _dialect()
-    request = AlterTableRequest(
+    request = AlterModifyColumnRequest(
         table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.ALTER,
-                old_declaration=_column(dialect, "code", IntegerType(dialect), **old_kwargs),
-                new_declaration=_column(dialect, "code", IntegerType(dialect), **new_kwargs),
-            ),
-        ),
+        name="code",
+        old_declaration=_column(dialect, "code", IntegerType(dialect), **old_kwargs),
+        new_declaration=_column(dialect, "code", IntegerType(dialect), **new_kwargs),
     )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_modify_column(request)
     _assert_valued(answer)
     assert _sql(answer) == [f'ALTER TABLE "{EVENTS}" ALTER COLUMN "CODE" {expected}']
 
@@ -161,18 +195,13 @@ def test_nullability_change_emits_set_or_drop_not_null(old_kwargs, new_kwargs, e
 def test_nullability_does_not_change_when_only_the_default_does():
     """The chain carries one statement, not a spurious nullability clause."""
     dialect = _dialect()
-    request = AlterTableRequest(
+    request = AlterModifyColumnRequest(
         table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.ALTER,
-                old_declaration=_column(dialect, "code", IntegerType(dialect), default="x"),
-                new_declaration=_column(dialect, "code", IntegerType(dialect), default="y"),
-            ),
-        ),
+        name="code",
+        old_declaration=_column(dialect, "code", IntegerType(dialect), default="x"),
+        new_declaration=_column(dialect, "code", IntegerType(dialect), default="y"),
     )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_modify_column(request)
     _assert_valued(answer)
     assert _sql(answer) == [f'ALTER TABLE "{EVENTS}" ALTER COLUMN "CODE" SET DEFAULT \'y\'']
 
@@ -192,38 +221,26 @@ def test_default_add_change_and_drop_emit_their_own_clause(old_default, new_defa
     dialect = _dialect()
     old_kwargs = {} if old_default is NO_DEFAULT else {"default": old_default}
     new_kwargs = {} if new_default is NO_DEFAULT else {"default": new_default}
-    request = AlterTableRequest(
+    request = AlterModifyColumnRequest(
         table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.ALTER,
-                old_declaration=_column(dialect, "code", IntegerType(dialect), **old_kwargs),
-                new_declaration=_column(dialect, "code", IntegerType(dialect), **new_kwargs),
-            ),
-        ),
+        name="code",
+        old_declaration=_column(dialect, "code", IntegerType(dialect), **old_kwargs),
+        new_declaration=_column(dialect, "code", IntegerType(dialect), **new_kwargs),
     )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_modify_column(request)
     _assert_valued(answer)
     assert _sql(answer) == [f'ALTER TABLE "{EVENTS}" ALTER COLUMN "CODE" {expected}']
 
 
 def test_an_equal_default_is_not_emitted():
     dialect = _dialect()
-    request = AlterTableRequest(
+    request = AlterModifyColumnRequest(
         table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.ALTER,
-                old_declaration=_column(dialect, "code", IntegerType(dialect), default="x"),
-                new_declaration=_column(
-                    dialect, "code", VarCharType(dialect, length=10), default="x"
-                ),
-            ),
-        ),
+        name="code",
+        old_declaration=_column(dialect, "code", IntegerType(dialect), default="x"),
+        new_declaration=_column(dialect, "code", VarCharType(dialect, length=10), default="x"),
     )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_modify_column(request)
     _assert_valued(answer)
     assert _sql(answer) == [f'ALTER TABLE "{EVENTS}" ALTER COLUMN "CODE" TYPE VARCHAR(10)']
 
@@ -233,43 +250,34 @@ def test_an_equal_default_is_not_emitted():
 
 def test_add_drop_and_rename_columns_carry_alter_table_statements():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        columns=(
-            ColumnChangeShape("legacy", TableObjectOperation.DROP),
-            ColumnChangeShape("old_name", TableObjectOperation.RENAME, new_name="name"),
-            ColumnChangeShape(
-                "added",
-                TableObjectOperation.CREATE,
-                new_declaration=_column(dialect, "added", IntegerType(dialect)),
-            ),
-        ),
+    table = _table(dialect)
+    dropped = dialect.suggest_alter_drop_column(AlterDropColumnRequest(table=table, name="legacy"))
+    renamed = dialect.suggest_alter_rename_column(
+        AlterRenameColumnRequest(table=table, name="old_name", new_name="name")
     )
-    answer = dialect.suggest_alter_table(request)
-    _assert_valued(answer)
-    assert _sql(answer) == [
-        f'ALTER TABLE "{EVENTS}" DROP "LEGACY"',
-        f'ALTER TABLE "{EVENTS}" ALTER COLUMN "OLD_NAME" TO "NAME"',
-        f'ALTER TABLE "{EVENTS}" ADD "ADDED" INTEGER',
-    ]
-    assert answer.step_roles == (
-        AlterStepRole.DROP_COLUMN,
-        AlterStepRole.RENAME_COLUMN,
-        AlterStepRole.ADD_COLUMN,
+    added = dialect.suggest_alter_add_column(
+        AlterAddColumnRequest(
+            table=table,
+            declaration=_column(dialect, "added", IntegerType(dialect)),
+        )
     )
+    for answer in (dropped, renamed, added):
+        _assert_valued(answer)
+    assert _sql(dropped) == [f'ALTER TABLE "{EVENTS}" DROP "LEGACY"']
+    assert _sql(renamed) == [f'ALTER TABLE "{EVENTS}" ALTER COLUMN "OLD_NAME" TO "NAME"']
+    assert _sql(added) == [f'ALTER TABLE "{EVENTS}" ADD "ADDED" INTEGER']
+    assert dropped.step_roles == (AlterStepRole.DROP_COLUMN,)
+    assert renamed.step_roles == (AlterStepRole.RENAME_COLUMN,)
+    assert added.step_roles == (AlterStepRole.ADD_COLUMN,)
 
 
 def test_add_column_without_a_declaration_is_refused():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        columns=(ColumnChangeShape("added", TableObjectOperation.CREATE),),
-    )
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_add_column(AlterAddColumnRequest(table=_table(dialect)))
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.SUPPLY_DECLARATION,)
-    assert "no expression payload" in answer.reason
+    assert answer.fallbacks == (ChangePointFallback.SUPPLY_DECLARATION,)
+    assert "supply the missing declaration" in answer.reason
 
 
 # ------------------------------------------------------------------------ indexes
@@ -277,25 +285,18 @@ def test_add_column_without_a_declaration_is_refused():
 
 def test_index_drop_and_create_are_standalone_firebird_statements():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        indexes=(
-            IndexChangeShape("idx_old", TableObjectOperation.DROP),
-            IndexChangeShape(
-                "idx_code",
-                TableObjectOperation.CREATE,
-                declaration=IndexDefinition(dialect, name="idx_code", columns=["code"]),
-            ),
-        ),
+    table = _table(dialect)
+    dropped = dialect.suggest_alter_drop_index(AlterDropIndexRequest(table=table, name="idx_old"))
+    created = dialect.suggest_alter_add_index(
+        AlterAddIndexRequest(
+            table=table,
+            declaration=IndexDefinition(dialect, name="idx_code", columns=["code"]),
+        )
     )
-    answer = dialect.suggest_alter_table(request)
-    _assert_valued(answer)
-    assert _sql(answer) == [
-        'DROP INDEX "IDX_OLD"',
-        'CREATE INDEX "IDX_CODE" ON "EVENTS" ("CODE")',
-    ]
-    # Firebird never wraps an index in ALTER TABLE ADD/DROP INDEX.
-    assert all(not isinstance(statement, AlterTableStatement) for statement in answer.statements)
+    for answer in (dropped, created):
+        _assert_valued(answer)
+    assert _sql(dropped) == ['DROP INDEX "IDX_OLD"']
+    assert _sql(created) == ['CREATE INDEX "IDX_CODE" ON "EVENTS" ("CODE")']
 
 
 # -------------------------------------------------------------------- constraints
@@ -303,46 +304,25 @@ def test_index_drop_and_create_are_standalone_firebird_statements():
 
 def test_constraint_drop_and_add_render_alter_table_clauses():
     dialect = _dialect()
+    table = _table(dialect)
     old = TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["code"]), name="uq_code")
-    request = AlterTableRequest(
-        table=_table(dialect),
-        constraints=(
-            ConstraintChangeShape(
-                ConstraintKind.UNIQUE,
-                TableObjectOperation.DROP,
-                name="uq_code",
-                old_declaration=old,
-            ),
-            ConstraintChangeShape(
-                ConstraintKind.UNIQUE,
-                TableObjectOperation.CREATE,
-                name="uq_code",
-                columns=("code",),
-                declaration=old,
-            ),
-        ),
+    dropped = dialect.suggest_alter_drop_constraint(
+        AlterDropConstraintRequest(table=table, name="uq_code", old_declaration=old)
     )
-    answer = dialect.suggest_alter_table(request)
-    _assert_valued(answer)
-    assert _sql(answer) == [
-        f'ALTER TABLE "{EVENTS}" DROP CONSTRAINT "UQ_CODE"',
-        f'ALTER TABLE "{EVENTS}" ADD CONSTRAINT "UQ_CODE" UNIQUE ("CODE")',
-    ]
+    added = dialect.suggest_alter_add_constraint(
+        AlterAddConstraintRequest(table=table, declaration=old)
+    )
+    for answer in (dropped, added):
+        _assert_valued(answer)
+    assert _sql(dropped) == [f'ALTER TABLE "{EVENTS}" DROP CONSTRAINT "UQ_CODE"']
+    assert _sql(added) == [f'ALTER TABLE "{EVENTS}" ADD CONSTRAINT "UQ_CODE" UNIQUE ("CODE")']
 
 
 def test_constraint_drop_by_name_needs_no_old_declaration():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        constraints=(
-            ConstraintChangeShape(
-                ConstraintKind.UNIQUE,
-                TableObjectOperation.DROP,
-                name="uq_code",
-            ),
-        ),
+    answer = dialect.suggest_alter_drop_constraint(
+        AlterDropConstraintRequest(table=_table(dialect), name="uq_code")
     )
-    answer = dialect.suggest_alter_table(request)
     _assert_valued(answer)
     assert _sql(answer) == [f'ALTER TABLE "{EVENTS}" DROP CONSTRAINT "UQ_CODE"']
 
@@ -350,14 +330,12 @@ def test_constraint_drop_by_name_needs_no_old_declaration():
 def test_constraint_drop_without_an_address_is_refused():
     """Firebird cannot spell a kind address, so an unnamed drop is refused."""
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        constraints=(ConstraintChangeShape(ConstraintKind.UNIQUE, TableObjectOperation.DROP),),
+    answer = dialect.suggest_alter_drop_constraint(
+        AlterDropConstraintRequest(table=_table(dialect))
     )
-    answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.SUPPLY_FIELD,)
+    assert answer.fallbacks == (ChangePointFallback.SUPPLY_FIELD,)
     assert "must be named" in answer.reason
 
 
@@ -366,46 +344,35 @@ def test_constraint_drop_without_an_address_is_refused():
 
 def test_comments_are_carried_as_firebird_comment_on_statements():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        comments=(
-            CommentChangeShape(CommentTarget.TABLE, TableObjectOperation.ALTER, new_text="demo"),
-            CommentChangeShape(
-                CommentTarget.COLUMN,
-                TableObjectOperation.ALTER,
-                column="code",
-                clear=True,
-            ),
-        ),
+    table = _table(dialect)
+    table_answer = dialect.suggest_alter_comment(
+        AlterCommentRequest(table=table, target=CommentTarget.TABLE, new_text="demo")
     )
-    answer = dialect.suggest_alter_table(request)
-    _assert_valued(answer)
-    assert _sql(answer) == [
-        "COMMENT ON TABLE \"EVENTS\" IS 'demo'",
-        'COMMENT ON COLUMN "EVENTS"."CODE" IS NULL',
-    ]
+    column_answer = dialect.suggest_alter_comment(
+        AlterCommentRequest(
+            table=table,
+            target=CommentTarget.COLUMN,
+            column="code",
+            clear=True,
+        )
+    )
+    _assert_valued(table_answer)
+    _assert_valued(column_answer)
+    assert _sql(table_answer) == ["COMMENT ON TABLE \"EVENTS\" IS 'demo'"]
+    assert _sql(column_answer) == ['COMMENT ON COLUMN "EVENTS"."CODE" IS NULL']
 
 
 # --------------------------------------------------------------------- sequences
 
 
-def test_sequence_create_and_drop_are_ordered_around_the_chain():
+def test_sequence_create_and_drop_are_standalone_generator_statements():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        columns=(ColumnChangeShape("legacy", TableObjectOperation.DROP),),
-        sequences=(
-            SequenceChangeShape(TableObjectOperation.CREATE, name="gen_code"),
-            SequenceChangeShape(TableObjectOperation.DROP, name="gen_old"),
-        ),
-    )
-    answer = dialect.suggest_alter_table(request)
-    _assert_valued(answer)
-    assert _sql(answer) == [
-        'CREATE SEQUENCE "GEN_CODE"',
-        f'ALTER TABLE "{EVENTS}" DROP "LEGACY"',
-        'DROP SEQUENCE "GEN_OLD"',
-    ]
+    created = dialect.suggest_alter_create_sequence(AlterCreateSequenceRequest(name="gen_code"))
+    dropped = dialect.suggest_alter_drop_sequence(AlterDropSequenceRequest(name="gen_old"))
+    _assert_valued(created)
+    _assert_valued(dropped)
+    assert _sql(created) == ['CREATE SEQUENCE "GEN_CODE"']
+    assert _sql(dropped) == ['DROP SEQUENCE "GEN_OLD"']
 
 
 # --------------------------------------------------------------------- refusals
@@ -414,70 +381,63 @@ def test_sequence_create_and_drop_are_ordered_around_the_chain():
 def test_reorder_is_refused_with_the_position_route():
     dialect = _dialect()
     position = ColumnPosition(ColumnPositionKind.FIRST)
-    request = AlterTableRequest(
-        table=_table(dialect),
-        columns=(
-            ColumnChangeShape(
-                "code",
-                TableObjectOperation.REORDER,
-                position=position,
-            ),
-        ),
+    answer = dialect.suggest_alter_reorder_column(
+        AlterReorderColumnRequest(table=_table(dialect), name="code", position=position)
     )
-    answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+    assert answer.fallbacks == (ChangePointFallback.MIGRATION,)
     assert "POSITION" in answer.reason
 
 
 def test_table_rename_is_refused_because_firebird_has_no_rename_to():
     dialect = _dialect()
-    request = AlterTableRequest(table=_table(dialect), rename="events_v2")
-    answer = dialect.suggest_alter_table(request)
+    answer = dialect.suggest_alter_rename_table(
+        AlterRenameTableRequest(table=_table(dialect), new_name="events_v2")
+    )
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+    assert answer.fallbacks == (ChangePointFallback.MIGRATION,)
     assert "RENAME TO" in answer.reason
     assert dialect.supports_rename_table() is False
 
 
 def test_table_options_are_refused_without_an_expression():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        table_options=TableOptionsChangeShape(changed=("engine",)),
+    answer = dialect.suggest_alter_table_options(
+        AlterTableOptionsRequest(table=_table(dialect), new=object())
     )
-    answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.OTHER_CLAUSE,)
+    assert answer.fallbacks == (ChangePointFallback.OTHER_CLAUSE,)
     assert "table options" in answer.reason
 
 
 def test_partition_is_refused():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=_table(dialect),
-        partition=PartitionBuildRequest(PartitionStrategy.RANGE),
+    answer = dialect.suggest_alter_partition(
+        AlterPartitionRequest(
+            table=_table(dialect),
+            change=PartitionBuildRequest(PartitionStrategy.RANGE),
+        )
     )
-    answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+    assert answer.fallbacks == (ChangePointFallback.MIGRATION,)
     assert "partitioning" in answer.reason
 
 
 def test_a_request_without_a_table_reference_is_refused():
     dialect = _dialect()
-    request = AlterTableRequest(
-        table=None,  # type: ignore[arg-type]
-        columns=(ColumnChangeShape("code", TableObjectOperation.CREATE),),
+    answer = dialect.suggest_alter_add_column(
+        AlterAddColumnRequest(
+            table=None,  # type: ignore[arg-type]
+            declaration=_column(dialect, "code", IntegerType(dialect)),
+        )
     )
-    answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED
     assert answer.state is SuggestionValueState.ABSENT
-    assert answer.alternatives == (ChangePointFallback.SUPPLY_DECLARATION,)
+    assert answer.fallbacks == (ChangePointFallback.SUPPLY_DECLARATION,)
 
 
 def test_the_partition_change_point_remains_unsupported():

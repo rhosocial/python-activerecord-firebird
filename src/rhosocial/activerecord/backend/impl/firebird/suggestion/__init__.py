@@ -45,7 +45,16 @@ from .partition_split_suggestion import FirebirdPartitionSplitSuggestionMixin
 from .partition_table_drop_suggestion import FirebirdPartitionTableDropSuggestionMixin
 from .create_table_suggestion import FirebirdCreateTableSuggestionMixin
 from .drop_table_suggestion import FirebirdDropTableSuggestionMixin
-from .alter_table_suggestion import FirebirdAlterTableSuggestionMixin
+from .alter_table_suggestion import (
+    FirebirdAlterColumnSuggestionMixin,
+    FirebirdAlterCommentSuggestionMixin,
+    FirebirdAlterConstraintSuggestionMixin,
+    FirebirdAlterIndexSuggestionMixin,
+    FirebirdAlterPartitionSuggestionMixin,
+    FirebirdAlterRenameTableSuggestionMixin,
+    FirebirdAlterSequenceSuggestionMixin,
+    FirebirdAlterTableOptionsSuggestionMixin,
+)
 from .table_reshape_suggestion import FirebirdTableReshapeSuggestionMixin
 from .substitute_type_suggestion import FirebirdSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import FirebirdTableConstraintChangeSuggestionMixin
@@ -77,7 +86,14 @@ __all__ = [
     "FirebirdPartitionTableDropSuggestionMixin",
     "FirebirdCreateTableSuggestionMixin",
     "FirebirdDropTableSuggestionMixin",
-    "FirebirdAlterTableSuggestionMixin",
+    "FirebirdAlterColumnSuggestionMixin",
+    "FirebirdAlterIndexSuggestionMixin",
+    "FirebirdAlterConstraintSuggestionMixin",
+    "FirebirdAlterCommentSuggestionMixin",
+    "FirebirdAlterSequenceSuggestionMixin",
+    "FirebirdAlterPartitionSuggestionMixin",
+    "FirebirdAlterTableOptionsSuggestionMixin",
+    "FirebirdAlterRenameTableSuggestionMixin",
     "FirebirdTableReshapeSuggestionMixin",
     "FirebirdSubstituteTypeSuggestionMixin",
     "FirebirdTableConstraintChangeSuggestionMixin",
