@@ -4,29 +4,34 @@
 Firebird has no ``ALTER TABLE ... RENAME TO``: a table cannot be renamed in
 place.  A shadow reshape therefore cannot finish -- the staging table can never
 be published under the target name -- so the swap is refused explicitly for
-both a replace and a new-name target.  The reshape routes that depend on a
-swap are refused with the route that can carry the change instead.
+both a replace and a new-name target.  A plain same-name reshape is answered
+natively instead: Firebird can ``ADD``, ``ALTER COLUMN ... TYPE`` and (since 4.0)
+rename a column in place, so the mapping and the target declaration are enough
+to plan an in-place chain that keeps the table's identity and rows.
 
-Firebird also cannot spell a complete structural rewrite from the facts a
-reshape request carries: the request supplies the target declaration but no
-old declaration to diff, and there is no in-place primitive that preserves the
-table's identity and rows together.  The native route is therefore refused
-rather than faked.  Rows themselves can still move: ``INSERT ... SELECT`` is
-supported and batched by the ActiveRecord layer from a chunk key and a batch
-size, which the copy answer supplies even when the surrounding reshape is
-refused.  A split or merge needs new target names, which Firebird cannot make
-visible without a rename, so it is refused as well.
+Rows themselves can still move: ``INSERT ... SELECT`` is supported and batched
+by the ActiveRecord layer from a chunk key and a batch size, which the copy
+answer supplies even when the surrounding reshape is refused.  A split or merge
+needs new target names, which Firebird cannot make visible without a rename, so
+it is refused.
 """
 
 from __future__ import annotations
 
 from ....expression.objects import Table
+from ....expression.statements import (
+    AddColumnAction,
+    AlterTableStatement,
+    CreateTableStatement,
+    RenameColumnAction,
+)
 from ....suggestion import (
     ChangePointFallback,
     DataCopyRequest,
     DataCopyRoute,
     DataCopySuggestion,
     IdentityPolicy,
+    NativeRebuildPlan,
     ReshapeMode,
     ReshapeRoute,
     ReshapeStrategy,
@@ -177,12 +182,91 @@ class FirebirdTableReshapeSuggestionMixin:
                 ),
             )
 
+        declaration = (
+            request.target_declarations[0] if request.target_declarations else None
+        )
+        if request.strategy in (
+            ReshapeStrategy.AUTO,
+            ReshapeStrategy.NATIVE,
+        ) and isinstance(declaration, CreateTableStatement):
+            source = request.sources[0]
+            mapping = request.column_mappings[0] if request.column_mappings else ()
+            columns = {column.name: column for column in declaration.columns}
+            actions = []
+            mapped_targets = set()
+            for source_name, target_name in mapping:
+                mapped_targets.add(target_name)
+                if source_name != target_name:
+                    if not self.supports_rename_column():
+                        reason = (
+                            "this Firebird version cannot rename a column, and the "
+                            "shadow route cannot finish without a table rename either"
+                        )
+                        return TableReshapeSuggestion(
+                            status=SuggestionAnswerStatus.REFUSED,
+                            state=SuggestionValueState.ABSENT,
+                            mode=request.mode,
+                            route=ReshapeRoute.NATIVE,
+                            reason=reason,
+                            alternatives=(
+                                ChangePointFallback.REBUILD,
+                                ChangePointFallback.MIGRATION,
+                            ),
+                            property_reports=suggestion_property_reports(
+                                requested, (), {name: reason for name in requested}
+                            ),
+                        )
+                    actions.append(
+                        AlterTableStatement(
+                            self,
+                            source,
+                            RenameColumnAction(self, source_name, target_name),
+                        )
+                    )
+            for name, column in columns.items():
+                if name not in mapped_targets:
+                    actions.append(
+                        AlterTableStatement(self, source, AddColumnAction(self, column))
+                    )
+            if actions:
+                native = NativeRebuildPlan(
+                    statements=tuple(actions),
+                    atomic=False,
+                    online=False,
+                    locks="exclusive DDL lock on the table",
+                    space="one rewritten record set per altered column",
+                    rollback_statements=(),
+                    reason=(
+                        "each ALTER is applied in place; Firebird has no "
+                        "transactional DDL, so there is no inverse chain"
+                    ),
+                )
+                return TableReshapeSuggestion(
+                    status=SuggestionAnswerStatus.SATISFIED,
+                    state=SuggestionValueState.VALUED,
+                    mode=request.mode,
+                    route=ReshapeRoute.NATIVE,
+                    native=native,
+                    statements=tuple(actions),
+                    requires_quiesce=True,
+                    requires_data=False,
+                    property_reports=suggestion_property_reports(
+                        requested,
+                        ("route", "native"),
+                        {
+                            "swap": "an in-place chain needs no swap",
+                            "copy": "the rows stay in the table",
+                            "identity": "the table keeps its identity",
+                            "dependents": "dependent objects are not rebuilt",
+                            "validation": "the backend supplies no validation statement",
+                        },
+                    ),
+                )
+
         if request.strategy is ReshapeStrategy.NATIVE:
             reason = (
-                "Firebird cannot spell a complete structural rewrite from the facts "
-                "supplied: the request carries the target declaration but no old "
-                "declaration to diff, and no in-place clause preserves the table's "
-                "identity and rows together"
+                "the request carries no in-place action Firebird can spell: "
+                "supply the target declaration and the column mapping"
             )
             return TableReshapeSuggestion(
                 status=SuggestionAnswerStatus.REFUSED,
