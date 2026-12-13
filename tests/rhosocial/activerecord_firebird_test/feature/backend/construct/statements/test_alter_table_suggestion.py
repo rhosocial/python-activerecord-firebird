@@ -33,7 +33,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ConstraintChangeShape,
     ConstraintKind,
     IndexChangeShape,
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionSchemeChangeSuggestion,
     PartitionStrategy,
     SequenceChangeShape,
@@ -42,6 +42,7 @@ from rhosocial.activerecord.backend.suggestion import (
     TableObjectOperation,
     TableOptionsChangeShape,
 )
+
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
 EVENTS = "EVENTS"
@@ -458,7 +459,7 @@ def test_partition_is_refused():
     dialect = _dialect()
     request = AlterTableRequest(
         table=_table(dialect),
-        partition=PartitionRequest.for_build(PartitionStrategy.RANGE),
+        partition=PartitionBuildRequest(PartitionStrategy.RANGE),
     )
     answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.REFUSED

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionOperation,
+    PartitionTableDropRequest,
     PartitionTableDropSuggestion,
     SuggestionAnswerStatus,
 )
@@ -18,7 +19,9 @@ from ....suggestion import (
 class FirebirdPartitionTableDropSuggestionMixin:
     """Adapt this backend's DROP TABLE answer to the partition operation value."""
 
-    def suggest_partition_table_drop(self, request) -> PartitionTableDropSuggestion:
+    def suggest_partition_table_drop(
+        self, request: PartitionTableDropRequest
+    ) -> PartitionTableDropSuggestion:
         answer = self.suggest_drop_table(request)
         refused = answer.status is SuggestionAnswerStatus.REFUSED
         return PartitionTableDropSuggestion(

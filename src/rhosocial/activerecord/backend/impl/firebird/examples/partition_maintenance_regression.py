@@ -57,9 +57,11 @@ from rhosocial.activerecord.backend.suggestion import (
     DropTableRequest,
     GeneratedKeyRequest,
     IndexShape,
+    PartitionBuildRequest,
+    PartitionDropRequest,
     PartitionProperty,
-    PartitionRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
     PrimaryKeyShape,
 )
 
@@ -124,8 +126,7 @@ def _print_alternatives(answer, reason: str = "") -> None:
     alternatives = answer.alternatives
     if alternatives:
         words = ", ".join(
-            str(item.value) if isinstance(item, Enum) else str(item)
-            for item in alternatives
+            str(item.value) if isinstance(item, Enum) else str(item) for item in alternatives
         )
         print(f"  alternatives: {words}")
     if reason:
@@ -203,7 +204,7 @@ def _create_walkthrough(dialect) -> None:
             table_text="events",
             column_texts=("when the event happened",),
         ),
-        partition=PartitionRequest.for_build(
+        partition=PartitionBuildRequest(
             PartitionStrategy.RANGE, keys=(Column(dialect, "created_at"),)
         ),
         generated_key=GeneratedKeyRequest(default_type=IntegerType()),
@@ -223,6 +224,7 @@ def _create_walkthrough(dialect) -> None:
         f"{dialect.defers_foreign_keys}; Firebird carries them on the "
         "CREATE TABLE statement, so no trailing CONSTRAINT step is planned"
     )
+
 
 def _drop_walkthrough(dialect) -> None:
     """DROP is the reverse of CREATE: dependents, table, then sequences."""
@@ -276,7 +278,7 @@ def _partition_snapshot(dialect) -> None:
     _print_partition_answer(
         "partition build",
         dialect.suggest_partition_build(
-            PartitionRequest.for_build(
+            PartitionBuildRequest(
                 PartitionStrategy.RANGE,
                 keys=(Column(dialect, "created_at"),),
                 requested=(
@@ -289,7 +291,7 @@ def _partition_snapshot(dialect) -> None:
     _print_partition_answer(
         "partition drop",
         dialect.suggest_partition_drop(
-            PartitionRequest.for_drop(
+            PartitionDropRequest(
                 PartitionStrategy.RANGE,
                 table=_table(dialect),
                 names=("p2026_01",),
@@ -300,7 +302,7 @@ def _partition_snapshot(dialect) -> None:
     _print_partition_answer(
         "partition table drop",
         dialect.suggest_partition_table_drop(
-            PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table=_table(dialect))
+            PartitionTableDropRequest(PartitionStrategy.RANGE, table=_table(dialect))
         ),
     )
 

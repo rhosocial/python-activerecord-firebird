@@ -9,9 +9,9 @@ unavailable rather than guessing at SQL the server rejects.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionBuildRequest,
     PartitionBuildSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import FirebirdPartitionSuggestionBase, _refused
 
@@ -19,7 +19,7 @@ from ._common import FirebirdPartitionSuggestionBase, _refused
 class FirebirdPartitionBuildSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition build."""
 
-    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         return _refused(
             request,
             PartitionBuildSuggestion,

@@ -16,10 +16,17 @@ from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.suggestion import (
     CreateTableRequest,
     DropTableRequest,
+    PartitionAddRequest,
+    PartitionBuildRequest,
+    PartitionDropRequest,
+    PartitionMergeRequest,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
@@ -37,7 +44,6 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 )
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-
 
 CASES = [
     ("build", PartitionBuildSuggestionSupport, "suggest_partition_build"),
@@ -95,27 +101,26 @@ def _dialect():
     return FirebirdDialect()
 
 
+REQUEST_CLASSES = {
+    "build": PartitionBuildRequest,
+    "add": PartitionAddRequest,
+    "drop": PartitionDropRequest,
+    "split": PartitionSplitRequest,
+    "merge": PartitionMergeRequest,
+    "remove_partitioning": PartitionRemovePartitioningRequest,
+    "retention": PartitionRetentionRequest,
+}
+
+
 def _request(name):
     dialect = _dialect()
     strategy = PartitionStrategy.RANGE
     requested = REQUESTED[name]
-    if name == "build":
-        return PartitionRequest.for_build(strategy, requested=requested)
     if name == "table_drop":
-        return PartitionRequest.for_table_drop(
+        return PartitionTableDropRequest(
             strategy, table=Table(dialect, "events"), requested=requested
         )
-    if name == "remove_partitioning":
-        return PartitionRequest.for_remove_partitioning(strategy, requested=requested)
-    if name == "add":
-        return PartitionRequest.for_add(strategy, requested=requested)
-    if name == "drop":
-        return PartitionRequest.for_drop(strategy, requested=requested)
-    if name == "split":
-        return PartitionRequest.for_split(strategy, requested=requested)
-    if name == "merge":
-        return PartitionRequest.for_merge(strategy, requested=requested)
-    return PartitionRequest.for_retention(strategy, requested=requested)
+    return REQUEST_CLASSES[name](strategy, requested=requested)
 
 
 @pytest.mark.parametrize("name,protocol,method", CASES, ids=[c[0] for c in CASES])
@@ -166,9 +171,7 @@ def test_table_drop_uses_the_ordinary_drop_table_answer():
 
 def test_reports_follow_the_request_not_a_fixed_property_set():
     dialect = _dialect()
-    request = PartitionRequest.for_build(
-        PartitionStrategy.RANGE, requested=(PartitionProperty.TABLE,)
-    )
+    request = PartitionBuildRequest(PartitionStrategy.RANGE, requested=(PartitionProperty.TABLE,))
     suggestion = dialect.suggest_partition_build(request)
     assert [report.name for report in suggestion.property_reports] == [PartitionProperty.TABLE]
     assert suggestion.property_reports[0].honoured is False

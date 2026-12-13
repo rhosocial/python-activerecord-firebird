@@ -23,14 +23,14 @@ from ....suggestion import (
     DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
-    PartitionRequest,
+    PartitionTableDropRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStepRole,
     chain_advisories,
     dependent_constraint_statements,
-    drop_table_steps,
     dialect_transactional_ddl,
+    drop_table_steps,
     failure_policy,
     has_plan_facts,
     partition_property_reports,
@@ -45,10 +45,11 @@ class FirebirdDropTableSuggestionMixin:
     """Render the supplied table reference as a DROP TABLE plan."""
 
     def suggest_drop_table(
-        self, request: Union[DropTableRequest, PartitionRequest]
+        self, request: Union[DropTableRequest, PartitionTableDropRequest]
     ) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, which declares none of the DROP TABLE options.
+        # PartitionTableDropRequest, which declares none of the DROP TABLE
+        # options.
         table = request.table
         if isinstance(request, DropTableRequest):
             if_exists = request.if_exists
@@ -99,9 +100,7 @@ class FirebirdDropTableSuggestionMixin:
         steps = ()
         if supported and has_plan_facts(request):
             dependent = (
-                tuple(request.inbound_foreign_keys)
-                if isinstance(request, DropTableRequest)
-                else ()
+                tuple(request.inbound_foreign_keys) if isinstance(request, DropTableRequest) else ()
             )
             sequences = tuple(
                 (name, DropSequenceStatement(self, Sequence(self, name)))

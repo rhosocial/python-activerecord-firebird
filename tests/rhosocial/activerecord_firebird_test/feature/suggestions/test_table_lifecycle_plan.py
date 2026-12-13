@@ -7,7 +7,6 @@ Offline only: the dialect is built directly and no connection is opened.
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import IndexDefinition
 from rhosocial.activerecord.backend.expression.types import IntegerType
-from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.suggestion import (
     CommentShape,
     ConstraintKind,
@@ -24,11 +23,13 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeySuggestion,
     GeneratedMechanism,
     IndexShape,
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionStrategy,
     SequenceDisposition,
     TableStepRole,
 )
+
+from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
 
 class _NamedSequenceDialect(FirebirdDialect):
@@ -134,7 +135,7 @@ class TestCreatePlan:
         answer = dialect.suggest_create_table(
             CreateTableRequest(
                 table=_table(dialect),
-                partition=PartitionRequest.for_build(PartitionStrategy.RANGE),
+                partition=PartitionBuildRequest(PartitionStrategy.RANGE),
                 requested=(CreateTableProperty.PARTITION,),
             )
         )

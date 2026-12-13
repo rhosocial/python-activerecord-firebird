@@ -2,13 +2,15 @@
 
 Offline (no server) example of Firebird's partition-lifecycle backend
 suggestions. The single script instantiates a `FirebirdDialect`, builds one
-`PartitionRequest` per lifecycle verb with the matching
-`PartitionRequest.for_*` constructor, calls all eight `suggest_partition_*`
-methods, and prints each suggestion's tri-state `operations` value. There is no
-`(strategy, plan)` pair: the strategy travels as a `PartitionStrategy`
-member and every named input -- including the requested
-`PartitionProperty` reports -- travels as a field of the request. No
-connection and no `ctx.apply()` are used.
+request per lifecycle verb with that operation's request class
+(`PartitionBuildRequest`, `PartitionAddRequest`, `PartitionDropRequest`,
+`PartitionSplitRequest`, `PartitionMergeRequest`,
+`PartitionRemovePartitioningRequest`, `PartitionRetentionRequest`,
+`PartitionTableDropRequest`), calls the matching `suggest_partition_*` method,
+and prints each suggestion's `status`, `state` and chain length. There is no
+`(strategy, plan)` pair: the strategy travels as a `PartitionStrategy` member
+and every named input -- including the requested `PartitionProperty` reports --
+travels as a field of the request. No connection and no `ctx.apply()` are used.
 
 Run from the repository root with `PYTHONPATH=src`:
 
@@ -18,7 +20,7 @@ python docs/examples/ar-migration/01_partition_build.py
 
 | Script | Scenarios |
 |---|---|
-| `01_partition_build.py` | All eight suggestion points (`build`, `table_drop`, `table_alter`, `add`, `drop`, `split`, `merge`, `retention`) each return `operations is False` |
+| `01_partition_build.py` | Seven lifecycle points (`build`, `add`, `drop`, `split`, `merge`, `remove_partitioning`, `retention`) refuse with `absent` + alternatives; `table_drop` returns a valued `DROP TABLE` chain |
 
 ## Firebird-specific differences
 
@@ -26,10 +28,13 @@ python docs/examples/ar-migration/01_partition_build.py
   clause and no partition-maintenance verbs. Every capability probe
   (`supports_*_partitioning`, `supports_add_partition`,
   `supports_drop_partition`) is False.
-- **Explicit unsupported state**: rather than staying silent, all eight
-  `suggest_partition_*` methods return `operations is False`, so callers can
-  report partitioning as unavailable. There are no expression nodes to render
-  with `expr.to_sql()` and no SQL strings in this example.
+- **Explicit refusal**: rather than staying silent, the seven implemented
+  partition-lifecycle suggestions answer `refused`/`absent` with a non-empty
+  `alternatives` tuple, so callers can report partitioning as unavailable.
+  There are no partition-maintenance expression nodes to render with
+  `expr.to_sql()`.
+- **Whole-table drop is ordinary DDL**: `suggest_partition_table_drop` reuses
+  the backend's `DROP TABLE` answer and wraps it in the partition value.
 - This backend is synchronous only (firebird-driver has no real async), so there
   is no async suggestion counterpart.
 

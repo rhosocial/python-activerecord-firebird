@@ -40,9 +40,16 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
 from rhosocial.activerecord.backend.suggestion import (
     ChangePointFallback,
     ColumnReorderSuggestion,
-    PartitionRequest,
+    PartitionAddRequest,
+    PartitionBuildRequest,
+    PartitionDropRequest,
+    PartitionMergeRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRetentionRequest,
     PartitionSchemeChangeSuggestion,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
 )
@@ -52,10 +59,10 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     TableConstraintChangeSuggestionSupport,
     TableIndexChangeSuggestionSupport,
 )
-from rhosocial.activerecord.backend.impl.firebird.suggestion._change_points import projection
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.expression import FirebirdSetPositionAction
+from rhosocial.activerecord.backend.impl.firebird.suggestion._change_points import projection
 from rhosocial.activerecord.backend.impl.firebird.suggestion.column_reorder_suggestion import (
     POSITION_VERSION_FLOOR,
 )
@@ -504,18 +511,19 @@ def test_partition_scheme_false_is_backed_by_the_eight_lifecycle_answers():
     assert dialect.supports_partitioned_table_creation() is False
     strategy = PartitionStrategy.RANGE
     requests = {
-        "suggest_partition_build": PartitionRequest.for_build,
-        "suggest_partition_remove_partitioning": PartitionRequest.for_remove_partitioning,
-        "suggest_partition_add": PartitionRequest.for_add,
-        "suggest_partition_drop": PartitionRequest.for_drop,
-        "suggest_partition_split": PartitionRequest.for_split,
-        "suggest_partition_merge": PartitionRequest.for_merge,
-        "suggest_partition_retention": PartitionRequest.for_retention,
+        "suggest_partition_build": PartitionBuildRequest,
+        "suggest_partition_remove_partitioning": PartitionRemovePartitioningRequest,
+        "suggest_partition_add": PartitionAddRequest,
+        "suggest_partition_drop": PartitionDropRequest,
+        "suggest_partition_split": PartitionSplitRequest,
+        "suggest_partition_merge": PartitionMergeRequest,
+        "suggest_partition_retention": PartitionRetentionRequest,
     }
-    for method, factory in requests.items():
-        assert getattr(dialect, method)(factory(strategy)).operations == ()
+    for method, request_class in requests.items():
+        suggestion = getattr(dialect, method)(request_class(strategy))
+        assert suggestion.operations == ()
     # The whole-table drop is ordinary DDL, not a partition statement.
     table_drop = dialect.suggest_partition_table_drop(
-        PartitionRequest.for_table_drop(strategy, table=Table(dialect, "events"))
+        PartitionTableDropRequest(strategy, table=Table(dialect, "events"))
     )
     assert len(table_drop.operations) == 1

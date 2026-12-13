@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionProperty,
-    PartitionRequest,
+    PartitionRetentionRequest,
     PartitionRetentionSuggestion,
 )
 from ._common import FirebirdPartitionSuggestionBase, _refused
@@ -19,7 +19,7 @@ class FirebirdPartitionRetentionSuggestionMixin(FirebirdPartitionSuggestionBase)
     """Answer Firebird's lack of partitioning explicitly at partition retention."""
 
     def suggest_partition_retention(
-        self, request: PartitionRequest
+        self, request: PartitionRetentionRequest
     ) -> PartitionRetentionSuggestion:
         return _refused(
             request,

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionProperty,
+    PartitionRemovePartitioningRequest,
     PartitionRemovePartitioningSuggestion,
-    PartitionRequest,
 )
 from ._common import FirebirdPartitionSuggestionBase, _refused
 
@@ -19,7 +19,7 @@ class FirebirdPartitionRemovePartitioningSuggestionMixin(FirebirdPartitionSugges
     """Answer Firebird's lack of partitioning explicitly at remove-partitioning."""
 
     def suggest_partition_remove_partitioning(
-        self, request: PartitionRequest
+        self, request: PartitionRemovePartitioningRequest
     ) -> PartitionRemovePartitioningSuggestion:
         return _refused(
             request,

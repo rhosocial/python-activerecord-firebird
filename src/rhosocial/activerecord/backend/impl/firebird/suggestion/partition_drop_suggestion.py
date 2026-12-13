@@ -8,9 +8,9 @@ suggest for any strategy. The refusal is explicit, not silence.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionDropRequest,
     PartitionDropSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import FirebirdPartitionSuggestionBase, _refused
 
@@ -18,7 +18,7 @@ from ._common import FirebirdPartitionSuggestionBase, _refused
 class FirebirdPartitionDropSuggestionMixin(FirebirdPartitionSuggestionBase):
     """Answer Firebird's lack of partitioning explicitly at partition drop."""
 
-    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionDropRequest) -> PartitionDropSuggestion:
         return _refused(
             request,
             PartitionDropSuggestion,
