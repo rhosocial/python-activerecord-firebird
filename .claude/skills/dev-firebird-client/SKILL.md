@@ -1,6 +1,6 @@
 ---
 name: dev-firebird-client
-description: Prepare the native Firebird client library for the Python firebird-driver on Windows 11 (PowerShell) and Ubuntu 26.04 (apt) - install fbclient.dll beside the Windows venv or libfbclient2 from the distribution, then verify against the live Firebird scenarios
+description: Prepare the native Firebird client library for the Python firebird-driver on Windows 11, Linux (Ubuntu family) and macOS - install fbclient.dll beside the venv, libfbclient2 from apt, or libfbclient.dylib from Homebrew, then verify against the live Firebird scenarios
 license: MIT
 compatibility: opencode
 metadata:
@@ -13,18 +13,30 @@ metadata:
 # Firebird Client Library
 
 Firebird is the one backend whose Python driver talks to a **native** library:
-`firebird-driver` binds `fbclient.dll` on Windows and `libfbclient` on Linux
-through ctypes. The driver wheel does not contain that library, and a fresh
+`firebird-driver` binds `fbclient.dll` on Windows, `libfbclient` on Linux and
+`libfbclient.dylib` on macOS through ctypes. The driver wheel does not contain that library, and a fresh
 machine or venv therefore fails at the first connection attempt with:
 
 ```text
 Exception: The location of Firebird Client Library could not be determined.
 ```
 
-This skill prepares the client dependency on the two development platforms
-this repository uses: **Windows 11 + PowerShell** and **Ubuntu 26.04**. Both
-paths are local-only: the Windows script installs the official client subset
-beside each venv, while Ubuntu installs the distribution package system-wide.
+This skill prepares the client dependency on three platform families:
+
+- **Windows 11 + PowerShell** — local, verified. The shipped script installs
+  the official client subset beside each venv.
+- **Linux / Ubuntu family** — local, verified on Ubuntu 26.04. The distribution
+  package installs the shared library system-wide.
+- **macOS** — community practice, not verified locally. Homebrew installs the
+  dylib; the explicit `FIREBIRD_CLIENT_LIBRARY` path is the reliable part.
+
+All three paths are local-only: nothing here changes a tracked repository file.
+
+> Verification status: the Windows and Ubuntu procedures below were exercised
+> on this machine. The macOS section is written from documented community
+> practice (Homebrew's `firebird` formula and Firebird's macOS kit); no macOS
+> host was available here, so treat the exact paths as guidance and use the
+> `find_library` probe to confirm.
 
 ## 1. When to run this
 
@@ -156,9 +168,20 @@ The package installs the shared library under the loader path, for example:
 /usr/lib/x86_64-linux-gnu/libfbclient.so.2
 ```
 
+Measured on Ubuntu 26.04 (WSL2): `libfbclient2` resolves to 4.0.6 and pulls in
+`firebird4.0-common` (which provides `firebird.msg`), so readable error text
+comes with it. After install:
+
+```bash
+ldconfig -p | grep -i fbclient
+python3 -c "from ctypes.util import find_library; print(find_library('fbclient'))"
+# libfbclient.so.2
+```
+
 `ctypes.util.find_library('fbclient')` finds it through `ldconfig`; no
 `PATH`, no `LD_LIBRARY_PATH`, and no per-venv copy is needed. Every venv on
-the machine uses the same library.
+the machine uses the same library. In WSL, `wsl -d <distro> -u root` runs apt
+without a sudo password; from a normal shell use `sudo apt-get ...`.
 
 ### Optional local server or message catalog
 
@@ -197,6 +220,61 @@ For the test suite, set `LD_LIBRARY_PATH` for that shell instead:
 export LD_LIBRARY_PATH=/opt/firebird/lib:${LD_LIBRARY_PATH:-}
 ```
 
+## 3b. macOS (community practice — not verified locally)
+
+`firebird-driver` still needs a native `libfbclient.dylib`; the wheel does not
+bundle it. The community-standard route is Homebrew's `firebird` formula, which
+ships the client library along with the server tools:
+
+```bash
+brew install firebird
+brew --prefix firebird
+```
+
+The library ends up under the formula's prefix, typically:
+
+```text
+/opt/homebrew/opt/firebird/lib/libfbclient.dylib   # Apple Silicon
+/usr/local/opt/firebird/lib/libfbclient.dylib      # Intel
+```
+
+Homebrew's `lib` is not on the default `dyld` search path, so
+`ctypes.util.find_library('fbclient')` often returns `None` even after a
+successful install. The reliable fix is the explicit path the backend already
+supports — set it for the current shell only:
+
+```bash
+export FIREBIRD_CLIENT_LIBRARY="$(brew --prefix firebird)/lib/libfbclient.dylib"
+.venv3.14/bin/python -c "from firebird.driver import load_api, get_api; load_api(); print(get_api().client_library)"
+```
+
+The backend's `connect()` calls `_ensure_client_library()`, which reads this
+variable and loads the file via `firebird.driver.fbapi.load_api(filename=...)`.
+For a shell that runs the whole test suite, export the variable once at the top
+(as above) rather than relying on a per-call wrapper.
+
+If you prefer an alternate route:
+
+- `DYLD_LIBRARY_PATH="$(brew --prefix firebird)/lib:${DYLD_LIBRARY_PATH:-}"`
+  lets `find_library` discover the dylib, but macOS System Integrity
+  Protection strips this variable from some processes — the explicit
+  `FIREBIRD_CLIENT_LIBRARY` path is more dependable.
+- The official Firebird macOS installer from firebirdsql.org also provides
+  `libfbclient.dylib`; point the same variable at its `lib` directory.
+
+Two macOS-specific cautions worth remembering:
+
+- **Architecture matters.** Use a Homebrew prefix that matches the Python
+  interpreter's architecture (`arm64` vs `x86_64`); a dylib from the other
+  architecture fails to load. Check with
+  `python -c "import platform; print(platform.machine())"`.
+- **`firebird-driver` 2.x requires Python >=3.11** (the same on every OS). The
+  3.14/3.15 wheels are `py3-none-any`, so there is no native build step.
+
+If a connection fails with a numeric-only error, the Homebrew formula normally
+ships `firebird.msg` next to the library; verify the dylib's `lib` directory is
+the one being loaded.
+
 ## 4. Verify the library
 
 The quickest check does not need a server:
@@ -210,6 +288,13 @@ Windows PowerShell:
 Ubuntu:
 
 ```bash
+.venv3.14/bin/python -c "from firebird.driver import load_api, get_api; load_api(); print(get_api().client_library_name)"
+```
+
+macOS (with the explicit path exported):
+
+```bash
+export FIREBIRD_CLIENT_LIBRARY="$(brew --prefix firebird)/lib/libfbclient.dylib"
 .venv3.14/bin/python -c "from firebird.driver import load_api, get_api; load_api(); print(get_api().client_library_name)"
 ```
 
@@ -260,7 +345,7 @@ negotiate the protocol.
 
 | Symptom | Fix |
 | --- | --- |
-| `The location of Firebird Client Library could not be determined.` | Windows: rerun the script with `-Force`. Ubuntu: install `libfbclient2`. |
+| `The location of Firebird Client Library could not be determined.` | Windows: rerun the script with `-Force`. Ubuntu: install `libfbclient2`. macOS: export `FIREBIRD_CLIENT_LIBRARY` (see §3b). |
 | `wrong architecture` or a 32-bit load error | The official Windows kit is x64; use a 64-bit Python and Windows 11 x64. |
 | `SHA256 mismatch` on Windows | The download was discarded. Re-run; if it repeats, check the pinned package and hash against the release page. |
 | `download failed: 404` on Windows | The `-Package` value must match the release file name, for example `5.0.4.1812-0`. |
@@ -270,6 +355,9 @@ negotiate the protocol.
 | Ubuntu `apt` cannot find `libfbclient2` | Enable `universe`, run `apt-get update`, then search `firebird` / `libfbclient`. |
 | Ubuntu import fails although `libfbclient.so.2` exists | Check `ldconfig -p \| grep fbclient`; refresh the loader cache with `sudo ldconfig`. |
 | Custom Linux install is not found | Set `LD_LIBRARY_PATH` or call `firebird.driver.load_api('/path/libfbclient.so')`. |
+| macOS `find_library` returns `None` after `brew install firebird` | Expected — Homebrew's `lib` is not on the default `dyld` path. Export `FIREBIRD_CLIENT_LIBRARY="$(brew --prefix firebird)/lib/libfbclient.dylib"`. |
+| macOS dylib load fails with an architecture error | The dylib's architecture must match Python's (`platform.machine()`); use the matching Homebrew prefix. |
+| macOS `DYLD_LIBRARY_PATH` has no effect | System Integrity Protection strips it from some processes; prefer the explicit `FIREBIRD_CLIENT_LIBRARY` path. |
 | Error text is numeric only | Install the matching `firebird*-common` package for `firebird.msg`. |
 | Charset/`intl` errors | Install the package that provides `intl/fbintl.dll` on Windows or the matching `firebird*-common` / server package on Ubuntu. |
 | Firebird tests connect locally but not remotely | Check `tests/config/firebird_scenarios.yaml`; this file is not tracked and must be copied into worktrees. |

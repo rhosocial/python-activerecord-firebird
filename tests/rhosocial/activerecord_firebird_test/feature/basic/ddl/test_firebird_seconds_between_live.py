@@ -25,7 +25,7 @@ import pytest
 
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     QueryStatement,
     seconds_between,
 )
@@ -104,8 +104,8 @@ class TestLiveSecondsBetween:
         dialect = live_backend.dialect
         expr = seconds_between(
             dialect,
-            Literal(dialect, start),
-            Literal(dialect, end),
+            Parameter(dialect, start),
+            Parameter(dialect, end),
         ).as_("elapsed")
         query = QueryStatement(dialect, select=[expr], from_="RDB$DATABASE")
         sql, params = query.to_sql()

@@ -111,7 +111,9 @@ class TestCRUD:
     def test_get_server_version(self, fb_backend):
         version = fb_backend.get_server_version()
         assert len(version) == 3
-        assert version[0] >= 5
+        # Every declared scenario (3/4/5/6) must report a major version; the
+        # assertion is about the version being read, not a minimum server.
+        assert version[0] >= 3
 
     def test_ping(self, fb_backend):
         assert fb_backend.ping(reconnect=False) is True

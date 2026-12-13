@@ -1,0 +1,1 @@
+{"kind":"firebird_alter_role_statement","params":{"role_name":"x","clause":"SET AUTO ADMIN MAPPING","system_privileges":null}}

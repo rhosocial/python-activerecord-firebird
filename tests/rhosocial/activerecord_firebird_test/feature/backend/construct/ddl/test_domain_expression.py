@@ -9,22 +9,13 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     CreateDomainSupport,
     DropDomainSupport,
 )
-from rhosocial.activerecord.backend.expression import Literal
+from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.objects import Domain
-from rhosocial.activerecord.backend.expression.registry import ExpressionRegistry
-from rhosocial.activerecord.backend.expression.serialization import (
-    default_registry,
-    deserialize,
-    deserialize_json,
-    deserialize_xml,
-    serialize,
-    serialize_json,
-    serialize_xml,
-)
 from rhosocial.activerecord.backend.expression.statements import (
     AddDomainCheckAction,
     AlterDomainStatement,
     CreateDomainStatement,
+    DomainAlterAction,
     DomainCheckConstraint,
     DomainNullability,
     DomainValueExpression,
@@ -32,17 +23,12 @@ from rhosocial.activerecord.backend.expression.statements import (
     DropDomainDefaultAction,
     DropDomainStatement,
     DropDomainNotNullAction,
-    RenameDomainAction,
-    SetDomainDefaultAction,
     SetDomainNotNullAction,
 )
 from rhosocial.activerecord.backend.expression.types import (
     ArrayType,
     DecimalType,
-    DoubleType,
-    FloatType,
     IntegerType,
-    TextType,
     VarCharType,
 )
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
@@ -54,48 +40,11 @@ from rhosocial.activerecord.backend.impl.firebird.expression import (
     FirebirdSetDomainDataTypeAction,
 )
 from rhosocial.activerecord.backend.impl.firebird.expression.types import (
-    FirebirdCharType,
     FirebirdDecFloatType,
-    FirebirdInt128Type,
-    FirebirdTimeStampTzType,
-    FirebirdTimeWithoutTimeZoneType,
-    FirebirdTimeTzType,
-    FirebirdVarCharType,
 )
 from rhosocial.activerecord.backend.impl.firebird.mixins.domain import FirebirdDomainMixin
 from rhosocial.activerecord.backend.impl.firebird.protocols import FirebirdDomainSupport
-from rhosocial.activerecord.backend.impl.sqlite.dialect import SQLiteDialect
-
-
-#: This backend's own artifact kinds and the enum its payloads carry. The
-#: class-path index these used to be registered into was removed with the
-#: kind-based artifact format (core ``ee5f4b55``); the registry says which
-#: class a kind *is*, and a deployment that wants to read this backend's
-#: artifacts registers its kinds through the public entry point. The
-#: module-level registration below is this test process doing exactly that,
-#: so the round-trip cases below read what they write.
-_FIREBIRD_ARTIFACT_CLASSES = (
-    FirebirdCreateDomainExpression,
-    FirebirdAlterDomainExpression,
-    FirebirdDropDomainExpression,
-    FirebirdSetDomainDataTypeAction,
-    FirebirdCharType,
-    FirebirdVarCharType,
-    FirebirdTimeStampTzType,
-    FirebirdTimeTzType,
-    FirebirdTimeWithoutTimeZoneType,
-    FirebirdDecFloatType,
-    FirebirdInt128Type,
-)
-
-for _firebird_class in _FIREBIRD_ARTIFACT_CLASSES:
-    default_registry().register_node(_firebird_class)
-# No ``register_enum`` beside it: core ``679d9817`` took the enum and dataclass
-# whitelists off the registry along with the ``__enum__`` / ``__dataclass__``
-# markers they existed to key. ``FirebirdDomainAlterMode`` is a ``(str, Enum)``
-# with ``__str__ = str.__str__``, so a member travels as its own bare word and
-# the constructor normalizes it back -- there is nothing left to whitelist.
-del _firebird_class
+from rhosocial.activerecord.backend.impl.dummy.dialect import DummyDialect
 
 
 def _check(dialect, condition, *, name=None):
@@ -103,7 +52,7 @@ def _check(dialect, condition, *, name=None):
 
 
 def _positive_check(dialect):
-    return _check(dialect, DomainValueExpression(dialect) > Literal(dialect, 0, inline=True))
+    return _check(dialect, DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True))
 
 
 class TestCreateDomain:
@@ -128,12 +77,12 @@ class TestCreateDomain:
 
     def test_core_expression_uses_firebird_clause_order(self):
         dialect = FirebirdDialect((5, 0, 0))
-        condition = DomainValueExpression(dialect) > Literal(dialect, 0, inline=True)
+        condition = DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True)
         expression = CreateDomainStatement(
             dialect,
             Domain(dialect, "positive_code"),
             VarCharType(length=8),
-            default=Literal(dialect, "A", inline=True),
+            default=Parameter(dialect, "A", inline=True),
             nullability=DomainNullability.NOT_NULL,
             checks=[_check(dialect, condition)],
             collation="UNICODE_FS",
@@ -157,11 +106,11 @@ class TestCreateDomain:
 
     def test_create_rebinds_cross_dialect_data_type(self):
         dialect = FirebirdDialect((4, 0, 0))
-        sqlite = SQLiteDialect(version=(3, 45, 0))
+        foreign = DummyDialect()
         expression = FirebirdCreateDomainExpression(
             dialect,
             Domain(dialect, "ratio"),
-            FirebirdDecFloatType(sqlite, precision=16),
+            FirebirdDecFloatType(foreign, precision=16),
         )
 
         assert expression.to_sql() == ('CREATE DOMAIN "RATIO" AS DECFLOAT(16)', ())
@@ -175,7 +124,7 @@ class TestCreateDomain:
             checks=[
                 _check(
                     dialect,
-                    DomainValueExpression(dialect) > Literal(dialect, 0, inline=True),
+                    DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True),
                     name="positive_check",
                 )
             ],
@@ -258,22 +207,22 @@ class TestAlterDomain:
 
     def test_cross_dialect_data_type_is_rebound_to_firebird(self):
         dialect = FirebirdDialect((4, 0, 0))
-        sqlite = SQLiteDialect(version=(3, 45, 0))
+        foreign = DummyDialect()
         action = FirebirdSetDomainDataTypeAction(
             dialect,
-            FirebirdDecFloatType(sqlite, precision=16),
+            FirebirdDecFloatType(foreign, precision=16),
         )
 
         assert action.to_sql() == ("TYPE DECFLOAT(16)", ())
 
     def test_unsupported_cross_dialect_data_type_fails(self):
         dialect = FirebirdDialect((4, 0, 0))
-        sqlite = SQLiteDialect(version=(3, 45, 0))
+        foreign = DummyDialect()
         action = FirebirdSetDomainDataTypeAction(
             dialect,
             # ``element_type`` is keyword-only in the core's constructor; the
             # positional spelling this test used predates that change.
-            ArrayType(sqlite, element_type=IntegerType(sqlite), dimensions=1),
+            ArrayType(foreign, element_type=IntegerType(foreign), dimensions=1),
         )
 
         with pytest.raises(TypeError, match="generic type 'array'"):
@@ -417,51 +366,32 @@ class TestAlterDomain:
                 data_type_name=data_type_name,
             )
 
-    def test_multiple_actions_use_firebird_order(self):
-        dialect = FirebirdDialect((4, 0, 0))
-        actions = [
-            SetDomainNotNullAction(dialect),
-            RenameDomainAction(dialect, "d_v2"),
-            FirebirdSetDomainDataTypeAction(dialect, VarCharType(length=12)),
-            SetDomainDefaultAction(dialect, 7),
-        ]
-        expression = FirebirdAlterDomainExpression(dialect, Domain(dialect, "d"), actions=actions)
-
-        assert expression.to_sql() == (
-            'ALTER DOMAIN "D" TO "D_V2" TYPE VARCHAR(12) '
-            'SET DEFAULT 7 SET NOT NULL',
-            (),
-        )
-
     def test_core_alter_expression_uses_same_formatter(self):
         dialect = FirebirdDialect((4, 0, 0))
         expression = AlterDomainStatement(
             dialect,
             Domain(dialect, "d"),
-            [
-                DropDomainDefaultAction(dialect),
-                RenameDomainAction(dialect, "d_v2"),
-            ],
+            DropDomainDefaultAction(dialect),
         )
 
-        assert expression.to_sql() == ('ALTER DOMAIN "D" TO "D_V2" DROP DEFAULT', ())
+        assert expression.to_sql() == ('ALTER DOMAIN "D" DROP DEFAULT', ())
 
     def test_named_check_actions_fail_fast(self):
         dialect = FirebirdDialect((4, 0, 0))
         named_check = _check(
             dialect,
-            DomainValueExpression(dialect) > Literal(dialect, 0, inline=True),
+            DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True),
             name="positive_check",
         )
         add_expression = AlterDomainStatement(
             dialect,
             Domain(dialect, "d"),
-            [AddDomainCheckAction(dialect, named_check)],
+            AddDomainCheckAction(dialect, named_check),
         )
         drop_expression = AlterDomainStatement(
             dialect,
             Domain(dialect, "d"),
-            [DropDomainCheckAction(dialect, name="positive_check")],
+            DropDomainCheckAction(dialect, name="positive_check"),
         )
 
         with pytest.raises(UnsupportedFeatureError, match="named DOMAIN CHECK"):
@@ -489,20 +419,6 @@ class TestAlterDomain:
             add_expression.to_sql()
         with pytest.raises(UnsupportedFeatureError, match="named DOMAIN CHECK drop"):
             drop_expression.to_sql()
-
-    def test_only_one_check_action_is_rendered(self):
-        dialect = FirebirdDialect((4, 0, 0))
-        expression = AlterDomainStatement(
-            dialect,
-            Domain(dialect, "d"),
-            [
-                AddDomainCheckAction(dialect, _positive_check(dialect)),
-                AddDomainCheckAction(dialect, _positive_check(dialect)),
-            ],
-        )
-
-        with pytest.raises(UnsupportedFeatureError, match="multiple ALTER DOMAIN CHECK"):
-            expression.to_sql()
 
     def test_missing_legacy_action_fields_fail_fast(self):
         dialect = FirebirdDialect((4, 0, 0))
@@ -535,7 +451,7 @@ class TestAlterDomain:
                 Domain(dialect, "d"),
                 FirebirdDomainAlterMode.SET_DEFAULT,
                 value=7,
-                actions=[DropDomainDefaultAction(dialect)],
+                action=DropDomainDefaultAction(dialect),
             )
 
 
@@ -551,7 +467,7 @@ class TestVersionBoundaries:
         alter = AlterDomainStatement(
             dialect,
             Domain(dialect, "positive"),
-            [FirebirdSetDomainDataTypeAction(dialect, IntegerType(dialect))],
+            FirebirdSetDomainDataTypeAction(dialect, IntegerType(dialect)),
         )
         drop = FirebirdDropDomainExpression(dialect, Domain(dialect, "positive"))
 
@@ -563,17 +479,31 @@ class TestVersionBoundaries:
     def test_not_null_actions_require_firebird_30(self, action_type):
         dialect = FirebirdDialect((2, 5, 0))
         action = action_type(dialect)
-        expression = AlterDomainStatement(dialect, Domain(dialect, "positive"), [action])
+        expression = AlterDomainStatement(dialect, Domain(dialect, "positive"), action)
 
-        assert dialect.supports_alter_domain_action(action_type) is False
         with pytest.raises(UnsupportedFeatureError, match="ALTER DOMAIN action"):
             expression.to_sql()
 
     def test_not_null_actions_render_on_firebird_30(self):
         dialect = FirebirdDialect((3, 0, 0))
 
-        assert dialect.supports_alter_domain_action(SetDomainNotNullAction) is True
-        assert dialect.supports_alter_domain_action(DropDomainNotNullAction) is True
+        assert dialect.format_domain_alter_action(SetDomainNotNullAction(dialect)) == (
+            "SET NOT NULL",
+            (),
+        )
+        assert dialect.format_domain_alter_action(DropDomainNotNullAction(dialect)) == (
+            "DROP NOT NULL",
+            (),
+        )
+
+    def test_unknown_action_is_refused_unconditionally(self):
+        dialect = FirebirdDialect((4, 0, 0))
+
+        class NotAFirebirdAction(DomainAlterAction):
+            action_kind = "not_a_firebird_action"
+
+        with pytest.raises(UnsupportedFeatureError, match="not_a_firebird_action"):
+            dialect.format_domain_alter_action(NotAFirebirdAction(dialect))
 
     def test_domain_statements_fail_before_firebird_25(self):
         dialect = FirebirdDialect((2, 0, 0))
@@ -594,13 +524,12 @@ class TestCapabilities:
         assert dialect.supports_alter_domain() is True
         assert dialect.supports_drop_domain() is True
         assert dialect.supports_domain_default() is True
-        assert dialect.supports_domain_nullability(DomainNullability.NOT_NULL) is True
-        assert dialect.supports_domain_nullability(DomainNullability.NULLABLE) is False
+        assert dialect.supports_domain_nullable() is False
+        assert dialect.supports_domain_not_null() is True
         assert dialect.supports_domain_checks() is True
         assert dialect.supports_named_domain_checks() is False
         assert dialect.supports_multiple_domain_checks() is False
         assert dialect.supports_domain_collation() is True
-        assert dialect.supports_multiple_domain_alter_actions() is True
         assert dialect.supports_drop_domain_if_exists() is False
         assert dialect.supports_drop_domain_cascade() is False
         assert dialect.supports_drop_domain_restrict() is False
@@ -617,14 +546,16 @@ class TestCapabilities:
             "supports_create_type_or_replace",
             "supports_alter_type_if_exists",
             "supports_drop_type_if_exists",
-            "supports_multiple_type_alter_actions",
         )
 
         for name in capability_names:
             assert getattr(dialect, name)() is False
         assert dialect.supported_type_definitions() == ()
-        assert dialect.supports_type_definition(IntegerType) is False
-        assert dialect.supports_type_alter_action(DropDomainDefaultAction) is False
+        # The kind-as-capability probes are gone: kinds are the formatter's
+        # dispatch, not a support flag, and no name survives to be called.
+        assert not hasattr(dialect, "supports_type_definition")
+        assert not hasattr(dialect, "supports_type_alter_action")
+        assert not hasattr(dialect, "supports_alter_domain_action")
         assert FirebirdDialect.supports_type_objects is UserDefinedTypeMixin.supports_type_objects
 
     def test_domain_protocols_and_mro(self):
@@ -653,127 +584,23 @@ class TestDispatchAndSerialization:
         assert type(dialect).format_drop_domain_statement is FirebirdDomainMixin.format_drop_domain_statement
         assert type(dialect).format_domain_alter_action is FirebirdDomainMixin.format_domain_alter_action
 
-    def test_backend_domain_classes_are_registered(self):
-        """Each class resolves under the kind its name derives.
 
-        The registry is the only name authority for reading an artifact, and a
-        fresh one starts empty: registration is what makes a backend's own
-        kinds readable, which is why the test registers rather than looks
-        anything up by import path (that index is gone with the kind-based
-        artifact format).
-        """
-        registry = ExpressionRegistry()
-        for expression_class in (
-            FirebirdCreateDomainExpression,
-            FirebirdAlterDomainExpression,
-            FirebirdDropDomainExpression,
-            FirebirdSetDomainDataTypeAction,
-        ):
-            kind = registry.register_node(expression_class)
-            assert kind == expression_class.kind()
-            assert registry.resolve_node(kind) is expression_class
+def test_structured_checks_path_uses_typed_predicate(dialect):
+    """首选路径：checks= 传类型化条件，不经过旧的字符串兼容层。"""
+    condition = ComparisonPredicate(dialect, ">", Column(dialect, "VALUE"), Parameter(dialect, 0))
+    check = DomainCheckConstraint(dialect, condition)
+    expr = FirebirdCreateDomainExpression(
+        dialect, Domain(dialect, "positive_int"), IntegerType(dialect), checks=[check]
+    )
+    sql, params = expr.to_sql()
+    assert "CHECK" in sql
+    assert isinstance(expr.checks[0].condition, ComparisonPredicate)
+    assert params == (0,)
 
-    def test_firebird_data_types_are_registered(self):
-        registry = ExpressionRegistry()
-        for expression_class in (
-            FirebirdCharType,
-            FirebirdVarCharType,
-            FirebirdTimeStampTzType,
-            FirebirdTimeWithoutTimeZoneType,
-            FirebirdTimeTzType,
-            FirebirdDecFloatType,
-            FirebirdInt128Type,
-        ):
-            kind = registry.register_node(expression_class)
-            assert kind == expression_class.kind()
-            assert registry.resolve_node(kind) is expression_class
 
-    def test_firebird_data_types_round_trip_in_all_codecs(self):
-        dialect = FirebirdDialect((4, 0, 0))
-        expressions = (
-            DecimalType(dialect, precision=10, scale=2),
-            FloatType(dialect),
-            DoubleType(dialect),
-            TextType(dialect),
-            FirebirdCharType(dialect, length=5),
-            FirebirdVarCharType(dialect, length=40),
-            # No ``precision`` on the zoned date-times: Firebird's ``TIME`` /
-            # ``TIMESTAMP`` declarations take no such argument (§3.4.2, §3.4.3,
-            # §3.12), so the codecs must not be asked to carry one. See
-            # ``TestFirebirdSetDomainDataTypeAction`` for the refusal.
-            FirebirdTimeStampTzType(dialect),
-            FirebirdTimeWithoutTimeZoneType(dialect),
-            FirebirdTimeTzType(dialect),
-            FirebirdDecFloatType(dialect, precision=16),
-            FirebirdInt128Type(dialect),
-        )
-        codecs = (
-            (serialize, deserialize),
-            (serialize_json, deserialize_json),
-            (serialize_xml, deserialize_xml),
-        )
-
-        for expression in expressions:
-            for encoder, decoder in codecs:
-                payload = encoder(expression)
-                restored = decoder(payload, dialect)
-                assert type(restored) is type(expression)
-                assert restored.to_sql() == expression.to_sql()
-                assert encoder(restored) == payload
-
-    def test_backend_domain_classes_round_trip_in_all_codecs(self):
-        dialect = FirebirdDialect((4, 0, 0))
-        expressions = (
-            FirebirdCreateDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                IntegerType(dialect),
-                default=0,
-                not_null=True,
-                check="VALUE >= 0",
-            ),
-            FirebirdAlterDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                FirebirdDomainAlterMode.SET_DEFAULT,
-                value=1,
-            ),
-            FirebirdAlterDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                FirebirdDomainAlterMode.SET_TYPE,
-                data_type_name="DECIMAL(10, 2)",
-            ),
-            FirebirdAlterDomainExpression(
-                dialect,
-                Domain(dialect, "positive"),
-                actions=[
-                    FirebirdSetDomainDataTypeAction(
-                        dialect,
-                        FirebirdDecFloatType(precision=16),
-                    )
-                ],
-            ),
-            FirebirdDropDomainExpression(dialect, Domain(dialect, "positive")),
-            FirebirdSetDomainDataTypeAction(
-                dialect,
-                FirebirdDecFloatType(precision=16),
-            ),
-            FirebirdSetDomainDataTypeAction(
-                dialect,
-                data_type_name="VARCHAR(20)",
-            ),
-        )
-        codecs = (
-            (serialize, deserialize),
-            (serialize_json, deserialize_json),
-            (serialize_xml, deserialize_xml),
-        )
-
-        for expression in expressions:
-            for encoder, decoder in codecs:
-                payload = encoder(expression)
-                restored = decoder(payload, dialect)
-                assert type(restored) is type(expression)
-                assert restored.to_sql() == expression.to_sql()
-                assert encoder(restored) == payload
+def test_legacy_check_string_accepted_without_typed_fixture(dialect):
+    """KEEP 行为：调用方给的 CHECK 字符串仍被接受（不新增类型拒绝）。"""
+    expr = FirebirdCreateDomainExpression(
+        dialect, Domain(dialect, "positive_int"), IntegerType(dialect), check="VALUE > 0"
+    )
+    assert "VALUE > 0" in expr.to_sql()[0]

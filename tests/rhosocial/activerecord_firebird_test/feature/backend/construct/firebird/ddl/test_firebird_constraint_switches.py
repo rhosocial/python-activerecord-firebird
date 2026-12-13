@@ -84,6 +84,8 @@ CONSTRAINT_SWITCHES = {
     "supports_add_constraint": True,
     "supports_drop_constraint": True,
     "supports_drop_constraint_if_exists": False,
+    # -- The drop is addressed by name; no kind-addressed spelling exists.
+    "supports_drop_constraint_by_kind": False,
     # -- Column clause position: charset lives in the datatype, COLLATE last.
     "supports_column_character_set": False,
     "supports_column_collation": True,
@@ -113,6 +115,7 @@ EVIDENCE = {
     "supports_add_constraint": "-607",
     "supports_drop_constraint": "does not exist",
     "supports_drop_constraint_if_exists": "-104",
+    "supports_drop_constraint_by_kind": "-PRIMARY",
     "supports_column_character_set": "-104",
     "supports_column_collation": "COLLATE",
 }
@@ -202,15 +205,16 @@ class TestConstraintSwitchesAreDeclaredLocally:
         """MRO order is what makes the local declarations win at all.
 
         ``FirebirdConstraintMixin`` has to precede core's ``ConstraintMixin``
-        (which supplies the shared constraint defaults) and its
-        ``DDLColumnMixin`` (which supplies ``supports_column_character_set``,
+        -- now its own domain module, ``mixins/constraint.py``, after the fold
+        that took it out of ``ddl_table`` -- and its ``DDLColumnMixin`` (which
+        supplies ``supports_column_character_set``,
         ``supports_column_collation`` and the constraint formatters this
         backend gates). If that ordering were disturbed the local values would
         silently lose to the inherited ones even though both classes define the
         switch.
         """
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import ConstraintMixin
         from rhosocial.activerecord.backend.dialect.mixins.ddl_column import DDLColumnMixin
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import ConstraintMixin
 
         from rhosocial.activerecord.backend.impl.firebird.mixins.constraint import (
             FirebirdConstraintMixin,
@@ -219,6 +223,13 @@ class TestConstraintSwitchesAreDeclaredLocally:
         mro = FirebirdDialect.__mro__
         assert mro.index(FirebirdConstraintMixin) < mro.index(ConstraintMixin)
         assert mro.index(FirebirdConstraintMixin) < mro.index(DDLColumnMixin)
+
+        # The constraint domain is one group, not a table-domain fragment: the
+        # fold gave it its own module, and this backend's mixin must be the
+        # domain's answer rather than a fragment of the table one.
+        assert ConstraintMixin.__module__.endswith(".mixins.constraint"), (
+            f"ConstraintMixin moved to {ConstraintMixin.__module__}; update this import"
+        )
 
 
 class TestConstraintSwitchDocstringsCarryTheMeasurement:
@@ -422,7 +433,7 @@ class TestCharacterSetIsADatatypeQualifierNotAColumnClause:
         """
         from rhosocial.activerecord.backend.expression.types import VarCharType
 
-        from rhosocial.activerecord.backend.impl.firebird.expression.column import (
+        from rhosocial.activerecord.backend.impl.firebird.expression.column_types import (
             FirebirdColumnDefinition,
         )
 
@@ -505,6 +516,31 @@ class TestLifecycleIsAddAndDropOnly:
         with pytest.raises(UnsupportedFeatureError) as excinfo:
             action.to_sql()
         assert "IF EXISTS" in str(excinfo.value)
+
+    def test_the_modifier_guard_refuses_by_kind_by_name(self):
+        """``False`` on the by-kind probe has to reach the rendered SQL too.
+
+        Firebird spells no kind-addressed drop, so an action carrying only a
+        declaration must be refused with this backend's own ``by kind`` wording
+        rather than fall through to core's generic answer or emit a statement
+        the server rejects at ``-104``.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.expression.statements import (
+            DropTableConstraintAction,
+            TableConstraint,
+            TableUniqueConstraint,
+        )
+
+        dialect = _dialect()
+        assert dialect.supports_drop_constraint_by_kind() is False
+        constraint = TableConstraint(
+            dialect, branch=TableUniqueConstraint(dialect, ["c"]), name="UQ"
+        )
+        action = DropTableConstraintAction(dialect, constraint=constraint)
+        with pytest.raises(UnsupportedFeatureError) as excinfo:
+            action.to_sql()
+        assert "DROP CONSTRAINT by kind" in str(excinfo.value)
 
 
 class TestDeferrableAndEnforcedAreRefusedByName:

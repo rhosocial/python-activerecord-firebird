@@ -16,11 +16,16 @@ from rhosocial.activerecord.backend.expression.objects import Sequence
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_sequence import CreateSequenceStatement
-    from ..expression.generator import GenIdExpression, NextValueForExpression
+    from rhosocial.activerecord.backend.expression.statements import CreateSequenceStatement
+    from ..expression.functions import FirebirdGenIdExpression
+    from ..expression.value_types import FirebirdNextValueForExpression
 
 
 class FirebirdSequenceMixin:
+
+    #: No group-level master gate: CREATE/DROP/ALTER and each option have their
+    #: own probes, and GEN_ID predates the SEQUENCE spelling the master probe gates.
+    __capability_gate__ = False
 
     def supports_generator_introspection(self) -> bool:
         """Firebird answers for its generators from ``RDB$GENERATORS``.
@@ -90,7 +95,7 @@ class FirebirdSequenceMixin:
         Raises:
             TypeError: ``CreateSequenceStatement.sequence`` is not a Sequence. A
                 table would render as a well-formed CREATE SEQUENCE over that
-                table's name, because the object carries its own format method and
+                table's name, because the object carries its own format function and
                 the dialect would reach ``format_table_object`` and get valid SQL
                 naming the wrong kind of thing.
             UnsupportedFeatureError: The dialect predates Firebird 3.0, or the
@@ -101,6 +106,7 @@ class FirebirdSequenceMixin:
                 f"CreateSequenceStatement.sequence must be a Sequence, "
                 f"got {type(expr.sequence).__name__}"
             )
+        expr.validate()
         if not self.supports_sequence():
             raise UnsupportedFeatureError(
                 self.name, "CREATE SEQUENCE",
@@ -161,7 +167,7 @@ class FirebirdSequenceMixin:
         # ``use_generator`` belongs to this backend's own derived statement;
         # the generic node declares no such field, so the kind decides
         # whether the question exists, then the field is read.
-        from ..expression.ddl.sequence import FirebirdCreateSequenceStatement
+        from ..expression.statements.ddl.sequence import FirebirdCreateSequenceStatement
 
         use_generator = (
             isinstance(expr, FirebirdCreateSequenceStatement) and expr.use_generator
@@ -193,11 +199,11 @@ class FirebirdSequenceMixin:
                 parts.append(f"INCREMENT BY {expr.increment}")
         return ' '.join(parts), ()
 
-    def format_gen_id_expression(self, expr: "GenIdExpression") -> Tuple[str, tuple]:
+    def format_gen_id_expression(self, expr: "FirebirdGenIdExpression") -> Tuple[str, tuple]:
         generator_sql = Sequence(self, expr.generator_name).to_sql()[0]
         return f"GEN_ID({generator_sql}, {expr.step})", ()
 
-    def format_next_value_for_expression(self, expr: "NextValueForExpression") -> Tuple[str, tuple]:
+    def format_next_value_for_expression(self, expr: "FirebirdNextValueForExpression") -> Tuple[str, tuple]:
         sequence_sql = Sequence(self, expr.sequence_name).to_sql()[0]
         return f"NEXT VALUE FOR {sequence_sql}", ()
 

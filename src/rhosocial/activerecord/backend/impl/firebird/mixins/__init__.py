@@ -1,5 +1,4 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/__init__.py
-from .integer_auto_increment_column_suggestion import FirebirdIntegerAutoIncrementColumnSuggestionMixin
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 from .transaction import FirebirdTransactionMixin
 from .backend_mixin import (
@@ -19,7 +18,6 @@ from .blob import FirebirdBlobMixin
 from .introspection import FirebirdIntrospectionMixin
 from .types import FirebirdTypeSupportMixin
 from .column_type import FirebirdColumnTypeMixin
-from .data_type_suggestions import FirebirdDataTypeSuggestionsMixin
 from .partition import FirebirdPartitionMixin
 from .ddl_alter_table_modifier import FirebirdAlterTableModifierMixin
 from .constraint import FirebirdConstraintMixin
@@ -51,10 +49,13 @@ from .identity_column import FirebirdIdentityColumnMixin
 from .function import FirebirdFunctionMixin
 from .truncate import FirebirdTruncateMixin
 from .literal import FirebirdLiteralValueMixin
-from .unsupported import FirebirdUnsupportedFeaturesMixin
+#: The three refusal-only domains. The array domain's refusal lives on
+#: :class:`FirebirdArrayMixin` itself, beside its ``supports_array_type`` answer.
+from .graph import FirebirdUnsupportedGraphMixin
+from .ordered_set_aggregation import FirebirdUnsupportedOrderedSetAggregationMixin
+from .qualify_clause import FirebirdUnsupportedQualifyClauseMixin
 
 __all__ = [
-    'FirebirdIntegerAutoIncrementColumnSuggestionMixin',
     "FIREBIRD_VERSION_BOUNDARIES",
     "FirebirdTransactionMixin",
     "FirebirdBackendMixin",
@@ -72,7 +73,6 @@ __all__ = [
     "FirebirdIntrospectionMixin",
     "FirebirdTypeSupportMixin",
     "FirebirdColumnTypeMixin",
-    "FirebirdDataTypeSuggestionsMixin",
     "FirebirdPartitionMixin",
     "FirebirdAlterTableModifierMixin",
     "FirebirdConstraintMixin",
@@ -104,5 +104,7 @@ __all__ = [
     "FirebirdFunctionMixin",
     "FirebirdTruncateMixin",
     "FirebirdLiteralValueMixin",
-    "FirebirdUnsupportedFeaturesMixin",
+    "FirebirdUnsupportedGraphMixin",
+    "FirebirdUnsupportedOrderedSetAggregationMixin",
+    "FirebirdUnsupportedQualifyClauseMixin",
 ]

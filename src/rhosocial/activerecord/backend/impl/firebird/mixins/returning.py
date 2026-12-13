@@ -4,6 +4,12 @@
 
 class FirebirdReturningMixin:
 
+    #: No group-level master gate: insert/update/delete/alias/single-row are
+    #: separate questions. ``supports_returning`` lives on the dialect skeleton
+    #: (the ``firebird:dialect`` container), not in this group, so it is not a
+    #: gate here.
+    __capability_gate__ = False
+
     def supports_returning_insert(self) -> bool:
         return True
 

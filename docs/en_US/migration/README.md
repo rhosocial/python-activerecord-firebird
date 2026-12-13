@@ -105,7 +105,7 @@ Three Firebird-specific details change how migration DDL behaves:
 |---------|----------------|
 | `DATEDIFF`, transactional DDL | 2.5 / all supported |
 | CTE, window functions, `RETURNING`, `BOOLEAN`, identity columns, sequences, `OFFSET/FETCH` | 3.0 |
-| `DECFLOAT`, `INT128`, zoned temporal types, `SKIP LOCKED`, publications | 4.0 |
+| `DECFLOAT`, `INT128`, zoned temporal types, `SKIP LOCKED`, window frame clauses, `GENERATED ALWAYS`/`INCREMENT BY` identity, publications | 4.0 |
 
 The authoritative lists are in [Supported versions](../introduction/supported_versions.md)
 and [Capability gates & fail-fast](../introduction/capability_gates.md).

@@ -14,6 +14,8 @@ from enum import Enum
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird.cli import status as status_mod
 from rhosocial.activerecord.backend.impl.firebird.cli.status import STATUS_TYPES
@@ -222,6 +224,7 @@ class TestStatusParserContract:
         assert excinfo.value.code == 2
 
 
+@no_rich
 class TestStatusHandleHappyPaths:
     @pytest.mark.parametrize("status_type,marker,call", [
         ("config", "MaxBuffers", "configuration"),
@@ -283,6 +286,7 @@ class TestStatusHandleHappyPaths:
 
 
 class TestStatusAsyncPath:
+    @no_rich
     def test_async_handle_all_json(self, capsys):
         backend = FakeAsyncBackend()
         backend.introspector = type("I", (), {"status": make_async_introspector()})()
@@ -420,3 +424,4 @@ class TestStatusHelpers:
         assert s(Point(1, 2)) == {"x": 1, "y": 2}
         assert s((Color.RED, 7)) == ["red", 7]
         assert s(object()) != ""
+

@@ -20,7 +20,7 @@ The backend exposes:
 
 - `FirebirdCreateDomainExpression`, `FirebirdAlterDomainExpression`,
   `FirebirdDropDomainExpression` in
-  `...firebird.expression.ddl.domain`;
+  `...firebird.expression.statements.ddl.domain`;
 - `FirebirdDomainType` in `...firebird.types`, whose `to_sql()` renders a domain
   body from a base type plus the options described in
   [Field types](../modeling/field_types.md#domains-as-a-type-layer).
@@ -39,9 +39,8 @@ and `CREATE SEQUENCE` name the same object family. The dialect renders both
 
 ```python
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.generator import (
-    GenIdExpression, NextValueForExpression,
-)
+from rhosocial.activerecord.backend.impl.firebird.expression.functions import GenIdExpression
+from rhosocial.activerecord.backend.impl.firebird.expression.value_types import NextValueForExpression
 
 dialect = FirebirdDialect(version=(5, 0, 4))
 GenIdExpression(dialect, "ORDER_ID_GEN", step=1)      # GEN_ID(ORDER_ID_GEN, 1)
@@ -57,14 +56,15 @@ On an identity column, Firebird creates a system generator behind the scenes. Th
 catalogue links them through `RDB$RELATION_FIELDS.RDB$GENERATOR_NAME` (Firebird 3+),
 which is how introspection reports `owner_table`, `owner_column` and `identity_type`.
 
-`FirebirdCreateSequenceStatement` lives in `...firebird.expression.ddl.sequence`.
+`FirebirdCreateSequenceStatement` lives in
+`...firebird.expression.statements.ddl.sequence`.
 See [Generators and domains](../introspection/README.md#generators-and-domains) for
 the listing API and the role of the cache.
 
 ## Stored procedures and PSQL functions
 
 Stored routines are written in PSQL and have a `BEGIN ... END` body. The expression
-classes are in `...firebird.expression.ddl.routine`:
+classes are in `...firebird.expression.statements.ddl.routine`:
 
 - `FirebirdCreateProcedureStatement(dialect, name, params=..., returns=..., body=..., mode=...)`
 - `FirebirdCreateFunctionStatement(dialect, name, params=..., returns=..., body=..., mode=...)`
@@ -81,7 +81,7 @@ as their own families, because the catalogue keeps them in separate relations
 
 `CREATE EXCEPTION name 'message'` creates a PSQL exception that routines can raise
 with `EXCEPTION name`. `FirebirdCreateExceptionStatement` renders it from
-`...firebird.expression.ddl.exception`; the catalogue family is
+`...firebird.expression.statements.ddl.exception`; the catalogue family is
 `list_exceptions()` / `get_exception_info()`.
 
 ## Roles, packages and users

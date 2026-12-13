@@ -12,7 +12,7 @@ from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.ddl.package import (
+    from ..expression.statements.ddl.package import (
         FirebirdCreatePackageStatement,
         FirebirdCreatePackageBodyStatement,
         FirebirdDropPackageStatement,
@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 
 
 class FirebirdPackageMixin:
+
+    #: This module aggregates package DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def format_create_package_statement(self, expr: "FirebirdCreatePackageStatement") -> Tuple[str, tuple]:
         """Format CREATE PACKAGE name AS <declarations>."""

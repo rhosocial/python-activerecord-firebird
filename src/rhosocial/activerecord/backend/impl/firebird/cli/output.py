@@ -4,7 +4,7 @@
 from typing import Any, Dict, List, Optional
 
 
-def format_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None) -> str:
+def render_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None) -> str:
     """Format query results as a text table.
 
     Args:
@@ -38,21 +38,21 @@ def format_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None
     return "\n".join(lines)
 
 
-def format_json(rows: List[Dict[str, Any]]) -> str:
+def render_json(expr: List[Dict[str, Any]]) -> str:
     """Format query results as JSON."""
     import json
-    return json.dumps(rows, indent=2, default=str)
+    return json.dumps(expr, indent=2, default=str)
 
 
-def format_csv(rows: List[Dict[str, Any]]) -> str:
+def render_csv(expr: List[Dict[str, Any]]) -> str:
     """Format query results as CSV."""
-    if not rows:
+    if not expr:
         return ""
 
-    columns = list(rows[0].keys())
+    columns = list(expr[0].keys())
     lines = [",".join(f'"{c}"' for c in columns)]
 
-    for row in rows:
+    for row in expr:
         values = [str(row.get(c, "")).replace('"', '""') for c in columns]
         lines.append(",".join(f'"{v}"' for v in values))
 
@@ -67,13 +67,20 @@ def format_csv(rows: List[Dict[str, Any]]) -> str:
 #: every member, is what keeps "offered" and "producible" from drifting apart.
 OUTPUT_CHOICES = ["table", "json", "csv", "tsv"]
 
-#: The narrower set ``info`` offers.
+
+#: Whether the optional ``rich`` dependency can provide the table renderer.
 #:
-#: ``info`` prints one object's facts, a shape the plain-text provider lays out
-#: better than a record table; offering csv and tsv there would advertise two
-#: renderings of a single row. The name says which surface it belongs to, so
-#: the two lists are not one name answering two questions.
-INFO_OUTPUT_CHOICES = ["table", "json"]
+#: Probing once, at import time, gives the tests and the factory the same
+#: answer: "table" means the rich table when this is true and JSON when it is
+#: false, so a test that asserts printed content has to know which run it is
+#: in rather than discover it from the output.
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider
+
+    RICH_AVAILABLE = True
+except ImportError:  # rich is optional; the CLI falls back to JSON without it.
+    RichOutputProvider = None
+    RICH_AVAILABLE = False
 
 
 def create_provider(output_format: str, ascii_borders: bool = False):
@@ -82,17 +89,10 @@ def create_provider(output_format: str, ascii_borders: bool = False):
         JsonOutputProvider, CsvOutputProvider, TsvOutputProvider
     )
 
-    try:
-        from rhosocial.activerecord.backend.output_rich import RichOutputProvider
-        rich_available = True
-    except ImportError:
-        rich_available = False
-        RichOutputProvider = None
-
-    if output_format == "table" and not rich_available:
+    if output_format == "table" and not RICH_AVAILABLE:
         output_format = "json"
 
-    if output_format == "table" and rich_available:
+    if output_format == "table" and RICH_AVAILABLE:
         from rich.console import Console
         return RichOutputProvider(console=Console(), ascii_borders=ascii_borders)
     if output_format == "json":

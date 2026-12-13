@@ -1,7 +1,9 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/function.py
 """Firebird function support mixin."""
 
-from typing import Dict, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
+
+from ..suggestion.function_suggestion import FirebirdFunctionSuggestionMixin
 
 from .version_boundaries import _norm_version
 
@@ -9,7 +11,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression import bases
 
 
-class FirebirdFunctionMixin:
+class FirebirdFunctionMixin(FirebirdFunctionSuggestionMixin):
+
+    #: This module aggregates the function spellings; it answers no single question.
+    __capability_kind__ = "container"
 
     _FIREBIRD_FUNCTION_VERSIONS = {
         "gen_uuid": ((2, 5, 0), None),
@@ -25,31 +30,6 @@ class FirebirdFunctionMixin:
         "lpad": ((2, 5, 0), None),
         "rpad": ((2, 5, 0), None),
     }
-
-    def supports_functions(self) -> Dict[str, bool]:
-        from rhosocial.activerecord.backend.expression.functions import __all__ as core_functions
-        expression_constructors = {
-            "xmlagg",
-            "xmlattributes",
-            "xmlcomment",
-            "xmlconcat",
-            "xmlelement",
-            "xmlexists",
-            "xmlforest",
-            "xmlparse",
-            "xmlpi",
-            "xmlquery",
-            "xmlroot",
-            "xmlserialize",
-            "xmltable",
-        }
-        result = {}
-        for func_name in core_functions:
-            if func_name not in expression_constructors:
-                result[func_name] = True
-        for func_name, (_min_ver, _max_ver) in self._FIREBIRD_FUNCTION_VERSIONS.items():
-            result[func_name] = self._is_firebird_function_supported(func_name)
-        return result
 
     def _is_firebird_function_supported(self, func_name: str) -> bool:
         version_range = self._FIREBIRD_FUNCTION_VERSIONS.get(func_name)
@@ -168,7 +148,7 @@ class FirebirdFunctionMixin:
         on this path is a user-defined function, whose name is the user's
         own and none of this backend's business.
         """
-        from rhosocial.activerecord.backend.expression.core import FunctionCall
+        from rhosocial.activerecord.backend.expression.functions import FunctionCall
 
         if (expr.func_name or "").upper() in self._PINNED_AGGREGATE_NAMES:
             inner = FunctionCall(

@@ -13,10 +13,16 @@ from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.database import FirebirdCreateDatabaseStatement, FirebirdDropDatabaseStatement
+    from ..expression.statements import (
+        FirebirdCreateDatabaseStatement,
+        FirebirdDropDatabaseStatement,
+    )
 
 
 class FirebirdDatabaseMixin:
+
+    #: This module aggregates database DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def supports_create_database(self) -> bool:
         return self.version_at_least((2, 5, 0))

@@ -89,7 +89,7 @@ with backend.transaction():
 |------|----------------|
 | `DATEDIFF`、事务性 DDL | 2.5 / 所有受支持版本 |
 | CTE、窗口函数、`RETURNING`、`BOOLEAN`、identity 列、sequences、`OFFSET/FETCH` | 3.0 |
-| `DECFLOAT`、`INT128`、带时区的时间类型、`SKIP LOCKED`、publications | 4.0 |
+| `DECFLOAT`、`INT128`、带时区的时间类型、`SKIP LOCKED`、窗口帧子句、`GENERATED ALWAYS`/`INCREMENT BY` identity、publications | 4.0 |
 
 权威列表见[支持的版本](../../en_US/introduction/supported_versions.md)与
 [能力门控与快速失败](../../en_US/introduction/capability_gates.md)。

@@ -13,7 +13,7 @@ import pytest
 from rhosocial.activerecord.backend.dialect import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     InsertStatement,
-    Literal,
+    Parameter,
     OnConflictClause,
     ValuesSource,
 )
@@ -39,7 +39,7 @@ class TestOnConflictCapabilities:
 
     def test_on_conflict_clause_rejected_not_dropped(self, dialect):
         """Regression: on_conflict used to be silently dropped; now it raises."""
-        source = ValuesSource(dialect, values_list=[[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, values_list=[[Parameter(dialect, 1)]])
         clause = OnConflictClause(dialect, conflict_target=["id"], do_nothing=True)
         expr = InsertStatement(dialect, into=Table(dialect, "users"), source=source, on_conflict=clause)
 
@@ -47,7 +47,7 @@ class TestOnConflictCapabilities:
             expr.to_sql()
 
     def test_multiple_on_conflict_clauses_rejected(self, dialect):
-        source = ValuesSource(dialect, values_list=[[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, values_list=[[Parameter(dialect, 1)]])
         clause1 = OnConflictClause(dialect, conflict_target=["a"], do_nothing=True)
         clause2 = OnConflictClause(dialect, conflict_target=["b"], do_nothing=True)
         expr = InsertStatement(dialect, into=Table(dialect, "t"), source=source, on_conflict=[clause1, clause2])
@@ -57,7 +57,7 @@ class TestOnConflictCapabilities:
 
     def test_plain_insert_still_works(self, dialect):
         """An INSERT without on_conflict renders normally."""
-        source = ValuesSource(dialect, values_list=[[Literal(dialect, 1)]])
+        source = ValuesSource(dialect, values_list=[[Parameter(dialect, 1)]])
         expr = InsertStatement(dialect, into=Table(dialect, "users"), columns=["id"], source=source)
         sql, params = expr.to_sql()
         assert "INSERT INTO" in sql

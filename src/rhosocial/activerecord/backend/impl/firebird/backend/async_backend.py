@@ -35,7 +35,7 @@ import time
 from concurrent.futures import Executor
 from typing import Optional, Tuple
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.operations import execution_log_context
 from rhosocial.activerecord.backend import errors as exc
 from rhosocial.activerecord.backend.introspection.backend_mixin import IntrospectorBackendMixin
@@ -47,6 +47,7 @@ from rhosocial.activerecord.backend.result import QueryResult
 from rhosocial.activerecord.backend.schema import StatementType
 
 from ..config import FirebirdConnectionConfig
+from .._scan import find_version_triplet
 from ..mixins import (
     FirebirdBackendMixin,
     track_firebird_backend,
@@ -63,8 +64,15 @@ from ..query_nodes import (
 )
 
 
-_shared_executor_instance = None
-_shared_executor_lock = None
+class _SharedExecutorState:
+    """Process-wide executor state, mutated through an object, never rebound."""
+
+    def __init__(self) -> None:
+        self.instance: Optional[Executor] = None
+        self.lock = threading.Lock()
+
+
+_shared_executor_state = _SharedExecutorState()
 
 
 def _shared_firebird_executor() -> "Executor":
@@ -77,15 +85,14 @@ def _shared_firebird_executor() -> "Executor":
     serialized process-wide, which avoids the libfbclient crashes seen
     when many worker threads coexist.
     """
-    global _shared_executor_instance, _shared_executor_lock
-    if _shared_executor_instance is None:
+    state = _shared_executor_state
+    if state.instance is None:
         from concurrent.futures import ThreadPoolExecutor
-        if _shared_executor_lock is None:
-            _shared_executor_lock = threading.Lock()
-        with _shared_executor_lock:
-            if _shared_executor_instance is None:
-                _shared_executor_instance = ThreadPoolExecutor(max_workers=1)
-    return _shared_executor_instance
+
+        with state.lock:
+            if state.instance is None:
+                state.instance = ThreadPoolExecutor(max_workers=1)
+    return state.instance
 
 
 class AsyncFirebirdBackend(
@@ -140,8 +147,19 @@ class AsyncFirebirdBackend(
         self._cursor = None
         self._is_connected = False
         self._transaction_manager = AsyncFirebirdTransactionManager(self)
+        # Serialises connect/disconnect/reconnect across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's
+        # current event loop, and a backend may be constructed before one
+        # exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
         self._register_firebird_adapters()
         self.log(logging.DEBUG, "Initialized AsyncFirebirdBackend")
+
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
 
     # ------------------------------------------------------------------
     # Connection lifecycle
@@ -149,6 +167,15 @@ class AsyncFirebirdBackend(
 
     async def connect(self) -> None:
         """Establish a connection to the Firebird database asynchronously."""
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Open the connection; the caller holds ``_connection_lock``."""
+        if self._connection is not None:
+            # Two tasks that both saw "no connection" must not each open one.
+            return
+        ensure_reconnect_allowed(self, "connect")
         self._ensure_client_library()
         try:
             import firebird.driver as fdb
@@ -186,29 +213,82 @@ class AsyncFirebirdBackend(
 
     async def disconnect(self) -> None:
         """Close the connection to the Firebird database."""
-        if self._connection:
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self) -> None:
+        """Close the connection; the caller holds ``_connection_lock``.
+
+        An active transaction is rolled back first. The connection object and
+        the transaction manager are cleared in ``finally`` even when that
+        rollback fails (the usual case when the session already died): keeping
+        a dead connection installed would let the next statement run outside
+        the caller's transaction.
+        """
+        connection = self._connection
+        cursor = self._cursor
+        manager = self._transaction_manager
+        if connection is None:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self._is_connected = False
+            untrack_firebird_backend(self)
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from Firebird (async)")
+        loop = asyncio.get_event_loop()
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as rollback_error:  # noqa: BLE001 - the close must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {rollback_error}",
+                    )
+            if cursor is not None:
+                try:
+                    await loop.run_in_executor(self._executor, cursor.close)
+                except Exception as cursor_error:
+                    self.log(logging.DEBUG, f"Error closing cursor during disconnect: {cursor_error}")
+            untrack_firebird_connection(connection)
             try:
-                loop = asyncio.get_event_loop()
-                if self._cursor:
-                    await loop.run_in_executor(self._executor, self._cursor.close)
-                    self._cursor = None
-                untrack_firebird_connection(self._connection)
-                await loop.run_in_executor(self._executor, self._connection.close)
-                self.log(logging.INFO, "Disconnected from Firebird (async)")
-            except Exception as e:
-                self.log(logging.WARNING, f"Error disconnecting from Firebird: {e}")
-            finally:
-                self._connection = None
-                self._is_connected = False
-                untrack_firebird_backend(self)
+                await loop.run_in_executor(self._executor, connection.close)
+            except Exception as close_error:
+                self.log(logging.DEBUG, f"Error closing connection during disconnect: {close_error}")
+            self.log(logging.INFO, "Disconnected from Firebird (async)")
+        finally:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self._is_connected = False
+            untrack_firebird_backend(self)
 
     async def ping(self, reconnect: bool = True) -> bool:
-        """Check if the connection is alive."""
+        """Check if the connection is alive.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
+        """
         if not self._is_connected or self._connection is None:
-            if reconnect:
+            self.log(logging.DEBUG, "No active connection during ping")
+            if not reconnect:
+                return False
+            ensure_reconnect_allowed(self, "ping")
+            try:
                 await self.connect()
                 return True
-            return False
+            except exc.ConnectionLostError:
+                raise
+            except Exception as connect_error:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {connect_error}")
+                return False
         try:
             loop = asyncio.get_event_loop()
             cursor = self._cursor
@@ -230,14 +310,41 @@ class AsyncFirebirdBackend(
                     except Exception:
                         pass
         except Exception:
-            if reconnect:
-                try:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                except Exception:
-                    return False
+            self.log(logging.WARNING, "Firebird connection ping failed")
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect():
+                return True
+            self.log(logging.WARNING, "Reconnection failed after ping")
             return False
+
+    async def _reconnect(self) -> bool:
+        """Replace the connection, serialised and guarded.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._connection
+        async with self._lock():
+            # Another task may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                await self._disconnect_locked()
+                await self._connect_locked()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as reconnect_error:
+                self.log(logging.WARNING, f"Reconnection failed: {reconnect_error}")
+                return False
 
     async def get_server_version(self) -> Tuple[int, int, int]:
         """Get the Firebird server version asynchronously."""
@@ -282,10 +389,9 @@ class AsyncFirebirdBackend(
                     await loop.run_in_executor(self._executor, cursor.close)
                 except Exception:
                     pass
-        import re
-        match = re.search(r'(\d+)\.(\d+)\.(\d+)', version_str)
-        if match:
-            return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        version = find_version_triplet(version_str)
+        if version is not None:
+            return version
         return (2, 5, 0)
 
     async def introspect_and_adapt(self) -> None:
@@ -682,6 +788,13 @@ class AsyncFirebirdBackend(
 
     @property
     def transaction_manager(self) -> AsyncFirebirdTransactionManager:
+        """Get the Firebird async transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so the next transaction starts from a clean one.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = AsyncFirebirdTransactionManager(self)
         return self._transaction_manager
 
     # ------------------------------------------------------------------

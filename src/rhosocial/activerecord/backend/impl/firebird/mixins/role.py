@@ -11,10 +11,10 @@ from typing import Tuple, TYPE_CHECKING
 from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-from ..expression.ddl.role import FirebirdRoleAlterClause
+from ..expression.statements.ddl.role import FirebirdRoleAlterClause
 
 if TYPE_CHECKING:
-    from ..expression.ddl.role import (
+    from ..expression.statements.ddl.role import (
         FirebirdCreateRoleStatement,
         FirebirdAlterRoleStatement,
         FirebirdDropRoleStatement,
@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 
 
 class FirebirdRoleMixin:
+
+    #: This module aggregates role DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def supports_roles(self) -> bool:
         return self.version_at_least((2, 5, 0))

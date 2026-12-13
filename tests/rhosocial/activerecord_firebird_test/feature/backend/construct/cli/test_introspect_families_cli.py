@@ -27,6 +27,8 @@ from typing import Optional
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.impl.firebird.cli import introspect as introspect_cli
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.cli.introspect import (
@@ -38,6 +40,7 @@ from rhosocial.activerecord.backend.introspection.types import (
     ColumnValueFrequency,
     JoinCoverage,
 )
+
 
 #: The eight families this change wires, and the switch that gates each.
 #: The dialect declares four of them; the rest it declines, and the
@@ -221,6 +224,7 @@ class TestTheSchemaWideFamilies:
         assert "does not take an object name" in capsys.readouterr().err
 
 
+@no_rich
 class TestTheColumnProfilesBranch:
     """A column the engine refuses to measure stays in the answer."""
 
@@ -316,6 +320,7 @@ class TestTheColumnProfilesBranch:
         assert "not measured" not in capsys.readouterr().err
 
 
+@no_rich
 class TestTheValueSamplesBranch:
     """A table and a column, and a limit that is not sent unasked."""
 
@@ -407,6 +412,7 @@ class TestTheValueSamplesBranch:
         assert payload[0]["count"] == 7
 
 
+@no_rich
 class TestTheJoinCoverageBranch:
     """Four names, both sides of the measurement, in the order they are asked."""
 

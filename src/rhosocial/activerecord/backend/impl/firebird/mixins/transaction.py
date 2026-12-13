@@ -6,13 +6,17 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.transaction import (
+    from rhosocial.activerecord.backend.expression.statements import (
         BeginTransactionStatement,
         SetTransactionStatement,
     )
 
 
 class FirebirdTransactionMixin:
+
+    #: No group-level master gate: each transaction mode/wait/savepoint question
+    #: is answered by its own probe beside the formatters.
+    __capability_gate__ = False
 
     def supports_transaction_wait(self) -> bool:
         """Firebird's ``SET TRANSACTION`` grammar accepts ``WAIT`` and ``NO WAIT``.
@@ -27,6 +31,28 @@ class FirebirdTransactionMixin:
         return True
 
     def supports_transaction_mode(self) -> bool:
+        return True
+
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """Firebird has no dirty-read level."""
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """Firebird has no ``REPEATABLE READ``; ``SNAPSHOT`` is its stable read."""
+        return False
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """``SERIALIZABLE`` is not a Firebird isolation level."""
+        return False
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """``SNAPSHOT`` is Firebird's old "concurrency" isolation.
+
+        Every transaction reads the database state as of its own start. It is
+        one of the two levels ``SET TRANSACTION ISOLATION LEVEL`` accepts here
+        (``READ COMMITTED`` is the other), so the generic ``False`` is
+        overridden.
+        """
         return True
 
     def supports_isolation_level_in_begin(self) -> bool:
@@ -46,6 +72,7 @@ class FirebirdTransactionMixin:
         level_map = {
             IsolationLevel.READ_UNCOMMITTED: "READ COMMITTED",
             IsolationLevel.READ_COMMITTED: "READ COMMITTED",
+            IsolationLevel.SNAPSHOT: "SNAPSHOT",
             IsolationLevel.REPEATABLE_READ: "SNAPSHOT",
             IsolationLevel.SERIALIZABLE: "SNAPSHOT TABLE STABILITY",
         }
@@ -97,6 +124,7 @@ class FirebirdTransactionMixin:
             level_map = {
                 IsolationLevel.READ_UNCOMMITTED: "READ COMMITTED",
                 IsolationLevel.READ_COMMITTED: "READ COMMITTED",
+                IsolationLevel.SNAPSHOT: "SNAPSHOT",
                 IsolationLevel.REPEATABLE_READ: "SNAPSHOT",
                 IsolationLevel.SERIALIZABLE: "SNAPSHOT TABLE STABILITY",
             }

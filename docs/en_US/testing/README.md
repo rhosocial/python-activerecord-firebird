@@ -43,19 +43,21 @@ runs the whole `tests/` tree with `pytest -n auto`:
 
 | Python | Firebird |
 |--------|----------|
+| 3.11 | 3 (firebird-driver 2.x requires Python >=3.11) |
+| 3.12 | 4 |
 | 3.11 | 5 |
 | 3.12 | 6-snapshot |
 | 3.13 | 5 |
 | 3.14 | 6-snapshot |
 | 3.15 | 6-snapshot (GIL only; no free-threaded driver wheel) |
 
-Two limits worth remembering when reading test results:
-
-- there is no Firebird 4 or earlier leg, so the `publications` gate's `False`
-  branch is pinned by unit tests against a simulated version, while its `True`
-  branch runs live;
-- declined introspection families have no statement to run, so their correctness
-  is the `False` answer itself and the CLI tests pin the refusal.
+The 3 and 4 legs matter: they exercise the `False` side of the version gates that
+the newer legs only assert as `True` — window frame clauses, `GENERATED ALWAYS`
+and `INCREMENT BY` identity spellings, the 4.0-only catalogue columns and the
+`publications` introspection family. Those branches are now live-tested rather
+than pinned by simulated-version unit tests. Declined introspection families have
+no statement to run, so their correctness is the `False` answer itself and the CLI
+tests pin the refusal.
 
 ## Local runs
 

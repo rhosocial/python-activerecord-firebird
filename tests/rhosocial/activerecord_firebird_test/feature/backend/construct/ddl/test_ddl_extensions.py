@@ -16,13 +16,13 @@ from rhosocial.activerecord.backend.expression.statements import (
 from rhosocial.activerecord.backend.expression.types.integer import IntegerType
 from rhosocial.activerecord.backend.expression.types.numeric import DecimalType
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.ddl.domain import (
+from rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.domain import (
     FirebirdAlterDomainExpression,
     FirebirdCreateDomainExpression,
     FirebirdDomainAlterMode,
     FirebirdDropDomainExpression,
 )
-from rhosocial.activerecord.backend.impl.firebird.expression.ddl.package import (
+from rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.package import (
     FirebirdCreatePackageBodyStatement,
     FirebirdCreatePackageStatement,
     FirebirdDropPackageStatement,

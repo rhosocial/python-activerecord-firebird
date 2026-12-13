@@ -15,9 +15,8 @@ else.
 """
 
 from enum import Enum
-from typing import Tuple
+from typing import Tuple, TYPE_CHECKING
 
-from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import (
     Domain,
@@ -28,10 +27,18 @@ from rhosocial.activerecord.backend.expression.objects import (
     Trigger,
 )
 
-from ..expression.comment import FirebirdCommentObjectType
+from ..expression.statements import FirebirdCommentObjectType
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements import FirebirdCommentOnStatement
 
 
 class FirebirdCommentMixin:
+
+    #: The group is addressed by the capability the probe names, not by the module.
+    __capability_group__ = "comment_on"
+    #: COMMENT ON is one capability; the existing one-check validator is the gate.
+    __capability_gate__ = "validate_comment_on"
 
     #: COMMENT ON target kinds that name a catalogue object, and the kind of
     #: object each one is. A view is the same kind of name as a table, and a
@@ -56,13 +63,21 @@ class FirebirdCommentMixin:
     def supports_comment_on(self) -> bool:
         return self.version_at_least((2, 5, 0))
 
-    def format_comment_on_statement(self, expr) -> Tuple[str, tuple]:
+    def validate_comment_on(self, expr: "FirebirdCommentOnStatement") -> bool:
+        """One check: standalone COMMENT ON is supported. Returns True or raises."""
+        if not self.supports_comment_on():
+            raise UnsupportedFeatureError(self.name, "COMMENT ON")
+        return True
+
+    def format_comment_on_statement(
+        self, expr: "FirebirdCommentOnStatement"
+    ) -> Tuple[str, tuple]:
         """Format COMMENT ON <object> IS 'text' (or IS NULL to remove).
 
         Accepts any comment expression carrying ``object_type``,
         ``object_name`` and ``comment``.
         """
-        self._check_comment_version("COMMENT ON")
+        self.validate_comment_on(expr)
 
         # ``object_type`` accepts the enum or its raw spelling.
         object_type = (
@@ -114,12 +129,3 @@ class FirebirdCommentMixin:
     def _quote_literal(self, value: str) -> str:
         """Inline a string literal with Firebird single-quote escaping."""
         return f"'{value.replace(chr(39), chr(39) * 2)}'"
-
-    def _check_comment_version(self, feature: str) -> None:
-        version = getattr(self, 'version', (2, 5, 0))
-        if _norm_version(version) < (2, 5, 0):
-            raise UnsupportedFeatureError(
-                self.name,
-                feature,
-                "Firebird 2.5 or later is required for COMMENT ON statements.",
-            )

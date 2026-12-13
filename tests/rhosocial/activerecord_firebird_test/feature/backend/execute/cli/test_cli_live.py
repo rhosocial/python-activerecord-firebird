@@ -122,10 +122,8 @@ class TestInfoLiveCli:
         main(["info", "-o", "json", *_connection_argv(live_cli_backend.config)])
         payload = json.loads(capsys.readouterr().out)
         assert isinstance(payload, dict)
-        assert payload["database"]["type"] == "firebird"
-        assert payload["database"]["connected"] is True
-        assert payload["protocols"]
-        assert "Firebird-specific" in payload["protocols"]
+        assert payload["backend"] == "Firebird"
+        assert payload["connection"]["connected"] is True
 
 
 class TestQueryLiveCli:

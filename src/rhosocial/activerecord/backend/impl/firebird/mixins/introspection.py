@@ -23,11 +23,9 @@ throughout:
 from typing import Any, List, Optional, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import (
-    CastExpression,
-    Column,
-    Subquery,
-)
+from rhosocial.activerecord.backend.expression.functions import CastExpression
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.sources import Subquery
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.introspection.types import ProfileSource
 
@@ -90,12 +88,16 @@ if TYPE_CHECKING:  # pragma: no cover
 class FirebirdIntrospectionMixin:
     """What Firebird can be asked about, and how each question is spelled.
 
-    The capability switches answer for the dialect; the formatters write the
+    The support switches answer for the dialect; the formatters write the
     SQL. They were previously spread over a ``INTROSPECTION_QUERIES`` mapping
     and a set of ``_make_*`` builders on the introspector, which meant the
     same query existed twice and the formatters -- the only copy the
     expression layer can reach -- did not exist at all.
     """
+
+    #: This module aggregates the introspection query families; it answers no
+    #: single question, so it is a container rather than a group.
+    __capability_kind__ = "container"
 
     # ------------------------------------------------------------------ #
     # Capabilities
@@ -400,14 +402,28 @@ class FirebirdIntrospectionMixin:
 
         The core's ``get_table_info`` synthesizes its answer from the list,
         column, index and foreign-key questions, so this one is not on that
-        path. It still has to be a real question for the statement to be
-        renderable: it asks for the relation and for whether it is a view.
+        path. It is the question the neutral table state asks instead: one
+        relation row carrying its name, whether it is a view, its relation
+        kind, its comment and whether Firebird owns it.
+
+        ``RDB$RELATION_TYPE`` is what tells a persistent table from an
+        external, monitoring or global-temporary relation;
+        ``RDB$DESCRIPTION`` is where ``COMMENT ON TABLE`` stores its text. A
+        view is still a relation, so it is answered rather than excluded:
+        the caller asked about the name, and the state's ``kind`` says what
+        it is.
         """
         params = expr.get_params()
         self.reject_namespace(params.get("schema"))
         return select_sql(
             self,
-            [column(self, "RDB$RELATION_NAME"), column(self, "RDB$VIEW_BLR")],
+            [
+                column(self, "RDB$RELATION_NAME"),
+                column(self, "RDB$VIEW_BLR"),
+                column(self, "RDB$RELATION_TYPE"),
+                column(self, "RDB$DESCRIPTION"),
+                column(self, "RDB$SYSTEM_FLAG"),
+            ],
             from_=relation(self, "RDB$RELATIONS"),
             where=compare(
                 self,
@@ -523,6 +539,7 @@ class FirebirdIntrospectionMixin:
                 column(self, "RDB$UNIQUE_FLAG", "i", alias="UNIQUE_FLAG"),
                 column(self, "RDB$INDEX_INACTIVE", "i", alias="INACTIVE"),
                 column(self, "RDB$INDEX_TYPE", "i", alias="INDEX_TYPE"),
+                column(self, "RDB$CONSTRAINT_NAME", "rc", alias="CONSTRAINT_NAME"),
                 column(self, "RDB$CONSTRAINT_TYPE", "rc", alias="CONSTRAINT_TYPE"),
                 column(self, "RDB$FIELD_NAME", "isg", alias="FIELD_NAME"),
                 column(self, "RDB$FIELD_POSITION", "isg", alias="FIELD_POSITION"),
@@ -1120,10 +1137,16 @@ class FirebirdIntrospectionMixin:
             column(self, "RDB$OWNER_NAME", alias="OWNER_NAME"),
             column(self, "RDB$VALID_BLR", alias="VALID_BLR"),
             column(self, "RDB$PRIVATE_FLAG", alias="PRIVATE_FLAG"),
-            column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"),
-            column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
-            column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
         ]
+        # RDB$SQL_SECURITY was added to RDB$PROCEDURES in Firebird 4.0.
+        if self.version_at_least((4, 0, 0)):
+            projections.append(column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"))
+        projections.extend(
+            [
+                column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
+                column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
+            ]
+        )
         if params.get("include_source", False):
             projections.append(
                 column(self, "RDB$PROCEDURE_SOURCE", alias="PROCEDURE_SOURCE")
@@ -1219,10 +1242,16 @@ class FirebirdIntrospectionMixin:
             column(self, "RDB$MODULE_NAME", alias="MODULE_NAME"),
             column(self, "RDB$ENTRYPOINT", alias="ENTRYPOINT"),
             column(self, "RDB$PRIVATE_FLAG", alias="PRIVATE_FLAG"),
-            column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"),
-            column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
-            column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
         ]
+        # RDB$SQL_SECURITY was added to RDB$FUNCTIONS in Firebird 4.0.
+        if self.version_at_least((4, 0, 0)):
+            projections.append(column(self, "RDB$SQL_SECURITY", alias="SQL_SECURITY"))
+        projections.extend(
+            [
+                column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
+                column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
+            ]
+        )
         if params.get("include_source", False):
             projections.append(
                 column(self, "RDB$FUNCTION_SOURCE", alias="FUNCTION_SOURCE")
@@ -1382,15 +1411,24 @@ class FirebirdIntrospectionMixin:
                     literal(self, 0, inline=True),
                 )
             )
-        return select_sql(
-            self,
+        projections = [
+            column(self, "RDB$ROLE_NAME", alias="ROLE_NAME"),
+            column(self, "RDB$OWNER_NAME", alias="OWNER_NAME"),
+        ]
+        # RDB$SYSTEM_PRIVILEGES is a Firebird 4.0 addition to RDB$ROLES.
+        if self.version_at_least((4, 0, 0)):
+            projections.append(
+                column(self, "RDB$SYSTEM_PRIVILEGES", alias="SYSTEM_PRIVILEGES")
+            )
+        projections.extend(
             [
-                column(self, "RDB$ROLE_NAME", alias="ROLE_NAME"),
-                column(self, "RDB$OWNER_NAME", alias="OWNER_NAME"),
-                column(self, "RDB$SYSTEM_PRIVILEGES", alias="SYSTEM_PRIVILEGES"),
                 column(self, "RDB$SYSTEM_FLAG", alias="SYSTEM_FLAG"),
                 column(self, "RDB$DESCRIPTION", alias="DESCRIPTION"),
-            ],
+            ]
+        )
+        return select_sql(
+            self,
+            projections,
             from_=relation(self, "RDB$ROLES"),
             where=conjunction(self, *conditions) if conditions else None,
             order_by=[column(self, "RDB$ROLE_NAME")],
@@ -1640,7 +1678,7 @@ class FirebirdIntrospectionMixin:
     ) -> tuple:
         """Render the publication listing (Firebird 4 and later).
 
-        The relation is absent on older servers, which the capability switch
+        The relation is absent on older servers, which the support switch
         reports; the formatter is written once and does not branch on version.
         """
         params = expr.get_params()
@@ -1685,14 +1723,14 @@ class FirebirdIntrospectionMixin:
     def _profile_label(self, text: Optional[str], alias: str):
         """A constant label as a named projection.
 
-        A :class:`~...expression.core.Literal` is deliberately unaliasable -- a
+        A :class:`~...expression.value_types.parameter.Parameter` is deliberately unaliasable -- a
         value has nothing to name -- so the constant is cast to ``VARCHAR``, the
         smallest node that carries a result name. ``None`` is the same node
         holding SQL ``NULL``, which projects an absent figure without inventing
         one. ``VARCHAR`` rather than ``CHAR``: Firebird blank-pads ``CHAR``, and
         a padded label is a different string.
         """
-        from rhosocial.activerecord.backend.expression.types.string import VarCharType
+        from rhosocial.activerecord.backend.expression.types import VarCharType
 
         width = len(text) if text is not None else 1
         return CastExpression(
@@ -1722,7 +1760,7 @@ class FirebirdIntrospectionMixin:
             IsNullPredicate,
             SumFunction,
         )
-        from rhosocial.activerecord.backend.expression.types.string import VarCharType
+        from rhosocial.activerecord.backend.expression.types import VarCharType
 
         column = Column(self, column_name)
         slots: List[Any] = [

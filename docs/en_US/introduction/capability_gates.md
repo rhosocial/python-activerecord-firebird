@@ -25,11 +25,44 @@ The same mechanism gates DDL and DML entry points: `supports_create_table()`,
 transactions (`supports_transactional_ddl()` is `True`), and savepoints are
 supported by the transaction manager.
 
+## Write read-back and bulk scope
+
+Firebird returns affected rows with `RETURNING` (3.0+), not with `RETURNING ... INTO`.
+The mechanism is immediate for `INSERT`, `UPDATE` and `DELETE` alike, so the
+dialect's `suggest_dml_returning` answers `mechanism=IMMEDIATE`,
+`result=ROW` from that floor:
+
+- a single-row write gets `scope=SINGLE`;
+- `bulk_create` gets `scope=PER_ROW`, because the backend writes one INSERT per
+  row when returned columns are requested; each statement has its own
+  `RETURNING` result set. A true multi-row statement is never assumed;
+- before 3.0 there is no `RETURNING`, so the answer is `FOLLOW_UP` when the row
+  can be read back, and `NONE` otherwise:
+  - an INSERT reads after the write, by a caller-supplied key (`PRIMARY_KEY`)
+    or, failing that, the model's natural key (`NATURAL_KEY`); without either
+    key the answer is `NONE`;
+  - an UPDATE reads after the write, a DELETE reads before it (the row is gone
+    once the delete runs). Both use the primary key when the caller supplied
+    one and the write predicate otherwise.
+
+The follow-up is a recipe, not SQL: `follow_up` carries the `timing`
+(`AFTER_WRITE` / `BEFORE_WRITE`), the `key_source` (`PRIMARY_KEY` /
+`NATURAL_KEY` / `WRITE_PREDICATE`) and the `lock` (`NONE` for an after-write
+read, `ROW` for a before-write read). The read always runs in the write's
+transaction — that is what `FOLLOW_UP` means — and it is single-row.
+
+A bulk insert that needs every key should supply caller keys or run per-row inserts.
+See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## Function-level gates
 
-`supports_functions()` returns a per-function truth map built from version floors.
-For example, `datediff` is gated at Firebird 2.5; this is the check to make before
-constructing a `seconds_between` node. See
+`suggest_functions()` returns the SQL-function catalogue: a `FunctionSuggestion`
+whose `functions` frozen set holds only the names this version renders, built
+from version floors. For example, `datediff` is gated at Firebird 2.5; test
+`"datediff" in suggest_functions().functions` before constructing a
+`seconds_between` node. See
 [Date/time differences](../querying/seconds_between.md#availability).
 
 ## Introspection gates
@@ -41,6 +74,11 @@ Introspection has its own probe set, described in detail in
 - `supports_table_storage_introspection()` answers `False` unconditionally
   (per-table storage is `gstat` output, not a catalogue question);
 - `supports_publication_introspection()` answers `True` from Firebird 4.0.0;
+- inside the DDL layer, window frame clauses, `GENERATED ALWAYS AS IDENTITY`,
+  `INCREMENT BY`, and the `RDB$SQL_SECURITY` / `RDB$SYSTEM_PRIVILEGES` catalogue
+  columns are version-gated at 4.0 — Firebird 3 has the feature family but not
+  that specific spelling, and the dialect declines it by name rather than
+  emitting SQL the server rejects;
 - the four operational families (`unused-indexes`, `table-stats`, `runtime`,
   `index-stats`), DDL extraction, object dependencies, partitions and extensions
   remain `False`.

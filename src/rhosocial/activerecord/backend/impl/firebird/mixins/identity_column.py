@@ -21,10 +21,26 @@ than rendered.
 """
 
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 
 class FirebirdIdentityColumnMixin:
     """Firebird's answers to the core identity / auto-increment probes."""
+
+    #: The identity clause is one capability: the existing one-check validator
+    #: (used by the shared formatter) is the gate, declared here beside Firebird's
+    #: measured answers.
+    __capability_gate__ = "validate_identity_clause"
+
+    def validate_identity_clause(self, expr: object) -> bool:
+        """One check: Firebird accepts a ``GENERATED ... AS IDENTITY`` column."""
+        if not self.supports_identity_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "IDENTITY column",
+                f"{self.name} does not support IDENTITY columns.",
+            )
+        return True
 
     def supports_identity_column(self) -> bool:
         """Whether Firebird accepts ``GENERATED ... AS IDENTITY``.
@@ -35,14 +51,15 @@ class FirebirdIdentityColumnMixin:
         return self.version_at_least(FIREBIRD_VERSION_BOUNDARIES["IDENTITY"])
 
     def supports_identity_generation_always(self) -> bool:
-        """``GENERATED ALWAYS`` executes on Firebird 3.0+.
+        """``GENERATED ALWAYS AS IDENTITY`` executes on Firebird 4.0+.
 
-        Measured on 5.0.4 and 6.0.0. The server enforces the mode -- a
-        user-supplied value for an ``ALWAYS`` column is rejected at INSERT --
-        so the request is expressible as asked, with no downgrade to
-        ``BY DEFAULT``.
+        Measured on 3.0, 4.0, 5.0.4 and 6.0.0. Firebird 3 accepts only the
+        ``BY DEFAULT`` spelling; ``ALWAYS`` is a -104 token error there. The
+        server enforces the mode -- a user-supplied value for an ``ALWAYS``
+        column is rejected at INSERT -- so the request is expressible as asked
+        on the versions that do accept it, with no downgrade.
         """
-        return True
+        return self.version_at_least((4, 0, 0))
 
     def supports_identity_start(self) -> bool:
         """``START WITH`` executes inside the identity clause.
@@ -53,12 +70,12 @@ class FirebirdIdentityColumnMixin:
         return True
 
     def supports_identity_increment(self) -> bool:
-        """``INCREMENT BY`` executes inside the identity clause.
+        """``INCREMENT BY`` executes inside the identity clause on 4.0+.
 
-        Measured on 5.0.4 and 6.0.0; the option is part of Firebird's identity
-        grammar.
+        Measured on 3.0, 4.0, 5.0.4 and 6.0.0: Firebird 3 accepts ``START
+        WITH`` but rejects ``INCREMENT BY`` with a -104 token error.
         """
-        return True
+        return self.version_at_least((4, 0, 0))
 
     def supports_identity_minvalue(self) -> bool:
         """Firebird's identity clause has no ``MINVALUE``.

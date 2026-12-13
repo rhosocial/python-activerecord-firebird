@@ -134,23 +134,23 @@ class TestFirebirdDialectPagination:
     """Pagination support tests."""
 
     def test_rows_syntax_fb2_5(self, sqlite_style_dialect):
-        sql, params = sqlite_style_dialect.format_limit_offset(limit=10, offset=20)
+        sql, params = sqlite_style_dialect.build_limit_offset(limit=10, offset=20)
         assert "ROWS" in sql
         assert "21" in sql
         assert "30" in sql
 
     def test_offset_fetch_fb4(self, fb4_dialect):
-        sql, params = fb4_dialect.format_limit_offset(limit=10, offset=20)
+        sql, params = fb4_dialect.build_limit_offset(limit=10, offset=20)
         assert "OFFSET" in sql
         assert "FETCH" in sql
 
     def test_offset_fetch_fb3(self, dialect):
-        sql, params = dialect.format_limit_offset(limit=10, offset=20)
+        sql, params = dialect.build_limit_offset(limit=10, offset=20)
         assert "OFFSET" in sql
         assert "FETCH" in sql
 
     def test_no_limit_offset(self, dialect):
-        sql, params = dialect.format_limit_offset()
+        sql, params = dialect.build_limit_offset()
         assert sql == ""
 
 
@@ -159,7 +159,9 @@ class TestFirebirdDialectTransaction:
 
     def test_format_set_transaction(self, dialect):
         from rhosocial.activerecord.backend.transaction import IsolationLevel, TransactionMode
-        from rhosocial.activerecord.backend.expression.transaction import SetTransactionStatement
+        from rhosocial.activerecord.backend.expression.statements.transaction import (
+            SetTransactionStatement,
+        )
 
         expr = SetTransactionStatement(
             dialect,
@@ -174,23 +176,27 @@ class TestFirebirdDialectTransaction:
 
 
 class TestFirebirdDialectFunctions:
-    """Function support tests."""
+    """Function catalogue tests."""
 
-    def test_supports_functions_returns_dict(self, dialect):
-        result = dialect.supports_functions()
-        assert isinstance(result, dict)
-        assert len(result) > 0
+    def test_suggest_functions_returns_catalogue(self, dialect):
+        from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
 
-    def test_gen_uuid_supported(self, dialect):
-        result = dialect.supports_functions()
-        assert "gen_uuid" in result
+        result = dialect.suggest_functions()
+        assert isinstance(result, FunctionSuggestion)
+        assert isinstance(result.functions, frozenset)
+        assert len(result.functions) > 0
+        assert result.state == "actions"
+
+    def test_gen_uuid_is_catalogued(self, dialect):
+        result = dialect.suggest_functions()
+        assert "gen_uuid" in result.functions
 
     def test_sqlxml_constructors_are_not_plain_functions(self, dialect):
-        result = dialect.supports_functions()
+        result = dialect.suggest_functions()
         sqlxml_constructors = [
             "xmlparse", "xmlserialize", "xmlelement", "xmlattributes",
             "xmlforest", "xmlconcat", "xmlcomment", "xmlpi", "xmlroot",
             "xmlagg", "xmlquery", "xmlexists", "xmltable",
         ]
         for func in sqlxml_constructors:
-            assert func not in result
+            assert func not in result.functions

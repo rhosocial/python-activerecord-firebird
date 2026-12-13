@@ -16,6 +16,9 @@ class FirebirdPartitionMixin:
     methods raise UnsupportedFeatureError.
     """
 
+    #: No group-level master gate: every partition question is answered separately.
+    __capability_gate__ = False
+
     def format_partition_clause(self, expr: "PartitionClause") -> Tuple[str, tuple]:
         raise UnsupportedFeatureError(
             self.name,

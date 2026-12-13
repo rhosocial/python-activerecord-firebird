@@ -65,10 +65,10 @@ parameters are collected in that order:
 ```python
 from datetime import datetime
 
-from rhosocial.activerecord.backend.expression import Literal, seconds_between
+from rhosocial.activerecord.backend.expression import Parameter, seconds_between
 
-start = Literal(dialect, datetime(2026, 6, 4, 10, 0))
-end = Literal(dialect, datetime(2026, 6, 4, 11, 0))
+start = Parameter(dialect, datetime(2026, 6, 4, 10, 0))
+end = Parameter(dialect, datetime(2026, 6, 4, 11, 0))
 expr = seconds_between(dialect, start, end).as_("queue_seconds")
 sql, params = expr.to_sql()
 # sql:    '(CAST(DATEDIFF(MILLISECOND FROM ? TO ?) * 0.001 AS NUMERIC(18, 4))) AS "QUEUE_SECONDS"'
@@ -83,6 +83,7 @@ then quoted (`"QUEUE_SECONDS"`).
 ## Availability
 
 The formatter uses `DATEDIFF`, which this backend already gates at Firebird
-2.5 through `supports_functions()["datediff"]`. On an older server the SQL
-is not accepted; the capability answer is the place to check before
+2.5 through the function catalogue. Check
+`"datediff" in suggest_functions().functions` on an older server; the SQL is not
+accepted there, so the catalogue answer is the place to check before
 constructing the node.

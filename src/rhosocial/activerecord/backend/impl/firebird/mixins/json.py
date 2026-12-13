@@ -24,7 +24,10 @@ turned on. Nothing else in the backend needs to change.
 
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/json.py
 class FirebirdJSONMixin:
-    """Records that this dialect has no JSON path support at all."""
+    """Records that this dialect has no JSON support at all."""
+
+    #: No group-level master gate: path support and type support are separate questions.
+    __capability_gate__ = False
 
     def supports_json_path(self) -> bool:
         """No released Firebird can read a JSON path. See the module docstring.

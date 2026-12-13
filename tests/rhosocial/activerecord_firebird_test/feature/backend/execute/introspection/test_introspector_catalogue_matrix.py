@@ -41,6 +41,19 @@ def live_backend(fb_config):
         pass
 
 
+# Families whose supporting catalog object appeared in Firebird 4.0. On an
+# older server the introspector refuses them by name, so a shape test must not
+# insist on an answer there.
+VERSION_GATED = {"publications"}
+
+
+def _require_family(live_backend, family):
+    if family in VERSION_GATED:
+        dialect = live_backend.dialect
+        if not dialect.version_at_least((4, 0, 0)):
+            pytest.skip(f"{family} requires Firebird 4.0")
+
+
 # Every family a caller can ask about, and the call that asks. The parameters
 # name an object that does not exist: the answer's *shape* is what is under
 # test here, and an empty answer is still an answer.
@@ -72,6 +85,7 @@ class TestEveryFamilyAnswers:
         the CLI print an empty table, so the assertion is on the container the
         caller receives.
         """
+        _require_family(live_backend, family)
         result = call(live_backend.introspector)
         assert isinstance(result, list)
         assert all(
@@ -81,6 +95,7 @@ class TestEveryFamilyAnswers:
     @pytest.mark.parametrize("family,call", FAMILIES, ids=[name for name, _ in FAMILIES])
     def test_asking_twice_answers_the_same(self, live_backend, family, call):
         """The second call is the cached one; it must not disagree with the first."""
+        _require_family(live_backend, family)
         introspector = live_backend.introspector
         first = call(introspector)
         second = call(introspector)

@@ -22,7 +22,10 @@ from rhosocial.activerecord.backend.expression.objects import Table
 
 class FirebirdTableMixin:
 
-    # -- Cascade capability switches (declared on the dialect, Ref to DropTableSupport protocol)
+    #: This module aggregates table DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
+
+    # -- Cascade support switches (declared on the dialect, Ref to DropTableSupport protocol)
 
     def supports_create_table_as(self) -> bool:
         """Whether ``CREATE TABLE ... AS <query>`` (CTAS) is supported.
@@ -71,38 +74,29 @@ class FirebirdTableMixin:
         ``FirebirdAlterTableModifierMixin``, which are action text without a
         table -- is appended after it.
 
-        The action-combination rule is the core's: one comma-separated statement
-        when ``supports_multi_action_alter_table()``, otherwise one statement
-        per action joined by ``;``. What changes here is only where the table
-        name comes from: a :class:`Table` schema object rather than a bare
+        The one-action rule is the core's: one expression renders one action, so
+        a statement carrying several fails fast regardless of whether the engine
+        could parse a comma-separated list. What changes here is only where the
+        table name comes from: a :class:`Table` schema object rather than a bare
         ``format_identifier``, so a name carrying a namespace slot is reported.
 
         Raises:
             TypeError: ``AlterTableStatement.table`` is not a Table. Another
                 object kind would have had its own name rendered as the relation
                 being altered.
+            UnsupportedFeatureError: More than one action was requested on a
+                dialect that cannot combine them. One expression must render one
+                SQL statement; semicolon-joining would hand ``cursor.execute()``
+                an unexecutable string of two statements.
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
                 f"AlterTableStatement.table must be a Table, "
                 f"got {type(expr.table).__name__}"
             )
-        all_params: List[Any] = []
-        action_parts: List[str] = []
-        for action in expr.actions:
-            action_sql, action_params = action.to_sql()
-            action_parts.append(action_sql)
-            all_params.extend(action_params)
-
+        action_sql, action_params = expr.action.to_sql()
         table_sql, _ = expr.table.to_sql()
-        if not action_parts:
-            return f"ALTER TABLE {table_sql}", ()
-
-        if self.supports_multi_action_alter_table():
-            return f"ALTER TABLE {table_sql} {', '.join(action_parts)}", tuple(all_params)
-        return "; ".join(
-            f"ALTER TABLE {table_sql} {part}" for part in action_parts
-        ), tuple(all_params)
+        return f"ALTER TABLE {table_sql} {action_sql}", tuple(action_params)
 
     def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
         """Render CREATE TABLE, naming the relation through a schema object.
@@ -182,7 +176,7 @@ class FirebirdTableMixin:
             # the generic statement has no such clause, and omitting it is the
             # server's own default (ON COMMIT DELETE ROWS). The kind decides
             # whether the question exists, then the field is read.
-            from rhosocial.activerecord.backend.impl.firebird.expression.create_table import (
+            from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
                 FirebirdCreateTableStatement,
             )
 
@@ -208,7 +202,7 @@ class FirebirdTableMixin:
         # ``external_file`` is FirebirdCreateTableStatement's field; the
         # generic statement declares no such clause, so the kind decides
         # whether the question exists, then the field is read.
-        from rhosocial.activerecord.backend.impl.firebird.expression.create_table import (
+        from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
             FirebirdCreateTableStatement,
         )
 
@@ -217,7 +211,7 @@ class FirebirdTableMixin:
 
         return ' '.join(parts), tuple(all_params)
 
-    def format_column_definition(self, col_def: "ColumnDefinition") -> Tuple[str, tuple]:
+    def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
         """Format a single column definition with Firebird-specific syntax.
 
         Accepts both the generic ``ColumnDefinition`` and the Firebird
@@ -233,13 +227,12 @@ class FirebirdTableMixin:
         from rhosocial.activerecord.backend.expression.statements import (
             ColumnDefaultConstraint,
             ColumnGeneratedConstraint,
-            ColumnPrimaryKeyConstraint,
         )
-        from rhosocial.activerecord.backend.impl.firebird.expression.column import (
+        from rhosocial.activerecord.backend.impl.firebird.expression.column_types import (
             FirebirdColumnDefinition,
         )
 
-        if col_def.comment is not None:
+        if expr.comment is not None:
             # Firebird annotates column comments through the standalone
             # COMMENT ON COLUMN statement (no inline column clause); a comment
             # on a column definition is never silently dropped.
@@ -250,28 +243,28 @@ class FirebirdTableMixin:
                 "COMMENT ON COLUMN statement.",
             )
 
-        type_sql, _ = col_def.data_type.to_sql()
-        parts = [self.format_identifier(col_def.name), type_sql]
+        type_sql, _ = expr.data_type.to_sql()
+        parts = [self.format_identifier(expr.name), type_sql]
         params: List[Any] = []
 
-        attr_sql, attr_params = self.format_column_attributes(col_def)
+        attr_sql, attr_params = self.format_column_attributes(expr)
         if attr_sql:
             parts.append(attr_sql.strip())
         params.extend(attr_params)
 
-        if isinstance(col_def, FirebirdColumnDefinition) and col_def.character_set:
-            parts.append(f"CHARACTER SET {col_def.character_set}")
+        if isinstance(expr, FirebirdColumnDefinition) and expr.character_set:
+            parts.append(f"CHARACTER SET {expr.character_set}")
 
         # ``computed_by`` is FirebirdColumnDefinition's field; the generic
         # column definition declares no such clause, so the kind decides
         # whether the question exists, then the field is read.
-        if isinstance(col_def, FirebirdColumnDefinition) and col_def.computed_by:
-            parts.append(f"COMPUTED BY ({col_def.computed_by})")
+        if isinstance(expr, FirebirdColumnDefinition) and expr.computed_by:
+            parts.append(f"COMPUTED BY ({expr.computed_by})")
         else:
             # A generic ColumnGeneratedConstraint maps onto Firebird's
             # ``COMPUTED BY (<expr>)`` form (Firebird has no GENERATED ALWAYS
             # syntax); a declared generated column is never silently dropped.
-            generated = col_def.generated_expression
+            generated = expr.generated_expression
             if generated is not None:
                 gen_sql, gen_params = generated.expression.to_sql()
                 parts.append(f"COMPUTED BY ({gen_sql})")
@@ -279,7 +272,7 @@ class FirebirdTableMixin:
 
         constraint_parts = []
         default_parts: List[str] = []
-        for constraint in col_def.constraints:
+        for constraint in expr.constraints:
             branch = constraint.branch
             if isinstance(branch, ColumnDefaultConstraint):
                 # ``DEFAULT`` is rendered through its own branch value rather
@@ -337,8 +330,8 @@ class FirebirdTableMixin:
         # ``collation`` is FirebirdColumnDefinition's field; the generic column
         # definition declares no such clause, so the kind decides whether the
         # question exists, then the field is read.
-        if isinstance(col_def, FirebirdColumnDefinition) and col_def.collation:
-            parts.append(f"COLLATE {col_def.collation}")
+        if isinstance(expr, FirebirdColumnDefinition) and expr.collation:
+            parts.append(f"COLLATE {expr.collation}")
 
         return ' '.join(parts), tuple(params)
 

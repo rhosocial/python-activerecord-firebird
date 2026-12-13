@@ -10,6 +10,8 @@ import asyncio
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird.cli import introspect as introspect_mod
 from rhosocial.activerecord.backend.impl.firebird.cli.introspect import INTROSPECT_TYPES
@@ -341,6 +343,7 @@ HAPPY_PATH_TYPES = [
 ]
 
 
+@no_rich
 class TestIntrospectHandleHappyPaths:
     @pytest.mark.parametrize("argv,marker,call_prefix", HAPPY_PATH_TYPES)
     def test_each_type_output(self, monkeypatch, capsys, argv, marker, call_prefix):
@@ -483,6 +486,7 @@ class TestIntrospectArgumentValidation:
         assert excinfo.value.code == 2
 
 
+@no_rich
 class TestIntrospectAsyncPath:
     @pytest.mark.parametrize("argv,marker,call_prefix", HAPPY_PATH_TYPES)
     def test_each_type_answers(self, capsys, argv, marker, call_prefix):
@@ -579,3 +583,4 @@ class TestIntrospectErrorPaths:
             introspect_mod.handle(args)
         assert excinfo.value.code == 1
         assert "Error during introspection" in capsys.readouterr().err
+

@@ -4,6 +4,9 @@
 
 class FirebirdIdentifierMixin:
 
+    #: No group-level master gate: this is one naming hook, not a capability question.
+    __capability_gate__ = False
+
     def format_identifier(self, identifier: str, need_quote: bool = True) -> str:
         """Format identifier using Firebird's double-quote quoting.
 
@@ -22,5 +25,14 @@ class FirebirdIdentifierMixin:
                     stacklevel=2,
                 )
             return identifier
-        escaped = identifier.upper().replace('"', '""')
-        return f'"{escaped}"'
+        return f'"{self._escape_identifier_atom(identifier)}"'
+
+    @staticmethod
+    def _escape_identifier_atom(identifier: str) -> str:
+        """Escape one declared identifier atom; the formatter only concatenates.
+
+        Firebird folds unquoted identifiers to upper case, so the declared atom
+        is folded here, next to the quote doubling, before the formatter wraps
+        it. No assembled SQL is inspected or rewritten.
+        """
+        return identifier.upper().replace('"', '""')

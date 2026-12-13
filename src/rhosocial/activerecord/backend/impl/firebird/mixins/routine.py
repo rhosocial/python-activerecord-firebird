@@ -14,10 +14,10 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Function, Procedure
 
-from ..expression.ddl.routine import FirebirdRoutineMode
+from ..expression.statements.ddl.routine import FirebirdRoutineMode
 
 if TYPE_CHECKING:
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         FirebirdCreateProcedureStatement,
         FirebirdCreateFunctionStatement,
         FirebirdDropRoutineStatement,
@@ -25,6 +25,9 @@ if TYPE_CHECKING:
 
 
 class FirebirdRoutineMixin:
+
+    #: This module aggregates routine DDL statement kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def format_create_procedure_statement(self, expr: "FirebirdCreateProcedureStatement") -> Tuple[str, tuple]:
         """Format CREATE [OR ALTER | RECREATE] PROCEDURE ... AS <body>."""

@@ -13,7 +13,7 @@ does **not** render, and the reason is that it cannot: Firebird's ``TIME`` and
 ``TIMESTAMP`` are its **unzoned** types (§3.4 — *"TIME and TIMESTAMP are
 synonymous to their respective WITHOUT TIME ZONE data types"*), so the only words
 a formatter could write for a zoned concept would declare a column that discards
-the zone offset. Both are named in :meth:`substitute_data_types` with the unzoned
+the zone offset. Both are named in :meth:`suggest_substitute_types` with the unzoned
 concept of the same family as their substitute, and Firebird's own zoned columns
 stay reachable under ``firebird_timetz`` / ``firebird_timestamptz``. See the
 "timetz / timestamptz: deliberately absent" comment above
@@ -101,7 +101,8 @@ Three Firebird facts settle the fields that could not be honoured:
     so a ``TIME`` column keeps four fractional digits whatever the declaration
     said. Coarser granularity is a *value* concern (how the literal or the
     function call is written), not a declared one. So the field is refused by
-    name: :meth:`_check_firebird_temporal_precision`, and :meth:`parse_type`
+    name: :meth:`_check_firebird_temporal_precision`, and the backend's
+    introspection-only :class:`~...introspection.type_parser.FirebirdTypeParser`
     refuses the same string rather than reading a precision out of a production
     that has no place for one. FirebirdSQL/firebird#4779 (CORE-4459) asks for
     ``TIME(p)``/``TIMESTAMP(p)`` and is still open; an unmerged feature request is
@@ -113,12 +114,13 @@ Three Firebird facts settle the fields that could not be honoured:
 
 from __future__ import annotations
 
-import re
-from typing import Dict, Optional, Tuple
+from typing import Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.mixins import DDLTypeMixin
-from rhosocial.activerecord.backend.dialect.protocols import DDLTypeSupport
+from rhosocial.activerecord.backend.dialect.mixins import DataTypeMixin
+from ..suggestion.substitute_type_suggestion import (
+    FirebirdSubstituteTypeSuggestionMixin,
+)
 from rhosocial.activerecord.backend.expression.types import (
     BigIntType,
     BinaryType,
@@ -126,7 +128,6 @@ from rhosocial.activerecord.backend.expression.types import (
     BooleanType,
     CharType,
     CustomType,
-    DataType,
     DateType,
     DateTimeType,
     DecimalType,
@@ -160,7 +161,7 @@ from ..expression.types import (
 )
 
 
-class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
+class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMixin):
     """Firebird's data-type rendering.
 
     A ``TIME`` / ``TIMESTAMP`` declaration accepts a fractional-seconds
@@ -168,6 +169,9 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     server stores — because such a column can honour what it declares; above
     that it cannot, and the declaration is refused.
     """
+
+    #: This module aggregates the data-type table; it answers no single question.
+    __capability_kind__ = "container"
 
     #: Fractional-second digits a Firebird ``TIME``/``TIMESTAMP`` column stores
     #: (language reference §3.4, *Fractions of Seconds*). A declared precision
@@ -431,7 +435,7 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     # ``IntegerType``'s concept, so there is no ``format_data_type_int`` and no
     # ``supports_data_type_int``. One class, one dispatch key, one rendering.
 
-    def format_data_type_integer(self, data_type: IntegerType) -> Tuple[str, tuple]:
+    def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """``INTEGER`` and ``INT`` are both words Firebird's grammar uses for
         this 32-bit integer, and Firebird's own word is ``INTEGER``, so both
         render ``INTEGER``.
@@ -439,11 +443,11 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``unsigned`` is refused rather than rendered, and refused **before** the
         spelling check — see :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type)
-        self.check_spelling(data_type, IntegerType)
+        self._check_firebird_signed(expr)
+        self._check_spelling(expr, IntegerType)
         return "INTEGER", ()
 
-    def format_data_type_bigint(self, data_type: BigIntType) -> Tuple[str, tuple]:
+    def format_data_type_bigint(self, expr: BigIntType) -> Tuple[str, tuple]:
         """``BIGINT`` only.
 
         ``INT8`` is how MySQL and PostgreSQL name this concept; Firebird calls it
@@ -454,11 +458,11 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``unsigned`` is refused rather than rendered, and refused **before** the
         spelling check — see :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type)
-        self.check_spelling(data_type, ("bigint",))
+        self._check_firebird_signed(expr)
+        self._check_spelling(expr, ("bigint",))
         return "BIGINT", ()
 
-    def format_data_type_smallint(self, data_type: SmallIntType) -> Tuple[str, tuple]:
+    def format_data_type_smallint(self, expr: SmallIntType) -> Tuple[str, tuple]:
         """``SMALLINT`` only.
 
         ``INT2`` is the MySQL/PostgreSQL spelling and is not Firebird's; see
@@ -466,11 +470,11 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         rendered, before the spelling check — see
         :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type)
-        self.check_spelling(data_type, ("smallint",))
+        self._check_firebird_signed(expr)
+        self._check_spelling(expr, ("smallint",))
         return "SMALLINT", ()
 
-    def format_data_type_tinyint(self, data_type: TinyIntType) -> Tuple[str, tuple]:
+    def format_data_type_tinyint(self, expr: TinyIntType) -> Tuple[str, tuple]:
         """Firebird has no 1-byte integer, so the concept is *widened* to the
         next size that exists and the column is a ``SMALLINT``. Both spellings
         are accepted because the caller asked for one concept — refusing either
@@ -480,11 +484,11 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``unsigned`` is refused rather than rendered, before the spelling check —
         see :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type)
-        self.check_spelling(data_type, TinyIntType)
+        self._check_firebird_signed(expr)
+        self._check_spelling(expr, TinyIntType)
         return "SMALLINT", ()
 
-    def format_data_type_float(self, data_type: FloatType) -> Tuple[str, tuple]:
+    def format_data_type_float(self, expr: FloatType) -> Tuple[str, tuple]:
         """``FLOAT`` or ``FLOAT(bin_prec)`` — the precision is honoured.
 
         Firebird has exactly one ``FLOAT`` and it is a precision-bearing
@@ -517,13 +521,13 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``unsigned`` is refused rather than rendered, before that call — see
         :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type, "approximate numeric (FLOAT)")
-        self._validate_firebird_float(data_type.precision)
-        if data_type.precision is None:
+        self._check_firebird_signed(expr, "approximate numeric (FLOAT)")
+        self._validate_firebird_float(expr.precision)
+        if expr.precision is None:
             return "FLOAT", ()
-        return f"FLOAT({data_type.precision})", ()
+        return f"FLOAT({expr.precision})", ()
 
-    def format_data_type_real(self, data_type: RealType) -> Tuple[str, tuple]:
+    def format_data_type_real(self, expr: RealType) -> Tuple[str, tuple]:
         """``REAL`` renders ``FLOAT`` — Firebird's *own* synonym, so nothing is
         widened and nothing is lost.
 
@@ -554,10 +558,10 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``unsigned`` is refused rather than rendered — see
         :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type, "approximate numeric (REAL)")
+        self._check_firebird_signed(expr, "approximate numeric (REAL)")
         return "FLOAT", ()
 
-    def format_data_type_double(self, data_type: DoubleType) -> Tuple[str, tuple]:
+    def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
         """``double`` and ``double precision`` are one Firebird type written two
         ways, and Firebird writes the long one, so both render
         ``DOUBLE PRECISION``.
@@ -565,11 +569,11 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``unsigned`` is refused rather than rendered, before the spelling check —
         see :meth:`_check_firebird_signed`.
         """
-        self._check_firebird_signed(data_type, "approximate numeric (DOUBLE PRECISION)")
-        self.check_spelling(data_type, DoubleType)
+        self._check_firebird_signed(expr, "approximate numeric (DOUBLE PRECISION)")
+        self._check_spelling(expr, DoubleType)
         return "DOUBLE PRECISION", ()
 
-    def format_data_type_decimal(self, data_type: DecimalType) -> Tuple[str, tuple]:
+    def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
         """Firebird's grammar spells this concept ``NUMERIC``, ``DECIMAL`` and
         ``DEC``, and all three name the same exact fixed-point storage, so all
         three are accepted and the declared one is rendered as Firebird's
@@ -580,27 +584,27 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`_check_firebird_signed`. Those two are untouched and still fire
         for a signed declaration.
         """
-        self._check_firebird_signed(data_type, "exact numeric (DECIMAL)")
-        self.check_spelling(data_type, DecimalType)
-        self._validate_numeric(data_type.precision, data_type.scale)
-        if data_type.precision is not None and data_type.scale is not None:
-            return f"DECIMAL({data_type.precision}, {data_type.scale})", ()
-        if data_type.precision is not None:
-            return f"DECIMAL({data_type.precision})", ()
+        self._check_firebird_signed(expr, "exact numeric (DECIMAL)")
+        self._check_spelling(expr, DecimalType)
+        self._validate_numeric(expr.precision, expr.scale)
+        if expr.precision is not None and expr.scale is not None:
+            return f"DECIMAL({expr.precision}, {expr.scale})", ()
+        if expr.precision is not None:
+            return f"DECIMAL({expr.precision})", ()
         return "DECIMAL", ()
 
-    def format_data_type_boolean(self, data_type: BooleanType) -> Tuple[str, tuple]:
+    def format_data_type_boolean(self, expr: BooleanType) -> Tuple[str, tuple]:
         """``BOOLEAN`` only.
 
         ``BOOL`` is an abbreviation no Firebird version's grammar contains —
         Firebird 3 introduced the type as ``BOOLEAN`` and has no alias for it —
         so the spelling is refused instead of being answered with a declaration
         the server would reject."""
-        self.check_spelling(data_type, ("boolean",))
+        self._check_spelling(expr, ("boolean",))
         self._check_fb3_type("BOOLEAN")
         return "BOOLEAN", ()
 
-    def format_data_type_varchar(self, data_type: VarCharType) -> Tuple[str, tuple]:
+    def format_data_type_varchar(self, expr: VarCharType) -> Tuple[str, tuple]:
         """``VARCHAR``, and ``CHARACTER VARYING`` — SQL's long form of the same
         variable-length character string, which Firebird's own parser accepts and
         which is therefore a legitimate thing to find in a type string read back
@@ -612,18 +616,19 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         the n argument is mandatory"); see
         :attr:`_FB_RENDERED_VARCHAR_LENGTH` for the citations and for the open
         tracker issue that adds 255 after 5.0. The number is read from there
-        rather than written here so this fallback and :meth:`parse_type` cannot
-        drift apart on it, and so the reason it is not a
-        :meth:`type_parameter_defaults` entry — a server that will not create the
-        column supplies nothing to read back — stays attached to the number.
+        rather than written here so this fallback and the backend's introspection
+        :class:`~...introspection.type_parser.FirebirdTypeParser` cannot drift
+        apart on it, and so the reason it is a backend choice rather than a
+        server-reported default — a server that will not create the column
+        supplies nothing to read back — stays attached to the number.
         """
-        self.check_spelling(data_type, VarCharType)
-        length = data_type.length
+        self._check_spelling(expr, VarCharType)
+        length = expr.length
         if length is None:
             length = self._FB_RENDERED_VARCHAR_LENGTH
         return f"VARCHAR({length})", ()
 
-    def format_data_type_char(self, data_type: CharType) -> Tuple[str, tuple]:
+    def format_data_type_char(self, expr: CharType) -> Tuple[str, tuple]:
         """``CHAR`` and ``CHARACTER`` are the same fixed-length character
         string in Firebird's grammar; both render ``CHAR(n)``, Firebird's own
         word for it.
@@ -632,15 +637,15 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         documented default — *"If the number of characters is not specified, 1 is
         used by default"*, the same sentence in the 2.5, 3.0, 4.0 and 5.0
         references — so the server stores it and reports it back in
-        ``RDB$CHARACTER_LENGTH`` and :meth:`type_parameter_defaults` declares it.
+        ``RDB$CHARACTER_LENGTH``, and :attr:`_FB_CHAR_DEFAULT_LENGTH` records it.
         A type bound to this dialect has already resolved to that 1 in its own
         ``length``; the fallback reads the one declaration so a type built
         without a dialect renders the same number.
         """
-        self.check_spelling(data_type, CharType)
-        length = data_type.length
+        self._check_spelling(expr, CharType)
+        length = expr.length
         if length is None:
-            length = self.type_parameter_defaults()["char"]["length"]
+            length = self._FB_CHAR_DEFAULT_LENGTH
         return f"CHAR({length})", ()
 
     def _firebird_lob_length(self, data_type, declaration: str) -> Optional[int]:
@@ -675,7 +680,7 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
             )
         return length
 
-    def format_data_type_text(self, data_type: TextType) -> Tuple[str, tuple]:
+    def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
         """``TEXT`` — rendered as ``BLOB SUB_TYPE TEXT``, which is how Firebird
         spells unbounded character data.
 
@@ -692,12 +697,12 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         than any VARCHAR limit is still satisfied; what changes is the declared
         segment size, which keeps the field identity in the DDL.
         """
-        self.check_spelling(data_type, ("text",))
-        length = self._firebird_lob_length(data_type, "BLOB SUB_TYPE TEXT")
+        self._check_spelling(expr, ("text",))
+        length = self._firebird_lob_length(expr, "BLOB SUB_TYPE TEXT")
         segment = f" SEGMENT SIZE {length}" if length is not None else ""
         return f"BLOB SUB_TYPE TEXT{segment}", ()
 
-    def format_data_type_datetime(self, data_type: DateTimeType) -> Tuple[str, tuple]:
+    def format_data_type_datetime(self, expr: DateTimeType) -> Tuple[str, tuple]:
         """``DATETIME`` is not a Firebird type name; Firebird's is ``TIMESTAMP``,
         and in Dialect 3 it is exactly the date-and-time column this concept
         means. So this is a *rename*, not a widening or a narrowing, and the
@@ -708,10 +713,10 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         on a type Firebird spells the same way, because the substitute shares the
         unzoned ``TimestampType``'s grammar and so cannot carry the field either.
         """
-        self._check_firebird_temporal_precision(data_type, "TIMESTAMP")
+        self._check_firebird_temporal_precision(expr, "TIMESTAMP")
         return "TIMESTAMP", ()
 
-    def format_data_type_date(self, data_type: DateType) -> Tuple[str, tuple]:
+    def format_data_type_date(self, expr: DateType) -> Tuple[str, tuple]:
         """``DATE``.
 
         ``DateType`` declares no identity field, so there is nothing here to
@@ -720,7 +725,7 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         """
         return "DATE", ()
 
-    def format_data_type_time(self, data_type: TimeType) -> Tuple[str, tuple]:
+    def format_data_type_time(self, expr: TimeType) -> Tuple[str, tuple]:
         """``TIME`` — §3.4.2: *"For a bare TIME, WITHOUT TIME ZONE is assumed"*,
         so the short word names the unzoned column exactly, and
         :class:`FirebirdTimeWithoutTimeZoneType` renders the long spelling of the
@@ -729,13 +734,13 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         ``precision`` is refused rather than rendered or dropped — see
         :meth:`_check_firebird_temporal_precision`.
         """
-        self._check_firebird_temporal_precision(data_type, "TIME")
+        self._check_firebird_temporal_precision(expr, "TIME")
         return "TIME", ()
 
     # --- timetz / timestamptz: deliberately absent ---------------------------
     #
     # There is no ``format_data_type_timetz`` and no ``format_data_type_timestamptz``.
-    # Both concepts are **substituted** in :meth:`substitute_data_types` instead,
+    # Both concepts are **substituted** in :meth:`suggest_substitute_types` instead,
     # and the reason is that Firebird's grammar makes the two impossible to render
     # from the generic concepts:
     #
@@ -752,25 +757,26 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     #   ``format_data_type_firebird_timestamptz`. Two dispatch keys naming one
     #   Firebird column would make ``name`` — which D3 makes the concept's
     #   identity — a lie for one of them, and would break the round trip the
-    #   catalog relies on: ``parse_type("TIMESTAMP WITH TIME ZONE")`` answers with
-    #   ``FirebirdTimeStampTzType``, so a ``timestamptz`` renderer would emit words
-    #   that parse back into a *different* class.
+    #   catalog relies on: the introspection parser answers
+    #   ``FirebirdTimeStampTzType`` for ``TIMESTAMP WITH TIME ZONE``, so a
+    #   ``timestamptz`` renderer would emit words that parse back into a
+    #   *different* class.
     # * Neither zoned declaration takes a precision argument (§3.4, §3.12), so
     #   ``precision`` could not be honoured either — which is why the substitute is
     #   the unzoned concept *and* that concept refuses a precision by name. See
     #   :meth:`_check_firebird_temporal_precision`.
 
-    def format_data_type_timestamp(self, data_type: TimestampType) -> Tuple[str, tuple]:
+    def format_data_type_timestamp(self, expr: TimestampType) -> Tuple[str, tuple]:
         """``TIMESTAMP`` — §3.4.3: *"For a bare TIMESTAMP, WITHOUT TIME ZONE is
         assumed"*, so the short word names the unzoned column exactly.
 
         ``precision`` is refused rather than rendered or dropped — see
         :meth:`_check_firebird_temporal_precision`.
         """
-        self._check_firebird_temporal_precision(data_type, "TIMESTAMP")
+        self._check_firebird_temporal_precision(expr, "TIMESTAMP")
         return "TIMESTAMP", ()
 
-    def format_data_type_blob(self, data_type: BlobType) -> Tuple[str, tuple]:
+    def format_data_type_blob(self, expr: BlobType) -> Tuple[str, tuple]:
         """``BLOB`` — the concept's default spelling and Firebird's own name for
         unbounded binary storage.
 
@@ -785,26 +791,26 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         declaration carries. The column stays unbounded, so the minimum the
         declaration asks for is always met without narrowing the storage.
         """
-        self.check_spelling(data_type, ("blob",))
-        length = self._firebird_lob_length(data_type, "BLOB")
+        self._check_spelling(expr, ("blob",))
+        length = self._firebird_lob_length(expr, "BLOB")
         segment = f" SEGMENT SIZE {length}" if length is not None else ""
         return f"BLOB{segment}", ()
 
-    def format_data_type_binary(self, data_type: BinaryType) -> Tuple[str, tuple]:
-        return (f"CHAR({data_type.length}) CHARACTER SET OCTETS" if data_type.length is not None else "BLOB"), ()
+    def format_data_type_binary(self, expr: BinaryType) -> Tuple[str, tuple]:
+        return (f"CHAR({expr.length}) CHARACTER SET OCTETS" if expr.length is not None else "BLOB"), ()
 
-    def format_data_type_varbinary(self, data_type: VarBinaryType) -> Tuple[str, tuple]:
-        return (f"VARCHAR({data_type.length}) CHARACTER SET OCTETS" if data_type.length is not None else "BLOB"), ()
+    def format_data_type_varbinary(self, expr: VarBinaryType) -> Tuple[str, tuple]:
+        return (f"VARCHAR({expr.length}) CHARACTER SET OCTETS" if expr.length is not None else "BLOB"), ()
 
-    def format_data_type_uuid(self, data_type: UUIDType) -> Tuple[str, tuple]:
+    def format_data_type_uuid(self, expr: UUIDType) -> Tuple[str, tuple]:
         return "CHAR(16) CHARACTER SET OCTETS", ()
 
-    def format_data_type_custom(self, data_type: CustomType) -> Tuple[str, tuple]:
-        return data_type.raw, ()
+    def format_data_type_custom(self, expr: CustomType) -> Tuple[str, tuple]:
+        return expr.raw, ()
 
     # --- Firebird-specific type formatters (dispatch key = type name) ---
 
-    def format_data_type_firebird_char(self, data_type: FirebirdCharType) -> Tuple[str, tuple]:
+    def format_data_type_firebird_char(self, expr: FirebirdCharType) -> Tuple[str, tuple]:
         """``CHAR(n) CHARACTER SET UTF8`` — the fixed-length concept with the
         column's character set written out, so the declaration does not depend on
         the database default. ``CHARACTER`` is accepted for the same reason as in
@@ -814,26 +820,26 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         the one declaration rather than repeated; see :meth:`format_data_type_char`
         for why Firebird's 1 is a documented default and not a choice of this
         backend."""
-        self.check_spelling(data_type, CharType)
-        length = data_type.length
+        self._check_spelling(expr, CharType)
+        length = expr.length
         if length is None:
-            length = self.type_parameter_defaults()["firebird_char"]["length"]
+            length = self._FB_CHAR_DEFAULT_LENGTH
         return f"CHAR({length}) CHARACTER SET UTF8", ()
 
-    def format_data_type_firebird_varchar(self, data_type: FirebirdVarCharType) -> Tuple[str, tuple]:
+    def format_data_type_firebird_varchar(self, expr: FirebirdVarCharType) -> Tuple[str, tuple]:
         """``VARCHAR(n) CHARACTER SET UTF8``; see
         :meth:`format_data_type_firebird_char` for why the character set is part
         of the rendered declaration, and :meth:`format_data_type_varchar` for why
         the unsized ``VARCHAR(255)`` here is a decision of this backend rather
         than a Firebird default — it is the same number, named once in
         :attr:`_FB_RENDERED_VARCHAR_LENGTH`."""
-        self.check_spelling(data_type, VarCharType)
-        length = data_type.length
+        self._check_spelling(expr, VarCharType)
+        length = expr.length
         if length is None:
             length = self._FB_RENDERED_VARCHAR_LENGTH
         return f"VARCHAR({length}) CHARACTER SET UTF8", ()
 
-    def format_data_type_firebird_timestamptz(self, data_type: FirebirdTimeStampTzType) -> Tuple[str, tuple]:
+    def format_data_type_firebird_timestamptz(self, expr: FirebirdTimeStampTzType) -> Tuple[str, tuple]:
         """``TIMESTAMP WITH TIME ZONE`` — Firebird 4.0+, and the whole declaration.
 
         No precision is written, and a declared one is **refused** — see
@@ -848,10 +854,10 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         a capability this backend may write.
         """
         self._check_fb4_type("TIMESTAMP WITH TIME ZONE")
-        self._check_firebird_temporal_precision(data_type, "TIMESTAMP WITH TIME ZONE")
+        self._check_firebird_temporal_precision(expr, "TIMESTAMP WITH TIME ZONE")
         return "TIMESTAMP WITH TIME ZONE", ()
 
-    def format_data_type_firebird_timetz(self, data_type: FirebirdTimeTzType) -> Tuple[str, tuple]:
+    def format_data_type_firebird_timetz(self, expr: FirebirdTimeTzType) -> Tuple[str, tuple]:
         """``TIME WITH TIME ZONE`` — Firebird 4.0+.
 
         Six bytes: the four of a ``TIME`` plus two for either an offset in minutes
@@ -864,12 +870,12 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`format_data_type_firebird_timestamptz`.
         """
         self._check_fb4_type("TIME WITH TIME ZONE")
-        self._check_firebird_temporal_precision(data_type, "TIME WITH TIME ZONE")
+        self._check_firebird_temporal_precision(expr, "TIME WITH TIME ZONE")
         return "TIME WITH TIME ZONE", ()
 
     def format_data_type_firebird_time_without_time_zone(
         self,
-        data_type: FirebirdTimeWithoutTimeZoneType,
+        expr: FirebirdTimeWithoutTimeZoneType,
     ) -> Tuple[str, tuple]:
         """``TIME WITHOUT TIME ZONE`` — Firebird 4.0+'s spelled-out long form of
         the bare ``TIME``, which Firebird required alongside its zoned ``TIME WITH
@@ -886,10 +892,10 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         :meth:`format_data_type_firebird_timestamptz`.
         """
         self._check_fb4_type("TIME WITHOUT TIME ZONE")
-        self._check_firebird_temporal_precision(data_type, "TIME WITHOUT TIME ZONE")
+        self._check_firebird_temporal_precision(expr, "TIME WITHOUT TIME ZONE")
         return "TIME WITHOUT TIME ZONE", ()
 
-    def format_data_type_firebird_decfloat(self, data_type: FirebirdDecFloatType) -> Tuple[str, tuple]:
+    def format_data_type_firebird_decfloat(self, expr: FirebirdDecFloatType) -> Tuple[str, tuple]:
         """``DECFLOAT(dec_prec)`` — Firebird 4.0+, with the width always written.
 
         The width is written even when the caller did not name one, because the
@@ -906,9 +912,9 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
         default follows the same line.
         """
         self._check_fb4_type("DECFLOAT")
-        return f"DECFLOAT({data_type.precision})", ()
+        return f"DECFLOAT({expr.precision})", ()
 
-    def format_data_type_firebird_int128(self, data_type: FirebirdInt128Type) -> Tuple[str, tuple]:
+    def format_data_type_firebird_int128(self, expr: FirebirdInt128Type) -> Tuple[str, tuple]:
         """Format INT128 (Firebird 4.0+)."""
         self._check_fb4_type("INT128")
         return "INT128", ()
@@ -927,8 +933,8 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
 
         Single source of truth for every Firebird 4.0 gate in this mixin —
         :meth:`_check_fb4_type`, the ``supports_data_type_firebird_*`` probes
-        and the zoned spellings :meth:`parse_type` recognises — so parsing and
-        rendering cannot disagree about whether the type exists.
+        and the zoned spellings the introspection parser recognises — so parsing
+        and rendering cannot disagree about whether the type exists.
 
         A dialect that has not been adapted answers ``False``: the 4.0 types
         are a capability nobody has confirmed yet, and the renderer's refusal
@@ -951,7 +957,7 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
             )
 
     # ------------------------------------------------------------------
-    # DDLTypeSupport — per-type support declarations
+    # DataTypeSupport — per-type support declarations
     #
     # 1:1 correspondence with format_data_type_* family (protocol contract).
     # ------------------------------------------------------------------
@@ -1011,7 +1017,7 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     # WITHOUT TIME ZONE data types"). The zoned columns are Firebird's own words
     # — ``TIME WITH TIME ZONE`` / ``TIMESTAMP WITH TIME ZONE``, 4.0+ — and they
     # are rendered by ``firebird_timetz`` and ``firebird_timestamptz`` below.
-    # Naming the unzoned substitute is ``substitute_data_types``' job; see the
+    # Naming the unzoned substitute is ``suggest_substitute_types``' job; see the
     # "timetz / timestamptz: deliberately absent" comment above
     # ``format_data_type_timestamp``.
 
@@ -1051,135 +1057,6 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     def supports_data_type_firebird_int128(self) -> bool:
         return self.version_at_least((4, 0, 0))
 
-    # ------------------------------------------------------------------
-    # substitute_data_types() — D9
-    #
-    # Every concept the framework models must be either rendered here or named
-    # here. Firebird renders the scalar types and its own ``firebird_*`` family;
-    # what it cannot spell it says so, rather than letting a caller discover the
-    # gap from a bare "unsupported".
-    # ------------------------------------------------------------------
-
-    def substitute_data_types(self) -> Dict[str, type]:
-        """Cross-backend type-consistency suggestions for Firebird.
-
-        Values are the suggested replacement ``DataType`` **classes**, each one a
-        type this dialect really renders — suggesting a class it cannot write
-        would trade a clear "not supported" for a worse one whose advice does not
-        work.
-
-        ``boolean``
-            **Before 3.0 Firebird has no ``BOOLEAN`` type at all**, so the
-            concept is neither rendered nor, currently, substituted -- D9's
-            "silence is not an answer" on every 2.5 server. A flag is stored
-            as ``SMALLINT`` 0/1 there, which is the honest replacement; from
-            3.0 the renderer owns the concept and no substitute is given.
-
-        ``json`` / ``jsonb``
-            Firebird has no JSON type. ``BLOB SUB_TYPE TEXT`` holding JSON text is
-            the documented way to store it — hence :class:`TextType`, which is
-            exactly what ``format_data_type_text`` writes. The content has to be
-            validated by the application; Firebird will not check it.
-
-        ``enum``
-            Firebird has no enum type. A set of labels enforced by hand is a
-            ``VARCHAR(n)`` plus a CHECK constraint, and the length part is what a
-            schema can actually record, so the substitute is
-            :class:`VarCharType` rather than ``CustomType``.
-
-        ``xml``
-            Firebird has no XML type either: no document model, no XPath over it,
-            no schema validation. The document is stored as text, so the
-            substitute is :class:`TextType` — the same answer as for JSON, and for
-            the same reason. This dialect also renders ``CustomType``, so a caller
-            who wants a hand-written declaration can reach for that instead.
-
-        ``array``
-            Firebird **has** array columns — the language reference has a
-            section on them ("3.8. Array Types", in the 2.5, 4.0 and 5.0
-            references alike) and one is declared as ``ARR_INT INTEGER [4]``,
-            with ``INTEGER [0:3, 0:3]`` for two dimensions and subscripts
-            defaulting to 1-based. The storage is a BLOB sub-type, but the
-            *type* is an array, so naming :class:`BlobType` here would be the
-            one claim in this method that is simply untrue.
-
-            What cannot be done instead is to render it, and the reason is
-            worth writing down: Firebird's grammar makes the bounds part of
-            the type — ``array_type: non_charset_simple_type '[' array_spec
-            ']'``, where every dimension needs at least one integer — while
-            :class:`ArrayType` carries only ``dimensions``. There is no bound
-            in the type to write and none the dialect may invent; declaring
-            ``INTEGER [1]`` would silently create a one-element column. The
-            escape hatch is the same one Oracle uses for ``array``: the
-            declaration written by name through :class:`CustomType`, because a
-            declaration is a name here and ``format_data_type_custom`` renders
-            one unchanged. Note the gap that leaves — ``validate_type_name``
-            admits only *empty* ``[]`` array markers, so ``INTEGER [4]`` does
-            not validate and the door is narrower than it should be. That is a
-            core fix, not a Firebird one.
-
-        ``interval``
-            Firebird has no ``INTERVAL`` type. Its own idiom for a duration is a
-            64-bit integer counting units of 1/10000 second, which is what the
-            server's date arithmetic uses internally, so the substitute is
-            :class:`BigIntType`.
-
-        ``timetz`` / ``timestamptz``
-            **Firebird does have zoned time and zoned timestamps.** They arrived in
-            4.0, they are 6 and 10 bytes, and §3.1 Table 3.1 lists them as ``TIME
-            WITH TIME ZONE`` and ``TIMESTAMP WITH TIME ZONE``. What is missing is
-            any way to spell them *from these concepts*: the two short words are
-            Firebird's **unzoned** types — §3.4, in a note under the chapter
-            heading: *"TIME and TIMESTAMP are synonymous to their respective
-            WITHOUT TIME ZONE data types."* So a renderer here could only have
-            answered with a column that discards the zone offset, which is the one
-            property that made these concepts distinct, and it would have done so
-            while reporting success.
-
-            The substitute is therefore the unzoned concept of the same family —
-            :class:`TimeType` for ``timetz``, :class:`TimestampType` for
-            ``timestamptz`` — which is what this backend will render if the zone
-            does not matter. **It is lossy and the loss is the zone**: Firebird
-            stores the zoned forms at UTC plus two bytes of offset-or-named-zone
-            (§3.4, *Storage of Time Zone Types*), and the unzoned form stores
-            neither, converting through the session zone on the way in and out.
-
-            A caller who needs the zone does not get a substitute at all — it gets
-            a Firebird-named concept, which this dialect owns and renders:
-            :class:`~...expression.types.FirebirdTimeTzType` and
-            :class:`~...expression.types.FirebirdTimeStampTzType`, i.e.
-            ``FirebirdTimeTzType()`` and ``FirebirdTimeStampTzType()``. That is
-            also what ``parse_type`` answers with for the words the catalog
-            reports (``RDB$FIELD_TYPE`` 28 and 29), which is why these two keys
-            are substitutes rather than renderers: a ``timestamptz`` renderer
-            would emit words that parse straight back into a different class.
-
-            Neither concept's ``precision`` survives the substitution, and it could
-            not be honoured on this backend in the first place: no Firebird
-            ``TIME``/``TIMESTAMP`` declaration takes one (§3.4, §3.12). The
-            unzoned concepts refuse a declared precision by name, so a
-            ``TimestampTzType(precision=6)`` is answered twice and loudly — first
-            "this dialect does not render ``timestamptz``, it suggests
-            ``TimestampType``", then "a ``TIMESTAMP`` takes no precision argument".
-            Nothing is dropped.
-        """
-        substitutes = {
-            "json": TextType,
-            "jsonb": TextType,
-            "xml": TextType,
-            "enum": VarCharType,
-            "array": CustomType,
-            "interval": BigIntType,
-            "timetz": TimeType,
-            "timestamptz": TimestampType,
-        }
-        # 2.5 has no BOOLEAN; the flag is a SMALLINT there. From 3.0 the
-        # renderer owns the concept, so listing it here too would be a second
-        # contradictory answer.
-        if _norm_version(getattr(self, "version", (3, 0, 0))) < (3, 0, 0):
-            substitutes["boolean"] = SmallIntType
-        return substitutes
-
     # Every substitution above loses something, and the caller is the only one
     # who can act on it — so each caveat goes into the error they are already
     # reading. Core's advice text deliberately does not claim a substitute holds
@@ -1215,21 +1092,10 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
                        "explicitly instead.",
     }
 
-    def substitute_advice(self, name: str) -> str:
-        """State what this substitution gives up, in the caller's error.
-
-        Firebird's two zoned concepts are the sharp case: the stand-in is a
-        *different value*, not another spelling of the same one, because the
-        Firebird reference makes ``TIME`` and ``TIMESTAMP`` synonyms of their
-        unzoned types. A caller who reads only "it suggests ``TimeType``
-        instead" would create a column that silently lost an offset.
-        """
-        caveat = self._LOSSY_SUBSTITUTIONS.get(name)
-        return f"Note: {caveat}" if caveat else ""
-
     # ------------------------------------------------------------------
-    # type_parameter_defaults() — what this server supplies for a
-    # parameter a declaration left undeclared
+    # Widths a declaration may leave undeclared. The server supplies one of
+    # them; the other is this backend's own decision, stated once here so the
+    # formatters and the introspection parser cannot drift apart.
     # ------------------------------------------------------------------
 
     #: Firebird's documented size for a ``CHAR`` declared without one: *"If the
@@ -1267,424 +1133,11 @@ class FirebirdTypeSupportMixin(DDLTypeMixin, DDLTypeSupport):
     #:
     #: A bare ``VARCHAR`` is therefore a syntax error on every version this
     #: backend addresses (``-104 Token unknown``), which is the same answer
-    #: MariaDB gives for its bare ``VARCHAR`` and the reason
-    #: :meth:`type_parameter_defaults` declares no ``varchar`` entry: a server
-    #: that will not create the column supplies nothing to report back, and the
-    #: number this dialect writes has to be one it chose. 255 is that choice and
-    #: it is unchanged — it is what both renderers have always written, it is
-    #: Firebird's own future default rather than an arbitrary figure, and it is
-    #: named here so :meth:`parse_type` and the two ``VARCHAR`` formatters cannot
-    #: drift apart on it.
+    #: MariaDB gives for its bare ``VARCHAR``: a server that will not create the
+    #: column supplies nothing to report back, and the number this dialect
+    #: writes has to be one it chose. 255 is that choice and it is unchanged —
+    #: it is what both renderers have always written, it is Firebird's own
+    #: future default rather than an arbitrary figure, and it is named here so
+    #: the introspection parser and the two ``VARCHAR`` formatters cannot drift
+    #: apart on it.
     _FB_RENDERED_VARCHAR_LENGTH = 255
-
-    def type_parameter_defaults(self) -> Dict[str, Dict[str, object]]:
-        """The widths Firebird supplies for a declaration that named none.
-
-        **One entry, and the reason there is only one is the point.**
-        ``CharType.length`` resolves against this, so ``CharType(d)`` and the
-        ``CharType(length=1)`` that :meth:`parse_type` reads out of a ``CHAR``
-        column are the same column rather than two that render identically and
-        compare unequal.
-
-        ``char`` **and** ``firebird_char`` are declared side by side because
-        :class:`~...expression.types.FirebirdCharType` is the same concept
-        through this backend's own entry point — it adds ``CHARACTER SET UTF8``
-        to the written form and nothing to the storage — and it carries its own
-        ``name``, so it keys its own entry. Two names, one width; a dialect that
-        let them drift apart would be describing one column two ways.
-
-        **What is deliberately absent is the pair that used to be two literals
-        here**, and it is worth being exact about why:
-
-        ``varchar`` / ``firebird_varchar`` — **not declared, because Firebird has
-        no default to declare.** All four references this backend can address say
-        *"There is no default size: the n argument is mandatory"*, §3.12's
-        production puts the parentheses round ``length`` rather than in square
-        brackets, and FirebirdSQL/firebird#8909 is the open request that adds
-        255 — after 5.0. So a ``VarCharType`` bound to this dialect keeps
-        ``None``, which is the honest answer for a declaration the server
-        rejects, and the 255 both formatters write is
-        :attr:`_FB_RENDERED_VARCHAR_LENGTH`: a decision of *this* backend,
-        stated as one, with the vendor's own statement that contradicts any
-        default attached to it. The difference from ``char`` is not degree, it
-        is kind: a bare ``CHAR`` is accepted and stored, a bare ``VARCHAR`` is
-        not accepted at all, and only the first can be read back off a catalog
-        row.
-        https://firebirdsql.org/file/documentation/html/en/refdocs/fblangref50/firebird-50-language-reference.html
-        """
-        return {
-            "char": {"length": self._FB_CHAR_DEFAULT_LENGTH},
-            "firebird_char": {"length": self._FB_CHAR_DEFAULT_LENGTH},
-        }
-
-    # --- Parsing ---
-    #
-    # Canonical over the framework's spelling vocabulary: one concept in, one
-    # class out. A synonym never yields a different class, so ``character
-    # varying`` is a ``VarCharType`` and never a ``CharType``.
-    #
-    # The two long standard forms a Firebird DDL string may legitimately carry —
-    # ``CHARACTER`` and ``CHARACTER VARYING`` — are recorded as the spelling that
-    # was read, so the instance says which word it came from. Nothing else is:
-    # for every other concept Firebird has one word, and recording a synonym
-    # would make an introspected column compare unequal to the same column
-    # declared with that synonym, for no informational gain.
-    #
-    # A word Firebird does not spell — ``INT2``, ``BYTEA``, ``CLOB``, ``BOOL`` —
-    # is still recognised and still yields the concept's class, because a caller
-    # reading a schema may well be handed a type string produced elsewhere. The
-    # instance then carries the canonical spelling, which is the word Firebird
-    # writes, so a parsed value always renders back to a valid column.
-
-    _FB_TINYINT_TYPES = re.compile(r"^(?:TINYINT|INT1)\b", re.IGNORECASE)
-    # ``UNSIGNED`` as a whole word anywhere in a type string.  Every branch below
-    # matches on the word *in front of* the attribute, so this is what stops
-    # ``INTEGER UNSIGNED`` from parsing to a signed ``IntegerType``.  No Firebird
-    # server can have written such a string; see ``_refuse_unsigned_type_string``
-    # for why the branch exists anyway.
-    _UNSIGNED_ATTRIBUTE = re.compile(r"\bUNSIGNED\b", re.IGNORECASE)
-    _FB_INTEGER_TYPES = re.compile(
-        r"^(?:SMALLINT|INT2|INTEGER|INT|BIGINT|INT8)\b", re.IGNORECASE
-    )
-    _FB_FLOAT_TYPES = re.compile(
-        r"^(?:FLOAT|DOUBLE\s+PRECISION|DOUBLE|REAL)\b", re.IGNORECASE
-    )
-    _FB_DECIMAL_TYPES = re.compile(r"^(?:DECIMAL|NUMERIC|DEC)\b", re.IGNORECASE)
-    _FB_STRING_TYPES = re.compile(
-        r"^(?:CHARACTER\s+VARYING|CHAR\s+VARYING|VARCHAR|CHARACTER|CHAR)\b",
-        re.IGNORECASE,
-    )
-    _FB_BLOB_TEXT_TYPES = re.compile(r"^BLOB\s+SUB_TYPE\s+TEXT\b", re.IGNORECASE)
-    _FB_BLOB_TYPES = re.compile(r"^(?:BLOB|BYTEA)\b", re.IGNORECASE)
-    _FB_TEXT_TYPES = re.compile(r"^(?:TEXT|CLOB)\b", re.IGNORECASE)
-    _FB_DATE_TYPES = re.compile(r"^(?:DATE|TIMESTAMP|TIME)\b", re.IGNORECASE)
-    _FB_BOOLEAN_TYPES = re.compile(r"^(?:BOOLEAN|BOOL)\b", re.IGNORECASE)
-
-    # Firebird 4.0's zoned date-time types. These must be matched *before*
-    # ``_FB_DATE_TYPES``, whose pattern stops at the first word and so used to
-    # read a zoned column back as the unzoned concept — which the schema differ
-    # compares with ``!=``, so the zone was invisible to it rather than
-    # reported. The words are the ones Firebird writes: its grammar is
-    # ``TIME [{WITHOUT | WITH} TIME ZONE]`` (§3.4.2) /
-    # ``TIMESTAMP [{WITHOUT | WITH} TIME ZONE]`` (§3.4.3), the same two
-    # productions in the §3.12 Data Type Declaration Syntax, and
-    # RDB$FIELDS.RDB$FIELD_TYPE reports 28 and 29 for the two zoned columns
-    # (language reference, D.11). Firebird's 4.0 pre-release carried
-    # ``RDB$TYPES.RDB$TYPE_NAME`` as ``... WITH TIMEZONE`` without the space
-    # (FirebirdSQL/firebird#6805, fixed for 4.0.0); only the unspaced form is
-    # not recognised here, because the released server never writes it and
-    # RDB$FIELD_TYPE — which is what this dialect reads — is 28/29 either way.
-    #
-    # The optional precision group is matched **so it can be refused**, not so it
-    # can be read: no Firebird ``TIME``/``TIMESTAMP`` declaration carries one, so
-    # ``TIMESTAMP(4) WITH TIME ZONE`` is not a Firebird type name and turning it
-    # into a class whose renderer then raises would leave ``parse_type`` accepting
-    # an input it cannot render back. See
-    # :meth:`_check_firebird_temporal_precision` and
-    # :meth:`_parse_temporal_declaration`.
-    _FB_TIMESTAMP_TZ_TYPES = re.compile(
-        r"^TIMESTAMP(?:\s*\(\s*(\d+)\s*\))?\s+WITH\s+TIME\s+ZONE\b", re.IGNORECASE
-    )
-    _FB_TIME_TZ_TYPES = re.compile(
-        r"^TIME(?:\s*\(\s*(\d+)\s*\))?\s+WITH\s+TIME\s+ZONE\b", re.IGNORECASE
-    )
-    _FB_TIME_WITHOUT_TZ_TYPES = re.compile(
-        r"^TIME(?:\s*\(\s*(\d+)\s*\))?\s+WITHOUT\s+TIME\s+ZONE\b", re.IGNORECASE
-    )
-
-    #: A precision on a bare ``DATE``/``TIME``/``TIMESTAMP``, in the same
-    #: "recognised in order to be refused" spirit as the three zoned patterns
-    #: above. ``_FB_DATE_TYPES`` stops after the first word, so without this the
-    #: tail — ``(4)`` — was simply ignored and ``TIMESTAMP(4)`` parsed as a plain
-    #: ``TIMESTAMP``, i.e. a *different* column than the one that was read.
-    _FB_TEMPORAL_PRECISION = re.compile(
-        r"^(?:DATE|TIMESTAMP|TIME)\s*\(\s*\d+\s*\)", re.IGNORECASE
-    )
-
-    #: The Firebird 4.0 date-time spellings and the class each one renders to.
-    _FB_ZONED_TIME_TYPES = (
-        (_FB_TIMESTAMP_TZ_TYPES, FirebirdTimeStampTzType),
-        (_FB_TIME_TZ_TYPES, FirebirdTimeTzType),
-        (_FB_TIME_WITHOUT_TZ_TYPES, FirebirdTimeWithoutTimeZoneType),
-    )
-
-    #: Firebird 4.0's ``DECFLOAT`` and ``INT128`` — the other two codes the
-    #: introspector reads out of ``RDB$FIELDS.RDB$FIELD_TYPE`` that no pattern
-    #: above claimed. Unrecognised, a real ``DECFLOAT`` column arrived as
-    #: ``CustomType(raw="DECFLOAT")`` and a real ``INT128`` column as
-    #: ``CustomType(raw="INT128")``: opaque names that render themselves
-    #: straight back into DDL. For ``DECFLOAT`` that also lost the declared
-    #: precision, which is a silent identity loss rather than merely an
-    #: unmodelled type — ``FirebirdDecFloatType`` carries ``precision`` in
-    #: :attr:`PARAMETERS`, so a ``DECFLOAT(16)`` column compared equal to a
-    #: ``DECFLOAT(34)`` one and the differ had nothing to report.
-    #:
-    #: The precision is read *out of the name* rather than defaulted, because
-    #: Firebird encodes it there: ``RDB$FIELD_TYPE`` splits the two widths into
-    #: separate codes (24 for ``DECFLOAT(16)``, 25 for ``DECFLOAT(34)`` —
-    #: language reference, D.11) and the introspector writes the matching
-    #: ``DECFLOAT(16)``/``DECFLOAT(34)``. A bare ``DECFLOAT`` is legal Firebird
-    #: and its default is documented — ``dec_prec``, "either 16 or 34; Default is
-    #: 34" (§3.2.2.1) — so that is what a bare one resolves to. Nothing else is
-    #: guessed: ``DECFLOAT(20)`` is rejected by
-    #: :class:`FirebirdDecFloatType`'s constructor rather than rounded to a width
-    #: the declaration never named.
-    _FB_DECFLOAT_TYPES = re.compile(
-        r"^DECFLOAT(?:\s*\(\s*(\d+)\s*\))?(?![A-Za-z0-9_$])", re.IGNORECASE
-    )
-    _FB_INT128_TYPES = re.compile(r"^INT128(?![A-Za-z0-9_$])", re.IGNORECASE)
-
-    #: The documented default for a bare ``DECFLOAT`` — "either 16 or 34; Default
-    #: is 34" (language reference §3.2.2.1, *DECFLOAT*; the parameter is spelled
-    #: ``dec_prec`` there from 5.0 on and ``precision`` in 4.0, with the same
-    #: default in both). Named so the resolution below is one fact written once,
-    #: and so :class:`FirebirdDecFloatType`'s constructor default and this method
-    #: cannot drift apart on it.
-    _FB_DECFLOAT_DEFAULT_PRECISION = 34
-
-    def _reject_temporal_precision(self, raw: str, declared) -> None:
-        """Raise if a ``TIME``/``TIMESTAMP``/``DATE`` declaration names a precision.
-
-        Returns ``None`` — and so is a no-op — when *declared* is ``None``.
-        Kept next to the patterns it serves so the zoned branch and the bare
-        branch cannot disagree about whether a precision is a Firebird thing.
-
-        The message names the field and the two sections that say it is not
-        there, because the caller who wrote ``TIMESTAMP(4) WITH TIME ZONE`` has
-        plainly been told by some other engine that this is legal DDL and needs to
-        be told specifically why it is not. The same fact, from the rendering
-        side, is in :meth:`_check_firebird_temporal_precision`.
-        """
-        if declared is None:
-            return
-        raise ValueError(
-            f"{raw!r} is not a Firebird data type declaration: Firebird's TIME "
-            f"and TIMESTAMP take no precision argument (language reference, "
-            f"chapter 3, sections 3.4.2 and 3.4.3, and the section 3.12 Data "
-            f"Type Declaration Syntax: 'TIME [{{WITHOUT | WITH}} TIME ZONE]' and "
-            f"'TIMESTAMP [{{WITHOUT | WITH}} TIME ZONE]' — identical in the 4.0 "
-            f"and 5.0 references). Firebird stores fractional seconds to "
-            f"ten-thousandths of a second whatever the declaration says, so a "
-            f"lower granularity belongs in the value. Requested upstream as "
-            f"FirebirdSQL/firebird#4779 (CORE-4459)."
-        )
-
-    def _refuse_unsigned_type_string(self, raw: str) -> None:
-        """Refuse a type string that carries an ``UNSIGNED`` attribute.
-
-        :meth:`_check_firebird_signed` closes the door on the way *in* — a
-        declaration.  This closes it on the way *out*: a string.  The same field
-        and the same loss in the other direction, and the reason this file
-        already refuses a temporal ``precision`` string rather than reading one
-        out of a production that has no place for it (see
-        :meth:`_check_firebird_temporal_precision`) applies unchanged here: the
-        branches below match on the word *in front of* the attribute, so without
-        this ``parse_type("INTEGER UNSIGNED")`` would be a plain
-        :class:`IntegerType` — a signed value object for a declaration that says
-        otherwise, and ``==`` would call it equal to the signed column.
-
-        Nothing here claims a catalog row is at stake: Firebird's §3.1 says it
-        does not support an unsigned data type at all and §3.12's *Scalar Data
-        Types Syntax* gives no numeric type an attribute, so no server can have
-        written this string.  The branch guards the caller-supplied path —
-        ``parse_type`` is a documented reader of hand-written DDL — and says so.
-        Documentation-based, like the rest of this backend's signedness answer:
-        no Firebird client library is installed here, so no statement could be
-        sent to a server.
-        """
-        raise UnsupportedFeatureError(
-            self.name,
-            f"an UNSIGNED attribute in a type string ({raw!r}) "
-            f"(Firebird does not support an unsigned numeric data type: language "
-            f"reference chapter 3, section 3.1 says 'Firebird does not support "
-            f"an unsigned integer data type', and section 3.12's Scalar Data "
-            f"Types Syntax gives no numeric type an attribute after it. Reading "
-            f"the attribute off and returning a signed type would compare equal "
-            f"to the signed column, which is the silent loss this refuses. Read "
-            f"from the documentation: no Firebird client library is installed "
-            f"here, so no statement could be sent to a server.)",
-            suggestion=(
-                "Declare the column signed and state the range with a CHECK "
-                "constraint -- Firebird's own col_constraint grammar admits "
-                "'CHECK ( check_condition )'."
-            ),
-        )
-
-    def parse_type(self, raw: str) -> DataType:
-        """Parse a Firebird data-type declaration into the framework's concept.
-
-        One concept in, one class out: every member of a concept's ``SPELLINGS``
-        maps to that concept's class, so ``character varying`` is a
-        ``VarCharType`` and never a ``CharType``.
-
-        A string carrying an ``UNSIGNED`` attribute is **refused** rather than
-        read, for the reason :meth:`_check_firebird_temporal_precision` gives for
-        a temporal ``precision``: Firebird's grammar has nowhere to put either,
-        and quietly dropping one would return a value object the string does not
-        describe. See :meth:`_refuse_unsigned_type_string`.
-
-        Every constructor below passes ``dialect=self``: a parsed type that
-        cannot re-render is invisible to the schema differ's callers and to
-        the round-trip sweep — asking ``parsed.dialect`` raises, and
-        ``parsed.to_sql()`` raises with it — and every other backend binds
-        the dialect at exactly this place, so a dialect-less return here is
-        this backend's defect even when the parsed string happens to match.
-        """
-        stripped = raw.strip()
-        upper = stripped.upper()
-
-        if self._UNSIGNED_ATTRIBUTE.search(stripped):
-            self._refuse_unsigned_type_string(stripped)
-
-        if self._FB_TINYINT_TYPES.match(upper):
-            return TinyIntType(dialect=self)
-
-        # INT128 before the integer family. ``_FB_INTEGER_TYPES`` ends its
-        # alternatives in ``\b``, so ``INT128`` does not match it — after ``INT``
-        # comes ``1``, a word character, so there is no boundary — but the
-        # ordering is deliberate rather than incidental: ``INT128`` is a
-        # different column from ``INTEGER`` by 96 bits of range, and reading a
-        # 128-bit column as a 32-bit one is not a spelling difference.
-        int128 = self._FB_INT128_TYPES.match(upper)
-        if int128:
-            if not self._fb4_available():
-                # INT128 arrived in Firebird 4.0, so a dialect targeting 3.0 has
-                # no such type in its grammar and will not name one. The
-                # declaration is kept verbatim instead of being answered with a
-                # narrower integer, which would render a *different* column and
-                # say nothing about why.
-                return CustomType(dialect=self, raw=stripped)
-            return FirebirdInt128Type(dialect=self)
-
-        if self._FB_INTEGER_TYPES.match(upper):
-            if upper.startswith("BIGINT") or upper.startswith("INT8"):
-                return BigIntType(dialect=self)
-            if upper.startswith("SMALLINT") or upper.startswith("INT2"):
-                return SmallIntType(dialect=self)
-            return IntegerType(dialect=self)
-
-        # DECFLOAT before the decimal family. ``_FB_DECIMAL_TYPES`` also cannot
-        # match it — its shortest alternative is ``DEC`` and the ``\b`` after it
-        # fails on the ``F`` of ``FLOAT`` — so this is not a rescue for an
-        # ordering bug; it is here because ``DECFLOAT`` is an exact decimal and
-        # belongs with the decimals, and because ``DECFLOAT(16)`` must never be
-        # read as ``DecimalType(precision=16)``, which is a *different* column
-        # with a different scale rule.
-        decfloat = self._FB_DECFLOAT_TYPES.match(upper)
-        if decfloat:
-            if not self._fb4_available():
-                # DECFLOAT arrived in Firebird 4.0. Same reasoning as INT128
-                # above: an older dialect's grammar has no such type, so the
-                # declaration is kept verbatim rather than downgraded to
-                # NUMERIC, which is a different column.
-                return CustomType(dialect=self, raw=stripped)
-            declared = decfloat.group(1)
-            return FirebirdDecFloatType(
-                dialect=self,
-                precision=int(declared) if declared
-                else self._FB_DECFLOAT_DEFAULT_PRECISION
-            )
-
-        if self._FB_FLOAT_TYPES.match(upper):
-            if upper.startswith("DOUBLE"):
-                return DoubleType(dialect=self)
-            return FloatType(dialect=self)
-
-        if self._FB_DECIMAL_TYPES.match(upper):
-            nums = re.findall(r"\d+", stripped)
-            if len(nums) >= 2:
-                return DecimalType(dialect=self, precision=int(nums[0]), scale=int(nums[1]))
-            if len(nums) == 1:
-                return DecimalType(dialect=self, precision=int(nums[0]))
-            return DecimalType(dialect=self)
-
-        if self._FB_STRING_TYPES.match(upper):
-            length_match = re.search(r"\((\d+)", stripped)
-            length = int(length_match.group(1)) if length_match else None
-            # A completion for an unsized word comes from
-            # ``type_parameter_defaults`` where this dialect has one, and from
-            # the one named constant where it has not — so the number a bare
-            # word means is written down once and the parser and the formatters
-            # cannot disagree about it. ``or`` rather than ``is not None``
-            # deliberately, because that is the test the four branches below
-            # have always used and ``CHAR(0)`` is not a Firebird declaration
-            # anyway.
-            char_length = self.type_parameter_defaults()["char"]["length"]
-            varchar_length = self._FB_RENDERED_VARCHAR_LENGTH
-            # CHARACTER VARYING is SQL's long form of VARCHAR — variable length.
-            # Testing it before CHARACTER is what keeps the varying form from
-            # falling into the fixed-length branch on "CHARACTER".
-            if upper.startswith("CHARACTER VARYING") or upper.startswith("CHAR VARYING"):
-                return VarCharType(dialect=self, length=length or varchar_length,
-                                   spelling="character varying")
-            if upper.startswith("VARCHAR"):
-                return VarCharType(dialect=self, length=length or varchar_length)
-            if upper.startswith("CHARACTER"):
-                return CharType(dialect=self, length=length or char_length, spelling="character")
-            if upper.startswith("CHAR"):
-                return CharType(dialect=self, length=length or char_length)
-            # Unreachable with the patterns above; the safe answer for any
-            # character-family word added later.
-            return TextType(dialect=self)
-
-        if self._FB_BLOB_TEXT_TYPES.match(upper):
-            # Firebird's own word for unbounded character data. It is a BLOB
-            # carrying a sub-type, so it is text and not the BLOB concept.
-            return TextType(dialect=self)
-
-        if self._FB_BLOB_TYPES.match(upper):
-            return BlobType(dialect=self)
-
-        if self._FB_TEXT_TYPES.match(upper):
-            return TextType(dialect=self)
-
-        # Firebird 4.0's zoned date-time spellings, matched before the
-        # DATE/TIMESTAMP/TIME family below — whose pattern stops at the first
-        # word, and so used to read a zoned column back as the *unzoned*
-        # concept. That was not a cosmetic loss: the schema differ compares
-        # parsed types with ``!=``, so a column declared WITH TIME ZONE and a
-        # column declared without it parsed equal and the zone was invisible.
-        for pattern, zoned_class in self._FB_ZONED_TIME_TYPES:
-            zoned = pattern.match(upper)
-            if not zoned:
-                continue
-            # A precision is refused here, before anything else about the
-            # declaration, because no Firebird ``TIME``/``TIMESTAMP`` carries one
-            # — so ``TIMESTAMP(4) WITH TIME ZONE`` is not a Firebird type name at
-            # all and answering with a class whose renderer would raise would leave
-            # parsing and rendering disagreeing about the same string. Returning
-            # ``zoned_class(precision=4)``, as this used to, made ``parse_type``
-            # accept a declaration it could not render back.
-            self._reject_temporal_precision(stripped, zoned.group(1))
-            if not self._fb4_available():
-                # A dialect targeting Firebird 3 has no such type in its
-                # grammar, so it will not name one. The declaration is kept
-                # verbatim instead — CustomType admits these four names as
-                # multi-word built-ins — because returning the unzoned class
-                # would render a *different* column and say nothing about why.
-                return CustomType(dialect=self, raw=stripped)
-            return zoned_class(dialect=self)
-
-        # Same refusal for the bare spellings. ``_FB_DATE_TYPES`` stops at the
-        # first word, so ``TIMESTAMP(4)`` used to match and the ``(4)`` was
-        # discarded — a different column than the one that was named, read as if
-        # it were the same. Checked before that pattern so the tail is seen.
-        self._reject_temporal_precision(stripped, self._FB_TEMPORAL_PRECISION.match(upper))
-
-        if self._FB_DATE_TYPES.match(upper):
-            # TIMESTAMP must be tested before TIME: "TIMESTAMP".startswith("TIME")
-            # is True, so the reversed order mis-parsed TIMESTAMP as TimeType.
-            if upper.startswith("TIMESTAMP"):
-                return DateTimeType(dialect=self)
-            if upper.startswith("TIME"):
-                return TimeType(dialect=self)
-            if upper.startswith("DATE"):
-                if upper.strip() == "DATE":
-                    return DateType(dialect=self)
-                return DateTimeType(dialect=self)
-            return DateTimeType(dialect=self)
-
-        if self._FB_BOOLEAN_TYPES.match(upper):
-            return BooleanType(dialect=self)
-
-        return CustomType(dialect=self, raw=stripped)

@@ -18,67 +18,7 @@ Firebird SQL dialect features and version support:
 from typing import Any, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.dialect.protocols import (
-    CollationSupport,
-    CTESupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    ReturningSupport,
-    SetOperationSupport,
-    SequenceObjectSupport,
-    UpsertSupport,
-    LockingSupport,
-    ExplainSupport,
-    JoinSupport,
-    WildcardSupport,
-    ILIKESupport,
-    FilterClauseSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    LateralJoinSupport,
-    MergeSupport,
-    TemporalTableSupport,
-    QualifyClauseSupport,
-    OrderedSetAggregationSupport,
-    GraphSupport,
-    TableObjectSupport,
-    TruncateSupport,
-    IndexObjectSupport,
-    TriggerObjectSupport,
-    ConstraintSupport,
-    IntrospectionSupport,
-    TransactionControlSupport,
-    TransactionalDDLSupport,
-    GeneratedColumnSupport,
-    IdentityColumnSupport,
-    AutoIncrementColumnSupport,
-    ViewObjectSupport,
-    RoutineObjectSupport,
-    CreateTableSupport,
-    DropTableSupport,
-    AlterTableSupport,
-    CreateViewSupport,
-    DropViewSupport,
-    CreateIndexSupport,
-    DropIndexSupport,
-    CreateTriggerSupport,
-    DropTriggerSupport,
-    CreateRoutineSupport,
-    DropRoutineSupport,
-    CreateSequenceSupport,
-    AlterSequenceSupport,
-    DropSequenceSupport,
-    CreateDomainSupport,
-    AlterDomainSupport,
-    DropDomainSupport,
-    CreateTypeSupport,
-    AlterTypeSupport,
-    DropTypeSupport,
-    TypeObjectSupport,
-    CreateSchemaSupport,
-    DropSchemaSupport,
-    CommentSupport,
-)
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins import (
     CollationMixin,
     NamespaceMixin,
@@ -107,21 +47,19 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     TriggerMixin,
     GeneratedColumnMixin,
     IdentityColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     ViewMixin,
     FunctionMixin,
     IntrospectionMixin,
     # Object naming: one mixin per object kind the dialect can spell, plus the
     # NamespaceMixin they all reach through. See the note on the class bases.
-    TableNameMixin,
-    ViewNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TriggerNameMixin,
-    FunctionNameMixin,
-    ProcedureNameMixin,
-    DomainNameMixin,
-    TypeNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
     DatabaseNameMixin,
     SchemaNameMixin,
     # Core infrastructure mixins (shared by all modern backends)
@@ -130,6 +68,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DateTimeMixin,
     DQLMixin,
     DMLMixin,
+    ColumnAttributeMixin,
     DDLColumnMixin,
     UserDefinedTypeMixin,
     TransactionControlMixin,
@@ -141,9 +80,8 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     # is deliberately absent: Firebird has no such function (live-verified
     # 2026-10-09), so ``format_repeat_expression`` stays refused on this
     # backend rather than emitting SQL the server rejects.
-    LpadMixin,
-    RpadMixin,
-    TrimMixin,
+    # The three formatters themselves are declared on FirebirdExpressionMixin,
+    # so the expression domain owns its whole vocabulary.
 )
 
 from .mixins.version_boundaries import _norm_version
@@ -161,7 +99,6 @@ from .mixins import (
     FirebirdPartitionMixin,
     FirebirdTypeSupportMixin,
     FirebirdColumnTypeMixin,
-    FirebirdDataTypeSuggestionsMixin,
     FirebirdDomainMixin,
     FirebirdExceptionMixin,
     FirebirdRoutineMixin,
@@ -191,46 +128,70 @@ from .mixins import (
     FirebirdFunctionMixin,
     FirebirdTruncateMixin,
     FirebirdLiteralValueMixin,
-    FirebirdUnsupportedFeaturesMixin,
-    FirebirdIntegerAutoIncrementColumnSuggestionMixin,
+    FirebirdUnsupportedGraphMixin,
+    FirebirdUnsupportedOrderedSetAggregationMixin,
+    FirebirdUnsupportedQualifyClauseMixin,
 )
-from .protocols import (
-    FirebirdDMLOperationSupport,
-    FirebirdGeneratorSupport,
-    FirebirdBlobSupport,
-    FirebirdLockingSupport,
-    FirebirdTransactionSupport,
-    FirebirdTableSupport,
-    FirebirdTriggerSupport,
-    FirebirdReturningSupport,
-    FirebirdIntrospectionSupport,
-    FirebirdExecuteBlockSupport,
-    FirebirdExplainSupport,
-    FirebirdFunctionSupport,
-    FirebirdBooleanSupport,
-    FirebirdDecFloatSupport,
-    FirebirdPaginationSupport,
-    FirebirdDatabaseTriggerSupport,
-    FirebirdWindowFunctionSupport,
-    FirebirdCTESupport,
-    FirebirdFullTextSearchSupport,
-    FirebirdUDFSupport,
-    FirebirdPackageSupport,
-    FirebirdGlobalMappingSupport,
-    FirebirdMonitoringSupport,
-    FirebirdRoleSupport,
-    FirebirdCursorSupport,
-    FirebirdCollationSupport,
-    FirebirdExceptionSupport,
-    FirebirdContextVariableSupport,
-    FirebirdDomainSupport,
-    FirebirdTypeSupport,
+from .suggestion import (
+    FirebirdBatchLimitsSuggestionMixin,
+    FirebirdColumnReorderSuggestionMixin,
+    FirebirdCreateTableLayoutSuggestionMixin,
+    FirebirdDataTypeSuggestionsMixin,
+    FirebirdStringConcatenationSuggestionMixin,
+    FirebirdGeneratedKeySuggestionMixin,
+    FirebirdDMLReturningSuggestionMixin,
+    FirebirdPartitionAddSuggestionMixin,
+    FirebirdPartitionBuildSuggestionMixin,
+    FirebirdPartitionDropSuggestionMixin,
+    FirebirdPartitionMergeSuggestionMixin,
+    FirebirdPartitionRemovePartitioningSuggestionMixin,
+    FirebirdPartitionRetentionSuggestionMixin,
+    FirebirdPartitionSchemeChangeSuggestionMixin,
+    FirebirdPartitionSplitSuggestionMixin,
+    FirebirdPartitionTableDropSuggestionMixin,
+    FirebirdCreateTableSuggestionMixin,
+    FirebirdDropTableSuggestionMixin,
+    FirebirdAlterTableSuggestionMixin,
+    FirebirdTableReshapeSuggestionMixin,
+    FirebirdTableConstraintChangeSuggestionMixin,
+    FirebirdTableIndexChangeSuggestionMixin,
 )
 
 
 class FirebirdDialect(
-    # Backend suggestion first: no core mixin may shadow its answer.
-    FirebirdIntegerAutoIncrementColumnSuggestionMixin,
+    # Backend suggestions first: no core mixin may shadow their answers. Both
+    # answer "how" questions the core leaves unanswered; the eight partition
+    # ones are unconditional because Firebird has no partitioning at all (every
+    # support probe is False, see FirebirdPartitionMixin below), and the scheme
+    # change point follows the same evidence. Each lifecycle point is its own
+    # mixin, so the dialect lists all eight explicitly; the common base they
+    # share (FirebirdPartitionSuggestionBase) enters the MRO once, through them,
+    # and is deliberately not named here. The column-reorder answer is the
+    # exception: Firebird 3.0+ has a native POSITION clause, so it returns a
+    # real chain. Constraint and index changes reuse the core DDL nodes.
+    FirebirdColumnReorderSuggestionMixin,
+    FirebirdTableConstraintChangeSuggestionMixin,
+    FirebirdTableIndexChangeSuggestionMixin,
+    FirebirdPartitionSchemeChangeSuggestionMixin,
+    FirebirdPartitionBuildSuggestionMixin,
+    FirebirdPartitionTableDropSuggestionMixin,
+    FirebirdPartitionRemovePartitioningSuggestionMixin,
+    FirebirdPartitionAddSuggestionMixin,
+    FirebirdPartitionDropSuggestionMixin,
+    FirebirdPartitionSplitSuggestionMixin,
+    FirebirdPartitionMergeSuggestionMixin,
+    FirebirdPartitionRetentionSuggestionMixin,
+    FirebirdCreateTableSuggestionMixin,
+    FirebirdDropTableSuggestionMixin,
+    FirebirdAlterTableSuggestionMixin,
+    FirebirdTableReshapeSuggestionMixin,
+    FirebirdGeneratedKeySuggestionMixin,
+    FirebirdDMLReturningSuggestionMixin,
+    # The batch budget: the measured ``IN`` member-list ceiling, so a bulk
+    # delete never renders a statement Firebird 3 or 4 rejects. It names no
+    # core method, so its position only has to stay among the backend
+    # suggestions above the base.
+    FirebirdBatchLimitsSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
@@ -246,10 +207,8 @@ class FirebirdDialect(
     # It defines ``format_identifier`` -- the one primitive Firebird overrides,
     # by upper-casing the identifier and doubling any inner quote -- and listed
     # first it would shadow FirebirdIdentifierMixin, forcing a second copy of
-    # that method onto this class. It stays *before* the Protocol bases on
-    # purpose: a runtime_checkable Protocol defines ``__init__``, so putting
-    # SQLDialectBase after them would let ``super().__init__()`` land on a
-    # Protocol and skip the base constructor entirely.
+    # that method onto this class. No concrete class here inherits a protocol,
+    # so ``SQLDialectBase.__init__`` is the only initialiser in this MRO.
     FirebirdTransactionMixin,    # Before TransactionControlMixin
     FirebirdExpressionMixin,     # Before ExpressionMixin
     FirebirdDateTimeMixin,       # Before DateTimeMixin
@@ -266,10 +225,15 @@ class FirebirdDialect(
     FirebirdArrayMixin,          # Before ArrayMixin
     FirebirdExplainMixin,        # Before ExplainMixin
     FirebirdGeneratedColumnMixin, # Before GeneratedColumnMixin
-    FirebirdIdentityColumnMixin, # Before IdentityColumnMixin and AutoIncrementMixin
+    FirebirdIdentityColumnMixin, # Before IdentityColumnMixin and AutoIncrementColumnMixin
     FirebirdFunctionMixin,       # Before FunctionMixin
     FirebirdTruncateMixin,       # Before TruncateMixin
-    FirebirdUnsupportedFeaturesMixin,  # Before Array/Graph/OrderedSet/Qualify mixins
+    # Three refusal-only domains, each in the module that spells the domain it
+    # answers: the array domain's refusal sits on FirebirdArrayMixin above,
+    # beside its ``supports_array_type`` answer.
+    FirebirdUnsupportedGraphMixin,             # Before GraphMixin
+    FirebirdUnsupportedOrderedSetAggregationMixin,  # Before OrderedSetAggregationMixin
+    FirebirdUnsupportedQualifyClauseMixin,     # Before QualifyClauseMixin
     # Core infrastructure mixins (shared by all modern backends)
     PredicateMixin,
     ExpressionMixin,
@@ -287,6 +251,7 @@ class FirebirdDialect(
     FirebirdDMLOperationMixin,  # Must be before DMLMixin
     FirebirdTableMixin,         # Before DDLColumnMixin and before TableMixin
     FirebirdCommentMixin,       # Must be before TableMixin (supports_comment_on/format_comment_on_statement)
+    ColumnAttributeMixin,       # Supplies format_column_attribute, which DDLColumnMixin calls
     DDLColumnMixin,
     UserDefinedTypeMixin,
     TransactionControlMixin,
@@ -301,13 +266,11 @@ class FirebirdDialect(
     # three natively -- ``TRIM([where] [what] FROM str)`` where ``what`` is a
     # whole string repeated rather than a character set, and
     # ``LPAD``/``RPAD(str, endlen, padstr)`` (fblangref functions-string) -- so
-    # the shared defaults are the answer here and no override is needed. REPEAT
-    # is deliberately absent: Firebird has no such function (live-verified
-    # 2026-10-09), so ``format_repeat_expression`` stays refused on this
-    # backend rather than emitting SQL the server rejects.
-    LpadMixin,
-    RpadMixin,
-    TrimMixin,
+    # the shared defaults are the answer here. Their formatters are declared on
+    # FirebirdExpressionMixin, which precedes the shared expression mixin.
+    # REPEAT is deliberately absent: Firebird has no such function
+    # (live-verified 2026-10-09), so ``format_repeat_expression`` stays refused
+    # on this backend rather than emitting SQL the server rejects.
     FirebirdIntrospectionMixin, # Must be before IntrospectionMixin
     FirebirdDomainMixin,
     FirebirdExceptionMixin,
@@ -318,7 +281,7 @@ class FirebirdDialect(
     FirebirdUserMixin,
     FirebirdDatabaseMixin,
     # Value literals: ``format_literal`` is the one entry point (core
-    # 239678e5 collapsed the twelve value nodes into Literal + LiteralKind),
+    # 239678e5 collapsed the twelve value nodes into Parameter),
     # and Firebird's tier-2 spellings -- the binary hex literal and the
     # bare quoted UUID text -- sit ahead of the base by this position.
     # INTERVAL stays refused: the base's explicit failure is the answer.
@@ -353,24 +316,24 @@ class FirebirdDialect(
     # The identity clause and the parameterless AUTO_INCREMENT marker are
     # separate mechanisms with separate protocols; Firebird declares the
     # identity formatter by inheriting IdentityColumnMixin and answers the
-    # auto-increment marker through AutoIncrementMixin's False gate. Neither
+    # auto-increment marker through AutoIncrementColumnMixin's False gate. Neither
     # renders SQL the server rejects: the identity probes are measured and the
     # marker is refused by name.
     IdentityColumnMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     ViewMixin,
     FunctionMixin,
     IntrospectionMixin,
     # Object naming, one mixin per object kind the dialect can spell, plus the
     # NamespaceMixin they all reach through.
     #
-    # These have to *precede* the matching *ObjectSupport protocols further down
-    # for the same reason FirebirdTableMixin re-binds
-    # format_drop_table_statement: C3 resolves to whichever base comes first, so
-    # a mixin listed after a Protocol loses to the Protocol's `...` stub and
-    # every object renders as None. NamespaceMixin precedes NamespaceSupport for
-    # the same reason -- without it the three naming switches return None rather
-    # than False, and the core's validate_namespace reads None as "no
+    # These still have to precede the core naming mixins for the same reason
+    # FirebirdTableMixin re-binds format_drop_table_statement: C3 resolves to
+    # whichever base comes first, so a backend mixin listed after the core
+    # naming mixin loses and every object renders with core's answer.
+    # NamespaceMixin precedes the core's RelationSourceMixin for the same
+    # reason -- without it the three naming switches return None rather than
+    # False, and the core's validate_namespace reads None as "no
     # qualification", which happens to be Firebird's answer but by accident
     # rather than by decision. A test asserts the resolution rather than trusting
     # it.
@@ -378,121 +341,28 @@ class FirebirdDialect(
     # Firebird declares no materialized view, foreign table, synonym or property
     # graph, so those formatters are absent and a statement holding one is
     # refused rather than silently rendered.
-    TableNameMixin,
-    ViewNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TriggerNameMixin,
-    FunctionNameMixin,
-    ProcedureNameMixin,
-    DomainNameMixin,
-    TypeNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
     DatabaseNameMixin,
     SchemaNameMixin,
     NamespaceMixin,
-    # Last of the implementation mixins, first of the declarations: see the
-    # class comment for why SQLDialectBase cannot lead the list.
+    # Last of the implementation mixins: the two suggestion mixins below
+    # follow it. See the class comment for why SQLDialectBase cannot lead the
+    # list.
     SQLDialectBase,
-    CollationSupport,
-    CTESupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    ReturningSupport,
-    SetOperationSupport,
-    SequenceObjectSupport,
-    UpsertSupport,
-    LockingSupport,
-    ExplainSupport,
-    JoinSupport,
-    WildcardSupport,
-    ILIKESupport,
-    FilterClauseSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    LateralJoinSupport,
-    MergeSupport,
-    TemporalTableSupport,
-    QualifyClauseSupport,
-    OrderedSetAggregationSupport,
-    GraphSupport,
-    TableObjectSupport,
-    TruncateSupport,
-    # The DDL protocols for schemas stay in, and they now split per statement:
-    # CreateSchemaSupport / DropSchemaSupport replace the single umbrella.
-    # They are satisfied by SchemaMixin (above) with every switch False, which
-    # is Firebird's answer rather than an omission -- there is no CREATE
-    # SCHEMA to render.
-    IndexObjectSupport,
-    TriggerObjectSupport,
-    ConstraintSupport,
-    IntrospectionSupport,
-    TransactionControlSupport,
-    TransactionalDDLSupport,
-    GeneratedColumnSupport,
-    # IdentityColumnSupport is satisfied by the core IdentityColumnMixin with
-    # Firebird's measured probes; AutoIncrementColumnSupport by the core
-    # AutoIncrementMixin with Firebird's False answer. Both switches being
-    # reachable by name is the point -- a capability question should be
-    # answerable before rendering, not only as a side effect of a refusal.
-    IdentityColumnSupport,
-    AutoIncrementColumnSupport,
-    ViewObjectSupport,
-    RoutineObjectSupport,
-    CreateTableSupport,
-    DropTableSupport,
-    AlterTableSupport,
-    CreateViewSupport,
-    DropViewSupport,
-    CreateIndexSupport,
-    DropIndexSupport,
-    CreateTriggerSupport,
-    DropTriggerSupport,
-    CreateRoutineSupport,
-    DropRoutineSupport,
-    CreateSequenceSupport,
-    AlterSequenceSupport,
-    DropSequenceSupport,
-    CreateTypeSupport,
-    AlterTypeSupport,
-    DropTypeSupport,
-    TypeObjectSupport,
-    CreateSchemaSupport,
-    DropSchemaSupport,
-    CommentSupport,
-    # FirebirdDomainSupport subclasses the three core DOMAIN DDL protocols, so
-    # it has to precede them in this list: C3 puts a subclass ahead of its base.
-    FirebirdDomainSupport,
-    CreateDomainSupport,
-    AlterDomainSupport,
-    DropDomainSupport,
-    FirebirdDMLOperationSupport,
-    FirebirdGeneratorSupport,
-    FirebirdBlobSupport,
-    FirebirdLockingSupport,
-    FirebirdTransactionSupport,
-    FirebirdTableSupport,
-    FirebirdTriggerSupport,
-    FirebirdReturningSupport,
-    FirebirdIntrospectionSupport,
-    FirebirdExecuteBlockSupport,
-    FirebirdExplainSupport,
-    FirebirdFunctionSupport,
-    FirebirdBooleanSupport,
-    FirebirdDecFloatSupport,
-    FirebirdPaginationSupport,
-    FirebirdDatabaseTriggerSupport,
-    FirebirdWindowFunctionSupport,
-    FirebirdCTESupport,
-    FirebirdFullTextSearchSupport,
-    FirebirdUDFSupport,
-    FirebirdPackageSupport,
-    FirebirdGlobalMappingSupport,
-    FirebirdMonitoringSupport,
-    FirebirdRoleSupport,
-    FirebirdCursorSupport,
-    FirebirdCollationSupport,
-    FirebirdExceptionSupport,
-    FirebirdContextVariableSupport,
+    # The create-table layout answer is assembled from this dialect's own
+    # inline-index / table-comment probes, so it must see their real
+    # implementations. It inherits no protocol: conformance is structural,
+    # checked against the methods it defines.
+    FirebirdCreateTableLayoutSuggestionMixin,
+    # Concatenation is spelled with ``||`` on Firebird; the core formatter asks
+    # this suggestion before choosing between the operator and a function name.
+    FirebirdStringConcatenationSuggestionMixin,
     # The column side of the type protocol, listed immediately after the DDL
     # side it is deliberately independent of: FirebirdTypeSupportMixin answers
     # which DataType a column is declared as, FirebirdColumnTypeMixin
@@ -502,16 +372,11 @@ class FirebirdDialect(
     # (dict, the container family) are the reason the split matters here.
     FirebirdColumnTypeMixin,
     # The suggested storage declarations -- the DDL half of the same answer. It
-    # has to precede FirebirdTypeSupportMixin: `suggested_data_types` is also
+    # has to precede FirebirdTypeSupportMixin: `suggest_data_types` is also
     # defined by the core DataTypeMixin that mixin inherits, and a base listed
     # later never wins over one listed earlier.
     FirebirdDataTypeSuggestionsMixin,
     FirebirdTypeSupportMixin,
-    # Must come AFTER FirebirdTypeSupportMixin: a dialect's bases resolve left to
-    # right, and this Protocol restates the firebird_* formatter and support names
-    # with empty bodies. Listed first it would shadow every one of the real
-    # implementations and the dialect would answer None for all of them.
-    FirebirdTypeSupport,
 ):
     """Firebird dialect implementation that adapts to Firebird version.
 
@@ -542,6 +407,10 @@ class FirebirdDialect(
     See :mod:`..protocols.namespace` for the full argument.
     """
 
+    #: This class aggregates the dialect's legacy switches; it answers no
+    #: single capability question, so it is a container rather than a group.
+    __capability_kind__ = "container"
+
     def __init__(self, version: Optional[Tuple[int, int, int]] = None):
         super().__init__()
         self._reserved_words = FIREBIRD_RESERVED_WORDS
@@ -567,11 +436,23 @@ class FirebirdDialect(
         """Firebird DDL participates in transactions."""
         return True
 
+    def validate_transactional_ddl_gate(self, expr: object) -> bool:
+        """One check: Firebird's DDL participates in a transaction.
+
+        The protocol pairs the switch with this one-check validator; the
+        dialect answers both because it declares the switch itself rather
+        than composing the shared transactional-DDL mixin.
+        """
+        if not self.supports_transactional_ddl():
+            raise UnsupportedFeatureError(self.name, "transactional DDL")
+        return True
+
     def supports_window_functions(self) -> bool:
         return self.version_at_least((3, 0, 0))
 
     def supports_window_frame_clause(self) -> bool:
-        return self.version_at_least((3, 0, 0))
+        """Firebird 3 has window functions but no ROWS/RANGE frame clause."""
+        return self.version_at_least((4, 0, 0))
 
     def supports_merge_statement(self) -> bool:
         return True
@@ -638,12 +519,29 @@ class FirebirdDialect(
         return True
 
     def supports_returning_into(self) -> bool:
-        return True
+        """Firebird RETURNING yields a result set, not a bind-variable target.
+
+        ``INSERT ... RETURNING ...`` returns the affected row(s) to the client
+        as a result set. It has no ``RETURNING ... INTO`` form, so the
+        ``INTO`` capability is honestly False; callers read the result rows
+        instead of asking for bound outputs.
+        """
+        return False
 
     def supports_microsecond_timestamp(self) -> bool:
         # Firebird TIMESTAMP stores only 4 fractional digits (1/10000 s);
         # microseconds beyond that are lost on write.
         return False
+
+    def validate_microsecond_timestamp_gate(self, expr: object) -> bool:
+        """One check: Firebird keeps microsecond timestamp precision.
+
+        It does not: ``TIMESTAMP`` keeps four fractional digits, so the
+        protocol's one-check validator refuses the request by name.
+        """
+        if not self.supports_microsecond_timestamp():
+            raise UnsupportedFeatureError(self.name, "microsecond timestamp")
+        return True
 
     def supports_mon_tables(self) -> bool:
         return True
@@ -814,6 +712,14 @@ class FirebirdDialect(
     def supports_drop_column(self) -> bool:
         return True
 
+    def supports_alter_column_default(self) -> bool:
+        """Firebird spells defaults ``ALTER COLUMN c SET/DROP DEFAULT``."""
+        return True
+
+    def supports_alter_column_nullability(self) -> bool:
+        """Firebird spells nullability ``ALTER COLUMN c SET/DROP NOT NULL``."""
+        return True
+
 
     def supports_table_tablespace(self) -> bool:
         return False
@@ -861,7 +767,7 @@ class FirebirdDialect(
         # ``CREATE OR ALTER VIEW``, which is a different statement: OR ALTER
         # also alters the columns and the definition of an existing view,
         # where OR REPLACE only replaces the definition. Substituting one for
-        # the other behind a capability switch would make the switch lie about
+        # the other behind a support switch would make the switch lie about
         # what runs, so it is declared False and
         # ``supports_create_or_replace_view()`` (which the generic renderer
         # actually gates on) refuses ``replace=True``.
@@ -942,7 +848,18 @@ class FirebirdDialect(
         """
         return self.supports_identity_column()
 
-    def format_column_nullable_constraint(self, constraint: Any) -> Tuple[str, Tuple]:
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: Firebird assigns the integer primary key.
+
+        The protocol pairs the switch with this one-check validator; the
+        dialect answers both because it declares the switch itself rather
+        than composing the shared database-assigned-column mixin.
+        """
+        if not self.supports_database_assigned_integer_column():
+            raise UnsupportedFeatureError(self.name, "database-assigned integer column")
+        return True
+
+    def format_column_nullable_constraint(self, expr: Any) -> Tuple[str, Tuple]:
         """Firebird has no explicit ``NULL`` column constraint (SQLCODE -104).
 
         A column is nullable by default, so the portable `` NULL`` the core

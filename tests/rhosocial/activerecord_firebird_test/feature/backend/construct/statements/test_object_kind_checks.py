@@ -26,7 +26,8 @@ every one of these.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression.objects import (
     Domain,
     Function,
@@ -93,16 +94,9 @@ WRONG_KIND_CASES = [
         "CreateTableStatement.table",
     ),
     (
-        "alter_table",
-        lambda d, obj: ddl_alter.AlterTableStatement(d, obj, []),
-        lambda d: Table(d, "users"),
-        lambda d: Sequence(d, "gen"),
-        "AlterTableStatement.table",
-    ),
-    (
         "insert",
         lambda d, obj: dml.InsertStatement(
-            d, into=obj, source=dml.ValuesSource(d, [[Literal(d, 1)]])
+            d, into=obj, source=dml.ValuesSource(d, [[Parameter(d, 1)]])
         ),
         lambda d: Table(d, "users"),
         lambda d: Sequence(d, "gen"),
@@ -110,7 +104,7 @@ WRONG_KIND_CASES = [
     ),
     (
         "update",
-        lambda d, obj: dml.UpdateStatement(d, obj, {"a": Literal(d, 1)}),
+        lambda d, obj: dml.UpdateStatement(d, obj, {"a": Parameter(d, 1)}),
         lambda d: Table(d, "users"),
         lambda d: Sequence(d, "gen"),
         "UpdateStatement.table",
@@ -144,7 +138,7 @@ WRONG_KIND_CASES = [
     (
         "alter_domain",
         lambda d, obj: ddl_domain.AlterDomainStatement(
-            d, obj, [RenameDomainAction(d, "other")]
+            d, obj, RenameDomainAction(d, "other")
         ),
         lambda d: Domain(d, "dom"),
         lambda d: Table(d, "users"),
@@ -302,21 +296,23 @@ class TestRightObjectKindStillRenders:
         assert sql == 'CREATE TABLE "USERS" ("ID" INTEGER)'
 
     def test_alter_table(self, dialect):
-        sql, _ = ddl_alter.AlterTableStatement(dialect, Table(dialect, "users"), []).to_sql()
-        assert sql == 'ALTER TABLE "USERS"'
+        sql, _ = ddl_alter.AlterTableStatement(
+            dialect, Table(dialect, "users"), ddl_alter.DropColumnAction(dialect, "age")
+        ).to_sql()
+        assert sql == 'ALTER TABLE "USERS" DROP "AGE"'
 
     def test_insert(self, dialect):
         sql, params = dml.InsertStatement(
             dialect,
             into=Table(dialect, "users"),
-            source=dml.ValuesSource(dialect, [[Literal(dialect, 1)]]),
+            source=dml.ValuesSource(dialect, [[Parameter(dialect, 1)]]),
         ).to_sql()
         assert sql == 'INSERT INTO "USERS"  VALUES (?)'
         assert params == (1,)
 
     def test_update(self, dialect):
         sql, params = dml.UpdateStatement(
-            dialect, Table(dialect, "users"), {"a": Literal(dialect, 1)}
+            dialect, Table(dialect, "users"), {"a": Parameter(dialect, 1)}
         ).to_sql()
         assert sql == 'UPDATE "USERS" SET "A" = ?'
         assert params == (1,)
@@ -333,7 +329,7 @@ class TestRightObjectKindStillRenders:
 
     def test_alter_domain(self, dialect):
         sql, _ = ddl_domain.AlterDomainStatement(
-            dialect, Domain(dialect, "dom"), [RenameDomainAction(dialect, "other")]
+            dialect, Domain(dialect, "dom"), RenameDomainAction(dialect, "other")
         ).to_sql()
         assert sql == 'ALTER DOMAIN "DOM" TO "OTHER"'
 

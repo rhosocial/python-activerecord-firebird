@@ -41,8 +41,8 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.impl.firebird.expression.dml import (
-    UpdateOrInsertStatement,
+from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
+    FirebirdUpdateOrInsertStatement,
 )
 from rhosocial.activerecord.backend.impl.firebird.introspection.introspector import (
     FirebirdIntrospector,
@@ -217,7 +217,7 @@ class TestStatementsGoThroughTheObjectLayer:
             query.to_sql()
 
     def test_update_or_insert_renders_its_target(self, dialect):
-        expr = UpdateOrInsertStatement(
+        expr = FirebirdUpdateOrInsertStatement(
             dialect, Table(dialect, "orders"), ["id"], [1], ["id"]
         )
         sql, params = expr.to_sql()
@@ -227,7 +227,7 @@ class TestStatementsGoThroughTheObjectLayer:
         assert params == (1,)
 
     def test_update_or_insert_refuses_a_qualified_target(self, dialect, qualified):
-        expr = UpdateOrInsertStatement(
+        expr = FirebirdUpdateOrInsertStatement(
             dialect, qualified, ["id"], [1], ["id"]
         )
         with pytest.raises(UnsupportedFeatureError, match="schema-qualified"):
@@ -305,9 +305,15 @@ class TestDeclarationMatchesReality:
         # The body lives in one core mixin; the *ObjectSupport protocol below it
         # only declares that the method exists. If the protocol's `...` ever won
         # the MRO, every object would render as None -- so this is asserted, not
-        # assumed.
+        # assumed. Core renamed these per-kind classes from ``*NameMixin`` to
+        # ``*ObjectMixin``; what matters is that the first owner is a concrete
+        # core mixin, not a protocol stub.
         owners = [k for k in type(dialect).__mro__ if formatter in vars(k)]
-        assert owners[0].__name__.endswith("NameMixin")
+        first_owner = owners[0]
+        assert first_owner.__module__.startswith(
+            "rhosocial.activerecord.backend.dialect.mixins"
+        )
+        assert first_owner.__name__.endswith("Mixin")
         assert getattr(dialect, formatter)(kind(dialect, "x"))[0].startswith('"')
 
 

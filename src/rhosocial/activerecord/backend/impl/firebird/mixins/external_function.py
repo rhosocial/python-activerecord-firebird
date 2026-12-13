@@ -13,7 +13,7 @@ from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.ddl.external_function import (
+    from ..expression.statements.ddl.external_function import (
         FirebirdCreateExternalFunctionStatement,
         FirebirdAlterExternalFunctionStatement,
         FirebirdDropExternalFunctionStatement,
@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 
 
 class FirebirdExternalFunctionMixin:
+
+    #: This module aggregates external-function DDL kinds; it answers no single question.
+    __capability_kind__ = "container"
 
     def format_create_external_function_statement(
         self, expr: "FirebirdCreateExternalFunctionStatement"

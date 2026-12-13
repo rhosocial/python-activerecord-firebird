@@ -86,7 +86,7 @@ the exact SQL spelling that was requested.
 from typing import Any, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+    from rhosocial.activerecord.backend.expression.statements import (
         ColumnConstraint,
         ReferencesClause,
         TableConstraint,
@@ -140,6 +140,9 @@ class FirebirdConstraintMixin:
     individual docstrings assume.
     """
 
+    #: No group-level master gate: each constraint question has its own probe.
+    __capability_gate__ = False
+
     # ------------------------------------------------------------------
     # Constraint kinds (SQL-86 / SQL-92)
     # ------------------------------------------------------------------
@@ -155,7 +158,7 @@ class FirebirdConstraintMixin:
 
         Two engine conditions ride on top of the grammar and are properties of
         primary keys rather than of this statement, so they do not belong on a
-        capability switch:
+        support switch:
 
         * the columns must already be ``NOT NULL`` -- ``ALTER TABLE t ADD
           CONSTRAINT pk PRIMARY KEY (id)`` on a nullable column answers
@@ -640,6 +643,40 @@ class FirebirdConstraintMixin:
         """
         return False
 
+    def supports_drop_constraint_by_kind(self) -> bool:
+        """False: Firebird drops a constraint by **name** only.
+
+        There is no kind-addressed spelling to fall back to -- no ``DROP
+        PRIMARY KEY`` and no ``DROP CHECK``, both measured on Firebird 5.0.4
+        against a real constraint::
+
+            ALTER TABLE t DROP PRIMARY KEY
+            -> -104: Token unknown - line 1, column 25 -PRIMARY
+
+            ALTER TABLE t DROP CHECK c
+            -> -104: Token unknown - line 1, column 25 -CHECK
+
+        The primary key has no namespace of its own here: it is dropped by the
+        constraint name that ``RDB$RELATION_CONSTRAINTS`` records, like every
+        other kind (:meth:`supports_drop_constraint`).  An action that carries
+        only a declaration therefore has nothing this server can address, so
+        :class:`~.FirebirdAlterTableModifierMixin.format_drop_table_constraint_action`
+        refuses it with ``UnsupportedFeatureError`` naming ``DROP CONSTRAINT by
+        kind`` instead of emitting SQL that would fail at the server.
+
+        Which address an action *names* is not decided here: core's
+        ``ConstraintMixin._resolve_drop_constraint_address`` is the single
+        rule, and the formatter consumes its answer.  A declaration given
+        alongside a name only confirms the name when it carries that same
+        name; an unequal or unnamed declaration is refused there as an
+        ambiguous ``DROP CONSTRAINT address``, never resolved by preference.
+
+        This value is the backend's own declaration rather than core's
+        ``False`` default: the answer is a measurement about Firebird, and a
+        moved core default must not change what this backend renders.
+        """
+        return False
+
     # ------------------------------------------------------------------
     # Column-level clause position -- the CHARACTER SET / COLLATE pair
     # ------------------------------------------------------------------
@@ -654,7 +691,7 @@ class FirebirdConstraintMixin:
         certainly *does* have character sets -- it has a database-level
         ``DEFAULT CHARACTER SET``, per-column sets, and ``OCTETS`` -- and the
         backend already renders ``CHARACTER SET`` in
-        :class:`~....expression.column.FirebirdColumnDefinition`.  What it does
+        :class:`~....expression.column_types.FirebirdColumnDefinition`.  What it does
         not have is a standalone ``<col_clause>`` slot for it.  In
         ``<regular_col_def>`` the only clause after the constraints is
         ``[COLLATE collation_name]``; the charset belongs inside ``<datatype>``::
@@ -787,7 +824,7 @@ class FirebirdConstraintMixin:
     # Render-time gates over core's formatters
     # ------------------------------------------------------------------
 
-    def format_constraint_traits(self, constraint: "ColumnConstraint") -> Tuple[str, str]:
+    def format_constraint_traits(self, expr: "ColumnConstraint") -> Tuple[str, str]:
         """Render the column clause's traits after this backend's gates.
 
         Core's renderer would refuse the deferral family with one generic
@@ -795,9 +832,9 @@ class FirebirdConstraintMixin:
         spelling, and everything else (including core's own check of the
         enforcement probe) is delegated.
         """
-        self._require_no_constraint_deferral(constraint)
-        self._require_constraint_enforcement(constraint)
-        return super().format_constraint_traits(constraint)
+        self._require_no_constraint_deferral(expr)
+        self._require_constraint_enforcement(expr)
+        return super().format_constraint_traits(expr)
 
     def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, Tuple]:
         """Render a table-level constraint through this backend's gates.
@@ -880,10 +917,75 @@ class FirebirdConstraintMixin:
         diverge between the two, and the definition must precede
         ``DDLColumnMixin`` in the dialect's MRO for this override to win.
 
-        Everything else is core's: the referential actions, the ``MATCH``
-        refusal through :meth:`supports_fk_match`, and the object-kind check on
-        ``referenced_table``.
+        The clause is assembled from the node's declared fields rather than by
+        post-processing core's rendered string: once a clause is a string, the
+        only way to move a space is to rewrite SQL text, which this rule set
+        forbids. Everything else keeps core's decisions: the referential
+        actions, the ``MATCH`` refusal through :meth:`supports_fk_match`, and
+        the object-kind check on ``referenced_table``.
         """
-        sql, params = super().format_references_clause(expr)
-        table_sql = expr.referenced_table.to_sql()[0]
-        return sql.replace(f"{table_sql}(", f"{table_sql} (", 1), params
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+            normalize_foreign_key_match_type,
+        )
+        from rhosocial.activerecord.backend.expression.objects import Table
+        from rhosocial.activerecord.backend.expression.statements import ReferentialAction
+
+        if not isinstance(expr.referenced_table, Table):
+            raise TypeError(
+                f"ReferencesClause.referenced_table must be a Table, "
+                f"got {type(expr.referenced_table).__name__}"
+            )
+        if not expr.referenced_columns:
+            raise ValueError("REFERENCES clause requires at least one referenced column.")
+        ref_cols = ", ".join(self.format_identifier(col) for col in expr.referenced_columns)
+        result = f"REFERENCES {expr.referenced_table.to_sql()[0]} ({ref_cols})"
+        if expr.match_type is not None:
+            match_type = normalize_foreign_key_match_type(expr.match_type)
+            if not self.supports_fk_match():
+                raise UnsupportedFeatureError(
+                    self.name, "FOREIGN KEY MATCH",
+                    f"{self.name} does not support MATCH for foreign keys."
+                )
+            result += f" MATCH {match_type.value}"
+        on_delete = (
+            self._referential_action_value(expr.on_delete)
+            if expr.on_delete is not None
+            else None
+        )
+        if on_delete is not None and on_delete != ReferentialAction.NO_ACTION.value:
+            if not self.supports_foreign_key_on_delete():
+                raise UnsupportedFeatureError(
+                    self.name, "FOREIGN KEY ON DELETE",
+                    f"{self.name} does not support ON DELETE for foreign keys."
+                )
+            result += f" ON DELETE {on_delete}"
+        on_update = (
+            self._referential_action_value(expr.on_update)
+            if expr.on_update is not None
+            else None
+        )
+        if on_update is not None and on_update != ReferentialAction.NO_ACTION.value:
+            if not self.supports_foreign_key_on_update():
+                raise UnsupportedFeatureError(
+                    self.name, "FOREIGN KEY ON UPDATE",
+                    f"{self.name} does not support ON UPDATE for foreign keys."
+                )
+            result += f" ON UPDATE {on_update}"
+        has_deferral = (
+            expr.deferrable
+            or expr.not_deferrable
+            or expr.initially_deferred
+            or expr.initially_immediate
+        )
+        if has_deferral and not self.supports_deferrable_constraint():
+            raise UnsupportedFeatureError(
+                self.name, "DEFERRABLE / INITIALLY clause on a foreign key"
+            )
+        if expr.deferrable or expr.not_deferrable:
+            result += " DEFERRABLE" if expr.deferrable else " NOT DEFERRABLE"
+        if expr.initially_deferred or expr.initially_immediate:
+            result += (
+                " INITIALLY DEFERRED" if expr.initially_deferred else " INITIALLY IMMEDIATE"
+            )
+        return result, ()

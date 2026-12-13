@@ -2,7 +2,7 @@
 """Firebird shared non-I/O backend mixin."""
 
 import threading
-from typing import Dict, List, Tuple, Type
+from typing import Dict, List, Tuple
 
 from rhosocial.activerecord.backend import errors as exc
 
@@ -10,6 +10,12 @@ from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
 from ..adapters import firebird_adapters
+from ..suggestion.data_adapter_suggestion import (
+    FirebirdDataAdapterSuggestionMixin,
+)
+from ..suggestion.specific_data_adapter_suggestion import (
+    FirebirdSpecificDataAdapterSuggestionMixin,
+)
 
 _live_connections_lock = threading.Lock()
 _live_connections = set()
@@ -55,7 +61,9 @@ def untrack_firebird_backend(backend) -> None:
         _live_connections.discard(backend)
 
 
-class FirebirdBackendMixin:
+class FirebirdBackendMixin(
+    FirebirdDataAdapterSuggestionMixin, FirebirdSpecificDataAdapterSuggestionMixin
+):
 
     # firebird-driver 2.x exposes the legacy signed SQLCODE on ``DatabaseError``
     # (``sqlcode``) plus raw GDS status codes (``gds_codes``). Codes are
@@ -362,50 +370,6 @@ class FirebirdBackendMixin:
                 statement.free()
             except Exception:
                 pass
-
-    def get_default_adapter_suggestions(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """Provide default type adapter suggestions for Firebird.
-
-        The framework defaults
-        (:meth:`TypeAdaptionMixin.get_default_adapter_suggestions`) are the
-        base; Firebird merges its own pairs on top (its driver accepts the
-        temporal and decimal values natively, so those targets stay
-        identity-shaped), including the neutral families it carries as
-        VARCHAR / BLOB text.
-        """
-        if self._default_suggestions_cache is not None:
-            return self._default_suggestions_cache
-
-        import datetime as dt
-        from decimal import Decimal
-
-        from rhosocial.activerecord.backend.adapters import (
-            BitString,
-            Geometry,
-            MacAddress,
-            Multirange,
-            Range,
-            Vector,
-        )
-        from rhosocial.activerecord.backend.base.type_adaption import (
-            merge_adapter_suggestions,
-        )
-
-        base = super().get_default_adapter_suggestions()
-
-        type_mappings = [
-            (int, int), (float, float), (str, str), (bytes, bytes),
-            (bool, bool), (dt.datetime, dt.datetime), (dt.date, dt.date),
-            (dt.time, dt.time), (Decimal, Decimal), (dict, str), (list, str),
-            # Neutral families: Firebird carries them as VARCHAR / BLOB text.
-            (Geometry, str), (Vector, str), (BitString, str),
-            (Range, str), (Multirange, str), (MacAddress, str),
-        ]
-
-        suggestions = merge_adapter_suggestions(base, type_mappings, self.adapter_registry)
-
-        self._default_suggestions_cache = suggestions
-        return suggestions
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.

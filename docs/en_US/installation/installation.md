@@ -3,7 +3,7 @@
 ## Requirements
 
 - Python 3.11 or newer.
-- A reachable Firebird server (3.0 or newer; CI exercises 5 and 6-snapshot).
+- A reachable Firebird server (3.0 or newer; CI exercises 3, 4, 5 and 6-snapshot).
 - The native Firebird client library. On Debian/Ubuntu: `sudo apt-get install libfbclient2`.
 
 ## Install

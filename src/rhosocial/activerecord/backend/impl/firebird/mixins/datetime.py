@@ -8,6 +8,9 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 
 class FirebirdDateTimeMixin:
 
+    #: No group-level master gate: the datetime formatters are spelling contracts.
+    __capability_gate__ = False
+
     def format_date_trunc_expression(self, expr: "Any") -> Tuple[str, tuple]:
         source_sql, source_params = expr.source.to_sql()
         if expr.field.value == "year":

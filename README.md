@@ -110,7 +110,7 @@ print(sql, params)  # preview the statement before it runs
 This package is a backend layer on top of `rhosocial-activerecord`: your models and
 queries flow through the core's expression and dialect machinery, and this package binds
 them to Firebird SQL and the `firebird-driver`. It contributes the Firebird dialect, DDL
-extensions (domains, generators, PSQL), version-gated capability switches, introspection,
+extensions (domains, generators, PSQL), version-gated support switches, introspection,
 and transaction handling.
 
 For the full picture, start with the [Documentation](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/README.md).
@@ -120,8 +120,11 @@ For the full picture, start with the [Documentation](https://github.com/rhosocia
 This package ships separately from the core library and adds Firebird support to any
 application built on `rhosocial-activerecord`; the core does not bundle it. Firebird 3 or
 newer is required in practice — `IDENTITY`, native `BOOLEAN`, CTEs, window functions and
-generators-as-sequences all switch on at 3.0. CI runs against Firebird 5 and a
-6-snapshot build.
+generators-as-sequences all switch on at 3.0. Some spellings arrived later and are
+gated separately: window frame clauses (`ROWS BETWEEN`), `GENERATED ALWAYS AS IDENTITY`
+and `INCREMENT BY` are 4.0+, as are zonal temporal types and `DECFLOAT`. CI runs against
+Firebird 3, 4, 5 and a 6-snapshot build, so the version gates are exercised live on the
+servers that introduced each feature.
 
 > **⚠️ Development Stage:** This project is under active development. APIs may change,
 > and some features are not yet production-ready. The asynchronous API is experimental

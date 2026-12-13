@@ -17,6 +17,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from support.rich_env import no_rich
+
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.firebird.cli import status as mod
 from rhosocial.activerecord.backend.impl.firebird.cli.status import STATUS_TYPES
@@ -261,6 +263,7 @@ def status_args(status_type, output="json", verbose=0):
     return argparse.Namespace(type=status_type, output=output, verbose=verbose, rich_ascii=False)
 
 
+@no_rich
 class TestHandleStatusSync:
     @pytest.mark.parametrize("status_type,method,title", [
         ("config", "list_configuration", "Configuration"),
