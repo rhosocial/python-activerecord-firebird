@@ -52,7 +52,7 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     TableConstraintChangeSuggestionSupport,
     TableIndexChangeSuggestionSupport,
 )
-from rhosocial.activerecord.migration.schema_change import _freeze
+from rhosocial.activerecord.backend.impl.firebird.suggestion._change_points import projection
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.expression import FirebirdSetPositionAction
@@ -260,7 +260,7 @@ def test_constraint_drop_chain_renders_alter_table_drop_constraint():
     dialect = _dialect()
     point = TableConstraintChangeSuggestion(
         table_name="events",
-        old_constraints=(_freeze(_constraint(dialect)),),
+        old_constraints=(projection(_constraint(dialect)),),
         new_constraints=(),
     )
     operations = dialect.suggest_table_constraint_change(point).operations
@@ -294,7 +294,7 @@ def test_constraint_change_renders_drop_before_add():
     old = _constraint(dialect)
     new = _constraint(dialect, name="uq_code", column="code")
     point = TableConstraintChangeSuggestion(
-        table_name="events", old_constraints=(_freeze(old),), new_constraints=(new,)
+        table_name="events", old_constraints=(projection(old),), new_constraints=(new,)
     )
     assert _sql(dialect.suggest_table_constraint_change(point).operations) == [
         'ALTER TABLE "EVENTS" DROP CONSTRAINT "UQ_CREATED"',
@@ -306,7 +306,7 @@ def test_constraint_add_from_frozen_projection_is_false():
     """A frozen projection cannot distinguish PRIMARY KEY from UNIQUE."""
     dialect = _dialect()
     point = TableConstraintChangeSuggestion(
-        table_name="events", old_constraints=(), new_constraints=(_freeze(_constraint(dialect)),)
+        table_name="events", old_constraints=(), new_constraints=(projection(_constraint(dialect)),)
     )
     answer = dialect.suggest_table_constraint_change(point)
     _assert_refusal(answer, "suggest_table_constraint_change", alternatives=True)
@@ -318,7 +318,7 @@ def test_constraint_add_from_frozen_projection_is_false():
 
 def test_constraint_change_with_no_difference_is_absent():
     dialect = _dialect()
-    frozen = _freeze(_constraint(dialect))
+    frozen = projection(_constraint(dialect))
     point = TableConstraintChangeSuggestion(
         table_name="events", old_constraints=(frozen,), new_constraints=(frozen,)
     )
@@ -330,7 +330,7 @@ def test_constraint_change_without_a_name_is_false():
     unnamed = _constraint(dialect)
     unnamed.name = None
     point = TableConstraintChangeSuggestion(
-        table_name="events", old_constraints=(_freeze(unnamed),), new_constraints=()
+        table_name="events", old_constraints=(projection(unnamed),), new_constraints=()
     )
     answer = dialect.suggest_table_constraint_change(point)
     _assert_refusal(answer, "suggest_table_constraint_change", alternatives=True)
@@ -345,7 +345,7 @@ def test_constraint_change_is_gated_by_capability_probes():
 
     dialect = NoConstraintDDL((5, 0, 0))
     point = TableConstraintChangeSuggestion(
-        table_name="events", old_constraints=(_freeze(_constraint(dialect)),), new_constraints=()
+        table_name="events", old_constraints=(projection(_constraint(dialect)),), new_constraints=()
     )
     _assert_refusal(
         dialect.suggest_table_constraint_change(point),
@@ -359,7 +359,7 @@ def test_constraint_change_is_gated_by_capability_probes():
 def test_index_drop_chain_renders_standalone_drop_index():
     dialect = _dialect()
     point = TableIndexChangeSuggestion(
-        table_name="events", old_indexes=(_freeze(_index(dialect)),), new_indexes=()
+        table_name="events", old_indexes=(projection(_index(dialect)),), new_indexes=()
     )
     operations = dialect.suggest_table_index_change(point).operations
     assert isinstance(operations, tuple) and len(operations) == 1
@@ -370,7 +370,7 @@ def test_index_drop_chain_renders_standalone_drop_index():
 def test_index_create_chain_renders_standalone_create_index():
     dialect = _dialect()
     point = TableIndexChangeSuggestion(
-        table_name="events", old_indexes=(), new_indexes=(_freeze(_index(dialect)),)
+        table_name="events", old_indexes=(), new_indexes=(projection(_index(dialect)),)
     )
     operations = dialect.suggest_table_index_change(point).operations
     assert isinstance(operations, tuple) and len(operations) == 1
@@ -384,7 +384,7 @@ def test_index_change_creates_unique_index_in_dialect_format():
     point = TableIndexChangeSuggestion(
         table_name="events",
         old_indexes=(),
-        new_indexes=(_freeze(_index(dialect, unique=True)),),
+        new_indexes=(projection(_index(dialect, unique=True)),),
     )
     assert _sql(dialect.suggest_table_index_change(point).operations) == [
         'CREATE UNIQUE INDEX "IDX_CREATED" ON "EVENTS" ("CREATED_AT")'
@@ -395,7 +395,7 @@ def test_alter_table_index_actions_are_never_used():
     dialect = _dialect()
     assert dialect.supports_alter_table_index_actions() is False
     point = TableIndexChangeSuggestion(
-        table_name="events", old_indexes=(), new_indexes=(_freeze(_index(dialect)),)
+        table_name="events", old_indexes=(), new_indexes=(projection(_index(dialect)),)
     )
     operations = dialect.suggest_table_index_change(point).operations
     assert all(
@@ -407,7 +407,7 @@ def test_alter_table_index_actions_are_never_used():
 
 def test_index_change_with_no_difference_is_absent():
     dialect = _dialect()
-    frozen = _freeze(_index(dialect))
+    frozen = projection(_index(dialect))
     point = TableIndexChangeSuggestion(
         table_name="events", old_indexes=(frozen,), new_indexes=(frozen,)
     )
@@ -424,7 +424,7 @@ def test_index_change_with_frozen_expression_column_or_predicate_is_false():
     assert dialect.supports_partial_index() is False
     for index in (expression_index, partial_index):
         point = TableIndexChangeSuggestion(
-            table_name="events", old_indexes=(), new_indexes=(_freeze(index),)
+            table_name="events", old_indexes=(), new_indexes=(projection(index),)
         )
         _assert_refusal(dialect.suggest_table_index_change(point), "suggest_table_index_change")
 
@@ -444,7 +444,7 @@ def test_index_options_firebird_cannot_render_are_false(kwargs):
     dialect = _dialect()
     index = _index(dialect, **kwargs)
     field = "old_indexes" if "if_exists" in kwargs or "concurrent" in kwargs else "new_indexes"
-    point = TableIndexChangeSuggestion(table_name="events", **{field: (_freeze(index),)})
+    point = TableIndexChangeSuggestion(table_name="events", **{field: (projection(index),)})
     answer = dialect.suggest_table_index_change(point)
     _assert_refusal(answer, "suggest_table_index_change")
     if kwargs.get("if_exists"):
@@ -464,7 +464,7 @@ def test_index_change_without_a_name_is_false():
     unnamed = _index(dialect)
     unnamed.name = None
     point = TableIndexChangeSuggestion(
-        table_name="events", old_indexes=(_freeze(unnamed),), new_indexes=()
+        table_name="events", old_indexes=(projection(unnamed),), new_indexes=()
     )
     answer = dialect.suggest_table_index_change(point)
     _assert_refusal(answer, "suggest_table_index_change", alternatives=True)
@@ -478,14 +478,14 @@ def test_index_change_without_a_name_is_false():
 @pytest.mark.parametrize(
     "old,new",
     [
-        (None, _freeze),
-        (_freeze, None),
-        (_freeze, _freeze),
+        (None, projection),
+        (projection, None),
+        (projection, projection),
     ],
 )
 def test_partition_scheme_change_is_always_unsupported(old, new):
     dialect = _dialect()
-    frozen = _freeze(_partition(dialect))
+    frozen = projection(_partition(dialect))
     point = PartitionSchemeChangeSuggestion(
         table_name="events",
         old_partition=old(frozen) if old else None,
