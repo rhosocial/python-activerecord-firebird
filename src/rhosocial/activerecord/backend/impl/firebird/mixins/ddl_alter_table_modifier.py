@@ -282,8 +282,14 @@ class FirebirdAlterTableModifierMixin:
 
         Reorders a column within the table; Firebird 3.0+ (the 3.0 Language
         Reference already lists ``POSITION newpos``).
+
+        The version is read strictly: this is a renderer, and a renderer that
+        gates SQL on a version must know which version it is gating against.
+        An unadapted dialect raises ``DialectNotAdaptedException`` rather than
+        silently assuming a floor, while a server known to predate 3.0 is
+        refused as unsupported.
         """
-        version = self.version_or_none or (3, 0, 0)
+        version = self.version
         if _norm_version(version) < (3, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,

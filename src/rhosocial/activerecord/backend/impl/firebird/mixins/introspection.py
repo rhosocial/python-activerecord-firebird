@@ -1847,11 +1847,15 @@ class FirebirdIntrospectionMixin:
         column groups; the parser reads it as an empty profile, which is the
         truth about a table with no columns and not an error.
         """
-        schema = expr.get_params().get("schema")
+        params = expr.get_params()
+        schema = params.get("schema")
         self.reject_namespace(schema)
+        opaque = frozenset(params.get("opaque_columns", ()))
         select: List[Any] = []
         for index, column_name in enumerate(expr.columns, start=1):
-            select.extend(self._profile_column_slots(index, column_name, False))
+            select.extend(
+                self._profile_column_slots(index, column_name, column_name in opaque)
+            )
         select.append(call(self, "COUNT", row_count(self), alias="row_count"))
         select.append(self._profile_label(ProfileSource.AGGREGATE.value, "source"))
         return select_sql(self, select, from_=relation(self, expr.table_name))
