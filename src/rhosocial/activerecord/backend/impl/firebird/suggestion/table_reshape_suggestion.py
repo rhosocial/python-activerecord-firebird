@@ -188,7 +188,7 @@ class FirebirdTableReshapeSuggestionMixin:
         if request.strategy in (
             ReshapeStrategy.AUTO,
             ReshapeStrategy.NATIVE,
-        ) and isinstance(declaration, CreateTableStatement):
+        ) and isinstance(declaration, CreateTableStatement) and request.column_mappings:
             source = request.sources[0]
             mapping = request.column_mappings[0] if request.column_mappings else ()
             columns = {column.name: column for column in declaration.columns}

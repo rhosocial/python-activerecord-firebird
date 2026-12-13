@@ -185,11 +185,41 @@ class TestReshapeRefusal:
         _assert_refused(answer)
         _assert_no_reshape_payload(answer)
         assert answer.route is ReshapeRoute.NATIVE
-        assert "complete structural rewrite" in answer.reason
+        assert "in-place action" in answer.reason
         assert answer.alternatives == (
             ChangePointFallback.REBUILD,
             ChangePointFallback.MIGRATION,
         )
+
+    def test_a_mapped_reshape_plans_an_in_place_chain(self):
+        dialect = _dialect()
+        declaration = CreateTableStatement(
+            dialect,
+            _table(dialect, "orders"),
+            [
+                ColumnDefinition(dialect, "id", IntegerType(dialect)),
+                ColumnDefinition(dialect, "code", VarCharType(dialect, 32)),
+                ColumnDefinition(dialect, "note", VarCharType(dialect, 64)),
+            ],
+        )
+        answer = dialect.suggest_table_reshape(
+            TableReshapeRequest(
+                ReshapeMode.RESHAPE,
+                (_table(dialect, "orders"),),
+                (_table(dialect, "orders"),),
+                target_declarations=(declaration,),
+                column_mappings=((("id", "id"), ("code", "code")),),
+                staging_names=("orders__staging",),
+                backup_names=("orders__bak",),
+            )
+        )
+
+        assert answer.status is SuggestionAnswerStatus.SATISFIED
+        assert answer.state is SuggestionValueState.VALUED
+        assert answer.route is ReshapeRoute.NATIVE
+        assert answer.native is not None and answer.native.is_actionable
+        assert len(answer.native.statements) == 1
+        assert answer.swaps == () and answer.copies == ()
 
     def test_split_is_refused(self):
         dialect = _dialect()
