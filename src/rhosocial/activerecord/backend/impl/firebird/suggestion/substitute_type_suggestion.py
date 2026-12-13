@@ -149,7 +149,7 @@ class FirebirdSubstituteTypeSuggestionMixin:
         # 2.5 has no BOOLEAN; the flag is a SMALLINT there. From 3.0 the
         # renderer owns the concept, so listing it here too would be a second
         # contradictory answer.
-        if _norm_version(getattr(self, "version", (3, 0, 0))) < (3, 0, 0):
+        if _norm_version(self.version_or_none or (3, 0, 0)) < (3, 0, 0):
             substitutes["boolean"] = SmallIntType
         return SubstituteTypeSuggestion(mapping=substitutes)
 

@@ -138,7 +138,7 @@ class FirebirdCreateTableSuggestionMixin:
                 )
             )
         for column, text in zip(
-            getattr(comments, "columns", ()),
+            comments.columns,
             comments.column_texts,
             strict=False,
         ):

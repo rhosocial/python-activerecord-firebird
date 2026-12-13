@@ -103,6 +103,7 @@ class FirebirdAlterTableSuggestionMixin:
             AlterColumnAction,
             AlterTableStatement,
             ColumnAlterOperation,
+            ColumnConstraint,
             ColumnDefaultConstraint,
             ColumnDefinition,
             ColumnNotNullConstraint,
@@ -114,6 +115,7 @@ class FirebirdAlterTableSuggestionMixin:
             DropTableConstraintAction,
             RenameColumnAction,
             RenameTableAction,
+            TableConstraint,
         )
 
         table = request.table
@@ -213,16 +215,16 @@ class FirebirdAlterTableSuggestionMixin:
                         )
 
                     old_not_null = False
-                    for constraint in getattr(old, "constraints", ()) or ():
-                        branch = getattr(constraint, "branch", None)
+                    for constraint in old.constraints:
+                        branch = constraint.branch
                         if isinstance(branch, ColumnNotNullConstraint):
                             old_not_null = True
                             break
                         if isinstance(branch, ColumnNullableConstraint):
                             break
                     new_not_null = False
-                    for constraint in getattr(new, "constraints", ()) or ():
-                        branch = getattr(constraint, "branch", None)
+                    for constraint in new.constraints:
+                        branch = constraint.branch
                         if isinstance(branch, ColumnNotNullConstraint):
                             new_not_null = True
                             break
@@ -243,14 +245,14 @@ class FirebirdAlterTableSuggestionMixin:
                         )
 
                     old_default = no_default
-                    for constraint in getattr(old, "constraints", ()) or ():
-                        branch = getattr(constraint, "branch", None)
+                    for constraint in old.constraints:
+                        branch = constraint.branch
                         if isinstance(branch, ColumnDefaultConstraint):
                             old_default = branch.value
                             break
                     new_default = no_default
-                    for constraint in getattr(new, "constraints", ()) or ():
-                        branch = getattr(constraint, "branch", None)
+                    for constraint in new.constraints:
+                        branch = constraint.branch
                         if isinstance(branch, ColumnDefaultConstraint):
                             new_default = branch.value
                             break
@@ -358,7 +360,11 @@ class FirebirdAlterTableSuggestionMixin:
         if request.primary_key is not None:
             constraint_changes.append(request.primary_key)
         for constraint in constraint_changes:
-            name = constraint.name or getattr(constraint.old_declaration, "name", None)
+            name = constraint.name
+            if name is None:
+                old_declaration = constraint.old_declaration
+                if isinstance(old_declaration, (ColumnConstraint, TableConstraint)):
+                    name = old_declaration.name
             target = name or str(constraint.kind)
             if constraint.operation in (
                 TableObjectOperation.DROP,

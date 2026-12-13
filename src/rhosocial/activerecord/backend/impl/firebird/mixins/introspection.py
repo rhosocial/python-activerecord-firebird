@@ -1849,12 +1849,9 @@ class FirebirdIntrospectionMixin:
         """
         schema = expr.get_params().get("schema")
         self.reject_namespace(schema)
-        opaque = frozenset(getattr(expr, "opaque_columns", ()))
         select: List[Any] = []
         for index, column_name in enumerate(expr.columns, start=1):
-            select.extend(
-                self._profile_column_slots(index, column_name, column_name in opaque)
-            )
+            select.extend(self._profile_column_slots(index, column_name, False))
         select.append(call(self, "COUNT", row_count(self), alias="row_count"))
         select.append(self._profile_label(ProfileSource.AGGREGATE.value, "source"))
         return select_sql(self, select, from_=relation(self, expr.table_name))

@@ -29,8 +29,12 @@ def handle(args):
 
     from .output import create_provider
 
-    output_fmt = getattr(args, "output", "table")
-    ascii_borders = getattr(args, "rich_ascii", False)
+    # The shared named-connection parser declares neither output flag (all of
+    # its output is plain text), so both are read from the namespace's own
+    # storage with the fallbacks the hand-built test namespaces rely on.
+    values = vars(args)
+    output_fmt = values.get("output", "table")
+    ascii_borders = values.get("rich_ascii", False)
     provider = create_provider(output_fmt, ascii_borders=ascii_borders)
 
     def named_connection_resolver_factory(name):

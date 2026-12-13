@@ -19,7 +19,7 @@ class FirebirdConcurrencyMixin:
 
     def _fetch_concurrency_hint(self) -> None:
         max_connections = self._query_max_connections()
-        pool_size = getattr(self.config, "pool_size", None) or None
+        pool_size = self.config.pool_size or None
 
         if max_connections and max_connections > 0:
             if pool_size:

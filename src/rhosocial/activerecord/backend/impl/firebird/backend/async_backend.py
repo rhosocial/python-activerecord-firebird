@@ -188,13 +188,13 @@ class AsyncFirebirdBackend(
                 raise exc.ConnectionError("No database specified in config")
             connect_params = {
                 'database': dsn,
-                'user': config.username or getattr(config, 'user', None),
+                'user': config.username or config.user,
                 'password': config.password,
                 'charset': config.charset,
             }
             if config.role:
                 connect_params['role'] = config.role
-            if getattr(config, 'timezone', None):
+            if config.timezone:
                 connect_params['session_time_zone'] = config.timezone
 
             loop = asyncio.get_event_loop()
@@ -400,7 +400,7 @@ class AsyncFirebirdBackend(
             await self.connect()
         version = await self.get_server_version()
         self.dialect.version = version
-        if hasattr(self.config, 'version') and self.config.version is None:
+        if self.config.version is None:
             self.config.version = version
         if version < (3, 0, 0):
             from ..adapters import FirebirdBooleanAdapter
@@ -526,9 +526,12 @@ class AsyncFirebirdBackend(
         connection = self._connection
         if connection is None:
             return
-        main_transaction = getattr(connection, "main_transaction", None)
-        is_active = getattr(main_transaction, "is_active", None)
-        if callable(is_active) and not is_active():
+        from firebird.driver import Connection as FirebirdConnection
+
+        if (
+            isinstance(connection, FirebirdConnection)
+            and not connection.main_transaction.is_active()
+        ):
             return
         loop = asyncio.get_event_loop()
         try:
@@ -597,7 +600,7 @@ class AsyncFirebirdBackend(
         return StatementType.DDL
 
     def _build_query_result(self, cursor, data, duration):
-        affected = getattr(cursor, "rowcount", 0)
+        affected = cursor.rowcount
         if affected < 0:
             if data:
                 affected = len(data)
@@ -606,7 +609,7 @@ class AsyncFirebirdBackend(
         return QueryResult(
             data=data,
             affected_rows=affected,
-            last_insert_id=getattr(cursor, "lastrowid", None),
+            last_insert_id=None,
             duration=duration,
         )
 

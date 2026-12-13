@@ -42,14 +42,14 @@ import asyncio
 import sys
 from dataclasses import asdict, is_dataclass
 from enum import Enum
-from typing import Any, Dict
+from typing import Any, Callable, Dict
 
 from rhosocial.activerecord.backend.impl.firebird.backend import FirebirdBackend
 from rhosocial.activerecord.backend.impl.firebird.backend.async_backend import AsyncFirebirdBackend
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 
 from .connection import add_connection_args, resolve_connection_config_from_args, warn_if_async_requested
-from .output import OUTPUT_CHOICES, create_provider
+from .output import OUTPUT_CHOICES, ModelDump, create_provider
 
 #: CLI type -> the dialect support switch that answers for it.
 #:
@@ -104,6 +104,43 @@ _TYPE_CAPABILITIES = {
     "column-profiles": "supports_column_data_profile",
     "value-samples": "supports_column_value_sample",
     "join-coverage": "supports_join_coverage",
+}
+
+#: The same families, each answering through a direct read of its switch.
+#:
+#: ``_TYPE_CAPABILITIES`` keeps the switch *names* for the help text and the
+#: tests that check the protocol surface; this table is what the gate calls, so
+#: a capability is never resolved from a string at run time.
+_CAPABILITY_ANSWERS: Dict[str, Callable[[Any], bool]] = {
+    "tables": lambda d: d.supports_table_introspection(),
+    "views": lambda d: d.supports_view_introspection(),
+    "columns": lambda d: d.supports_column_introspection(),
+    "indexes": lambda d: d.supports_index_introspection(),
+    "foreign-keys": lambda d: d.supports_foreign_key_introspection(),
+    "triggers": lambda d: d.supports_trigger_introspection(),
+    "database": lambda d: d.supports_database_info(),
+    "generators": lambda d: d.supports_generator_introspection(),
+    "domains": lambda d: d.supports_domain_introspection(),
+    "exceptions": lambda d: d.supports_exception_introspection(),
+    "procedures": lambda d: d.supports_procedure_introspection(),
+    "procedure-parameters": lambda d: d.supports_procedure_introspection(),
+    "functions": lambda d: d.supports_function_introspection(),
+    "function-arguments": lambda d: d.supports_function_introspection(),
+    "constraints": lambda d: d.supports_constraint_introspection(),
+    "roles": lambda d: d.supports_role_introspection(),
+    "privileges": lambda d: d.supports_privilege_introspection(),
+    "charsets": lambda d: d.supports_charset_introspection(),
+    "collations": lambda d: d.supports_collation_introspection(),
+    "rdb-dependencies": lambda d: d.supports_dependency_introspection(),
+    "view-relations": lambda d: d.supports_view_relation_introspection(),
+    "publications": lambda d: d.supports_publication_introspection(),
+    "unused-indexes": lambda d: d.supports_unused_indexes_detection(),
+    "table-stats": lambda d: d.supports_table_stats(),
+    "runtime": lambda d: d.supports_runtime_stats(),
+    "index-stats": lambda d: d.supports_index_stats(),
+    "column-profiles": lambda d: d.supports_column_data_profile(),
+    "value-samples": lambda d: d.supports_column_value_sample(),
+    "join-coverage": lambda d: d.supports_join_coverage(),
 }
 
 INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
@@ -186,16 +223,17 @@ def _require_capability(backend, args) -> None:
     server in front of us rather than for the newest release this backend
     knows.
     """
-    switch = _TYPE_CAPABILITIES.get(args.type)
-    if switch is None:
+    answer = _CAPABILITY_ANSWERS.get(args.type)
+    if answer is None:
         return
-    dialect = getattr(backend, "dialect", None)
-    if dialect is None:
-        # A stub standing in for the backend (the offline CLI tests) has no
-        # dialect to ask; a real one always does.
+    try:
+        supported = answer(backend.dialect)
+    except AttributeError:
+        # A stub standing in for the backend or its dialect (the offline CLI
+        # tests) may not declare the switch. An absent answer is "not asked",
+        # never a refusal: only a switch that answered False refuses.
         return
-    supported = getattr(dialect, switch, None)
-    if supported is None or supported():
+    if supported:
         return
     print(
         f"Error: {args.type} introspection is not supported by this server",
@@ -245,9 +283,9 @@ def _refuse_unused_arguments(args: argparse.Namespace) -> None:
     namespaces (the offline tests), which carry no flags at all -- an absent
     attribute is "not given", not an error.
     """
-    column = getattr(args, "column", None)
-    right_table = getattr(args, "right_table", None)
-    right_column = getattr(args, "right_column", None)
+    column = args.column
+    right_table = args.right_table
+    right_column = args.right_column
 
     if column is not None and args.type not in ("value-samples", "join-coverage"):
         print(
@@ -284,9 +322,9 @@ def _note_unmeasured_profiles(profiles, table_name: str) -> None:
         profile.column_name
         for profile in profiles
         if profile is not None
-        and getattr(profile, "distinct_count", None) is None
-        and getattr(profile, "min_value", None) is None
-        and getattr(profile, "max_value", None) is None
+        and profile.distinct_count is None
+        and profile.min_value is None
+        and profile.max_value is None
     ]
     if not blind:
         return
@@ -444,13 +482,13 @@ def handle(args):
     """Handle the introspect subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    if not getattr(args, "database", None):
+    if not args.database:
         print("Error: --database is required for introspection", file=sys.stderr)
         sys.exit(1)
 
     config = resolve_connection_config_from_args(args)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         backend = AsyncFirebirdBackend(connection_config=config)
         asyncio.run(_handle_introspect_async(args, backend, provider))
     else:
@@ -467,7 +505,7 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, ModelDump):
         try:
             result = obj.model_dump(mode="json")
             return _serialize_for_output(result)
@@ -503,7 +541,9 @@ def _value_sample_arguments(args) -> Dict[str, int]:
     and the day the flag arrives it is forwarded here rather than written into
     both branches as a number of their own.
     """
-    limit = getattr(args, "limit", None)
+    # The parser declares no --limit, so the namespace may not carry the field;
+    # an absent field is "not given", and the introspector's own default answers.
+    limit = vars(args).get("limit")
     return {} if limit is None else {"limit": limit}
 
 

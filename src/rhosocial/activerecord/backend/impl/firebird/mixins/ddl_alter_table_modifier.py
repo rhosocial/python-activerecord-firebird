@@ -283,7 +283,7 @@ class FirebirdAlterTableModifierMixin:
         Reorders a column within the table; Firebird 3.0+ (the 3.0 Language
         Reference already lists ``POSITION newpos``).
         """
-        version = getattr(self, 'version', (3, 0, 0))
+        version = self.version_or_none or (3, 0, 0)
         if _norm_version(version) < (3, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
@@ -301,7 +301,7 @@ class FirebirdAlterTableModifierMixin:
         Identity columns were introduced in Firebird 3.0, so all identity
         ALTER COLUMN clauses are gated on the same version boundary.
         """
-        version = getattr(self, 'version', (3, 0, 0))
+        version = self.version_or_none or (3, 0, 0)
         if _norm_version(version) < (3, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,

@@ -2,7 +2,8 @@
 """Firebird shared non-I/O backend mixin."""
 
 import threading
-from typing import Dict, List, Tuple
+from dataclasses import dataclass
+from typing import Any, Dict, List, Tuple
 
 from rhosocial.activerecord.backend import errors as exc
 
@@ -19,6 +20,42 @@ from ..suggestion.specific_data_adapter_suggestion import (
 
 _live_connections_lock = threading.Lock()
 _live_connections = set()
+
+
+@dataclass(frozen=True)
+class _DriverErrorFacts:
+    """The code fields an error carries, normalized to the names the mapper reads."""
+
+    sqlstate: Any
+    sqlcode: Any
+    gds_codes: Any
+    code: Any
+
+
+def _driver_error_facts(error: BaseException) -> _DriverErrorFacts:
+    """Read an error's code fields through the interface that declares them.
+
+    ``firebird-driver``'s ``DatabaseError`` declares ``sqlstate``, ``sqlcode``
+    and ``gds_codes``. Test doubles that are not driver errors carry the same
+    names in their instance dictionary, and are read there explicitly rather
+    than probed for with ``getattr``.
+    """
+    from firebird.driver import DatabaseError
+
+    if isinstance(error, DatabaseError):
+        return _DriverErrorFacts(
+            sqlstate=error.sqlstate,
+            sqlcode=error.sqlcode,
+            gds_codes=error.gds_codes,
+            code=None,
+        )
+    fields = vars(error)
+    return _DriverErrorFacts(
+        sqlstate=fields.get("sqlstate"),
+        sqlcode=fields.get("sqlcode"),
+        gds_codes=fields.get("gds_codes"),
+        code=fields.get("code"),
+    )
 
 
 def track_firebird_connection(connection) -> None:
@@ -150,7 +187,7 @@ class FirebirdBackendMixin(
         if self._dialect is None:
             from ..dialect import FirebirdDialect
             self._dialect = FirebirdDialect()
-            if hasattr(self, 'config') and self.config.version:
+            if self.config.version:
                 self._dialect.version = self.config.version
         return self._dialect
 
@@ -179,7 +216,7 @@ class FirebirdBackendMixin(
     @staticmethod
     def _error_sqlstate(error: Exception):
         """Return a normalized SQLSTATE string, or ``None`` when absent."""
-        sqlstate = getattr(error, 'sqlstate', None)
+        sqlstate = _driver_error_facts(error).sqlstate
         if sqlstate is None:
             return None
         if isinstance(sqlstate, (list, tuple)):
@@ -197,12 +234,9 @@ class FirebirdBackendMixin(
         wrappers and test doubles expose a plain ``code`` instead. Zero is
         treated as "not reported" by the driver.
         """
-        values = []
-        for attr in ('sqlcode', 'code'):
-            value = getattr(error, attr, None)
-            if value is not None:
-                values.append(value)
-        gds_codes = getattr(error, 'gds_codes', None)
+        facts = _driver_error_facts(error)
+        values = [value for value in (facts.sqlcode, facts.code) if value is not None]
+        gds_codes = facts.gds_codes
         if gds_codes is not None:
             if isinstance(gds_codes, (list, tuple, set)):
                 values.extend(gds_codes)
@@ -344,8 +378,8 @@ class FirebirdBackendMixin(
             # statement itself and will surface any real SQL problem.
             return params
         try:
-            meta = getattr(statement, "_in_meta", None)
-            count = getattr(statement, "_in_cnt", 0)
+            meta = statement._in_meta
+            count = statement._in_cnt
             if meta is None or not count:
                 return params
             coerced = None
@@ -386,7 +420,7 @@ class FirebirdBackendMixin(
         return [unique[key] for key in sorted(unique)]
 
     def _check_returning_compatibility(self, returning_columns):
-        version = getattr(self.dialect, 'version', None)
+        version = self.dialect.version_or_none
         if version is not None and _norm_version(version) < (3, 0, 0):
             raise exc.UnsupportedTransactionModeError(
                 "RETURNING clause", "Firebird",

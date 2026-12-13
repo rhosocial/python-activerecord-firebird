@@ -18,6 +18,8 @@ path and its key lower-casing are unchanged.
 
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.config import CharsetMixin
+from rhosocial.activerecord.backend.result import QueryResult
 from rhosocial.activerecord.backend.introspection.status import (
     StatusItem,
     StatusCategory,
@@ -46,6 +48,13 @@ class FirebirdStatusIntrospectorMixin:
     def _get_vendor_name(self) -> str:
         """Get the database vendor name."""
         return "Firebird"
+
+    def _client_charset(self) -> str:
+        """The configured connection charset, or this backend's default."""
+        config = self._backend.config
+        if isinstance(config, CharsetMixin):
+            return config.charset
+        return "UTF8"
 
     def _create_status_item(
         self,
@@ -291,7 +300,7 @@ class FirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AbstractStatus
             ),
             self._create_status_item(
                 "client_charset",
-                getattr(self._backend.config, "charset", "UTF8"),
+                self._client_charset(),
                 StatusCategory.CONFIGURATION,
                 "Connection character set",
                 None,
@@ -437,8 +446,8 @@ class FirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AbstractStatus
 
     def get_session_info(self) -> SessionInfo:
         """Get current session/connection information."""
-        user = getattr(self._backend.config, "username", None)
-        database = getattr(self._backend.config, "database", None)
+        user = self._backend.config.username
+        database = self._backend.config.database
         return SessionInfo(
             user=user,
             database=str(database) if database else None,
@@ -454,7 +463,7 @@ class FirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AbstractStatus
         """Execute a rendered statement and return rows as lowercased dicts."""
         sql, params = statement
         result = self._backend.execute(sql, params or None)
-        if result is None or not hasattr(result, "data"):
+        if not isinstance(result, QueryResult):
             return []
         rows = result.data or []
         return [{str(k).lower(): v for k, v in row.items()} for row in rows]
@@ -516,7 +525,7 @@ class AsyncFirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AsyncAbst
             ),
             self._create_status_item(
                 "client_charset",
-                getattr(self._backend.config, "charset", "UTF8"),
+                self._client_charset(),
                 StatusCategory.CONFIGURATION,
                 "Connection character set",
                 None,
@@ -661,8 +670,8 @@ class AsyncFirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AsyncAbst
 
     async def get_session_info(self) -> SessionInfo:
         """Get current session/connection information."""
-        user = getattr(self._backend.config, "username", None)
-        database = getattr(self._backend.config, "database", None)
+        user = self._backend.config.username
+        database = self._backend.config.database
         return SessionInfo(
             user=user,
             database=str(database) if database else None,
@@ -678,7 +687,7 @@ class AsyncFirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AsyncAbst
         """Execute a rendered statement and return rows as lowercased dicts."""
         sql, params = statement
         result = await self._backend.execute(sql, params or None)
-        if result is None or not hasattr(result, "data"):
+        if not isinstance(result, QueryResult):
             return []
         rows = result.data or []
         return [{str(k).lower(): v for k, v in row.items()} for row in rows]

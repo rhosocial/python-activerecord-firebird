@@ -19,6 +19,18 @@ from .output import OUTPUT_CHOICES, create_provider
 
 logger = get_logger("rhosocial.activerecord.backend.firebird.cli.query")
 
+#: The level names ``--log-level`` accepts, spelled as ``logging`` declares them.
+_LOG_LEVELS = {
+    "CRITICAL": logging.CRITICAL,
+    "FATAL": logging.FATAL,
+    "ERROR": logging.ERROR,
+    "WARNING": logging.WARNING,
+    "WARN": logging.WARNING,
+    "INFO": logging.INFO,
+    "DEBUG": logging.DEBUG,
+    "NOTSET": logging.NOTSET,
+}
+
 
 def create_parser(subparsers):
     """Create the query subcommand parser."""
@@ -88,8 +100,8 @@ def handle(args):
 
     """Handle the query subcommand."""
     # Set log level (query only)
-    numeric_level = getattr(logging, args.log_level.upper(), None)
-    if not isinstance(numeric_level, int):
+    numeric_level = _LOG_LEVELS.get(args.log_level.upper())
+    if numeric_level is None:
         raise ValueError(f"Invalid log level: {args.log_level}")
 
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
@@ -139,7 +151,7 @@ def handle(args):
     config = resolve_connection_config_from_args(args)
     kwargs = {"use_ascii": args.rich_ascii}
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         backend = AsyncFirebirdBackend(connection_config=config)
         asyncio.run(_execute_query_async(sql_source, backend, provider, **kwargs))
     else:

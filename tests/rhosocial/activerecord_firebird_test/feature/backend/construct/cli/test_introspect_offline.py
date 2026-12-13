@@ -113,6 +113,9 @@ class TestMapConsistency:
     def test_capabilities_and_types_share_order(self):
         assert list(mod._TYPE_CAPABILITIES) == INTROSPECT_TYPES
 
+    def test_every_type_has_a_direct_switch_reader(self):
+        assert set(mod._CAPABILITY_ANSWERS) == set(mod._TYPE_CAPABILITIES)
+
 
 class TestValueSampleArguments:
     def test_absent_limit_is_not_forwarded(self):

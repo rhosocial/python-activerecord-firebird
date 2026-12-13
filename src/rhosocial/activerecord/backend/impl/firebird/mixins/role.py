@@ -72,7 +72,7 @@ class FirebirdRoleMixin:
         return f"DROP ROLE {self.format_identifier(expr.role_name)}", ()
 
     def _check_role_version(self, feature: str, minimum) -> None:
-        version = getattr(self, 'version', minimum)
+        version = self.version_or_none or minimum
         if _norm_version(version) < minimum:
             boundary = "Firebird 3.0" if minimum >= (3, 0, 0) else "Firebird 2.5"
             raise UnsupportedFeatureError(

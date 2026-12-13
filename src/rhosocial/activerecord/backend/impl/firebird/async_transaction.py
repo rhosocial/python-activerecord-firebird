@@ -23,7 +23,7 @@ class AsyncFirebirdTransactionManager(AsyncTransactionManager):
 
     def _run(self, func, *args, **kwargs):
         loop = asyncio.get_event_loop()
-        executor = getattr(self._backend, "_executor", None)
+        executor = self._backend._executor
         return loop.run_in_executor(executor, lambda: func(*args, **kwargs))
 
     async def _do_begin(self, isolation_level: Optional[IsolationLevel] = None,

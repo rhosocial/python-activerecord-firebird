@@ -47,12 +47,12 @@ class FirebirdCollationMixin:
                 ),
             )
         validate_firebird_collation_name(
-            expr.collation_name, getattr(self, "version", None)
+            expr.collation_name, self.version_or_none
         )
         return True
 
     def format_collation_name(self, expr: "CollateFunction") -> str:
         """Spell the validated Firebird collation name."""
         return validate_firebird_collation_name(
-            expr.collation_name, getattr(self, "version", None)
+            expr.collation_name, self.version_or_none
         )

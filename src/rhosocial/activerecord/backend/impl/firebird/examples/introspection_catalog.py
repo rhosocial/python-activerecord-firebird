@@ -409,7 +409,7 @@ def main() -> int:
     failures = 0
     ran = 0
 
-    print(f"server {con.server_version if hasattr(con, 'server_version') else '?'}"
+    print(f"server {con.info.server_version}"
           f"  objects: {', '.join(f'{k}={v}' for k, v in names.items() if v)}")
     print()
     print(f"{'family'.ljust(width)}  {'rows':>6}  {'params':>6}  scope")

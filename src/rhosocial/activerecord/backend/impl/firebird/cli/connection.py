@@ -106,7 +106,7 @@ def warn_if_async_requested(args) -> None:
     but Firebird commands reject it outright rather than silently degrading
     to synchronous execution (which would mislead the caller).
     """
-    if getattr(args, "is_async", False):
+    if args.is_async:
         import sys
 
         print(
@@ -139,8 +139,8 @@ def resolve_connection_config_from_args(args):
     from rhosocial.activerecord.backend.named_connection.cli import parse_params
     from rhosocial.activerecord.backend.named_connection import NamedConnectionResolver
 
-    named_conn = getattr(args, "named_connection", None)
-    conn_params = getattr(args, "connection_params", [])
+    named_conn = args.named_connection
+    conn_params = args.connection_params
 
     if conn_params:
         conn_params = parse_params(conn_params)
@@ -159,6 +159,6 @@ def resolve_connection_config_from_args(args):
         database=args.database,
         username=args.user,
         password=args.password or "",
-        charset=getattr(args, 'charset', "UTF8"),
-        role=getattr(args, 'role', None),
+        charset=args.charset,
+        role=args.role,
     )

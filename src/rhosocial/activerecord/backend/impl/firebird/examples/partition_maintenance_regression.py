@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from enum import Enum
 from typing import Optional, Sequence
 
 from rhosocial.activerecord.backend.expression.column_types import Column
@@ -119,12 +120,14 @@ def _print_reports(answer) -> None:
         print(f"  property {report.name}: {mark}{reason}")
 
 
-def _print_alternatives(answer) -> None:
-    alternatives = getattr(answer, "alternatives", ()) or ()
+def _print_alternatives(answer, reason: str = "") -> None:
+    alternatives = answer.alternatives
     if alternatives:
-        words = ", ".join(str(getattr(item, "value", item)) for item in alternatives)
+        words = ", ".join(
+            str(item.value) if isinstance(item, Enum) else str(item)
+            for item in alternatives
+        )
         print(f"  alternatives: {words}")
-    reason = getattr(answer, "reason", "")
     if reason:
         print(f"  reason: {reason}")
 
@@ -137,7 +140,7 @@ def _print_answer(label: str, answer) -> None:
     print(f"  failure_policy={answer.failure_policy.value}")
     advisories = ", ".join(item.value for item in answer.advisories) or "<none>"
     print(f"  advisories: {advisories}")
-    _print_alternatives(answer)
+    _print_alternatives(answer, answer.reason)
     _print_reports(answer)
 
 
@@ -256,7 +259,7 @@ def _refusal_walkthrough(dialect) -> None:
 
 def _print_partition_answer(label: str, answer) -> None:
     print(f"\n[{label}] status={answer.status.value} state={answer.state.value}")
-    operations = getattr(answer, "operations", ()) or ()
+    operations = answer.operations
     if not operations:
         print("  operations: <none>")
     for operation in operations:

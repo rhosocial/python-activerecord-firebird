@@ -219,7 +219,7 @@ class FirebirdDMLOperationMixin:
                 f"got {type(expr.target_table).__name__}"
             )
 
-        version = getattr(self, 'version', (2, 5, 0))
+        version = self.version_or_none or (2, 5, 0)
 
         all_params: List[Any] = []
         target_sql, target_params = expr.target_table.to_sql()
@@ -346,7 +346,7 @@ class FirebirdDMLOperationMixin:
         PRIVILEGES`` clauses were added in Firebird 3.0, so the whole
         expression is gated uniformly at ``(3, 0, 0)``.
         """
-        version = getattr(self, 'version', (3, 0, 0))
+        version = self.version_or_none or (3, 0, 0)
         if _norm_version(version) < (3, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,
@@ -391,7 +391,7 @@ class FirebirdDMLOperationMixin:
         """
         block = expr.block
 
-        version = getattr(self, 'version', (3, 0, 0))
+        version = self.version_or_none or (3, 0, 0)
         if _norm_version(version) < (3, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,

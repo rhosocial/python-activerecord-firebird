@@ -15,11 +15,15 @@ honoured rather than planned.
 
 from __future__ import annotations
 
+from typing import Union
+
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
+    PartitionRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
     TableStepRole,
@@ -40,14 +44,19 @@ __all__ = ["FirebirdDropTableSuggestionMixin"]
 class FirebirdDropTableSuggestionMixin:
     """Render the supplied table reference as a DROP TABLE plan."""
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(
+        self, request: Union[DropTableRequest, PartitionRequest]
+    ) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so every fact beyond ``table`` is read defensively.
+        # PartitionRequest, which declares none of the DROP TABLE options.
         table = request.table
-        if_exists = getattr(request, "if_exists", False)
-        cascade = getattr(request, "cascade", False)
-        restrict = getattr(request, "restrict", False)
-        purge = getattr(request, "purge", False)
+        if isinstance(request, DropTableRequest):
+            if_exists = request.if_exists
+            cascade = request.cascade
+            restrict = request.restrict
+            purge = request.purge
+        else:
+            if_exists = cascade = restrict = purge = False
         statement = (
             DropTableStatement(
                 self,
@@ -78,14 +87,22 @@ class FirebirdDropTableSuggestionMixin:
                 reasons[name] = "the requested DROP TABLE property was not supplied"
         reports = partition_property_reports(request.requested, honoured, reasons)
         transactional = dialect_transactional_ddl(self)
-        owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
-        external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
+        if isinstance(request, DropTableRequest):
+            owned_sequences = tuple(request.owned_sequences)
+            external_sequences = tuple(request.external_sequences)
+        else:
+            owned_sequences = ()
+            external_sequences = ()
         dispositions = (
             sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
-            dependent = tuple(getattr(request, "inbound_foreign_keys", ()) or ())
+            dependent = (
+                tuple(request.inbound_foreign_keys)
+                if isinstance(request, DropTableRequest)
+                else ()
+            )
             sequences = tuple(
                 (name, DropSequenceStatement(self, Sequence(self, name)))
                 for name in external_sequences

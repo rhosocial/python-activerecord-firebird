@@ -8,7 +8,6 @@ introspector is deliberately not exercised: project policy tests only the
 synchronous paths.
 """
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -23,10 +22,13 @@ from rhosocial.activerecord.backend.introspection.status import (
     UserInfo,
 )
 
+from rhosocial.activerecord.backend.config import ConnectionConfig
+from rhosocial.activerecord.backend.impl.firebird.config import FirebirdConnectionConfig
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.introspection.status_introspector import (
     FirebirdStatusIntrospector,
 )
+from rhosocial.activerecord.backend.result import QueryResult
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -49,13 +51,15 @@ def _make_introspector(charset="UTF8", username=None, database=None):
     """Build a sync introspector over a MagicMock backend with a real dialect."""
     backend = MagicMock()
     backend.dialect = FirebirdDialect()
-    backend.config = SimpleNamespace(charset=charset, username=username, database=database)
+    backend.config = FirebirdConnectionConfig(
+        charset=charset, username=username, database=database
+    )
     return FirebirdStatusIntrospector(backend), backend
 
 
 def _result(rows):
     """Minimal stand-in for the backend execution result (carries ``.data``)."""
-    return SimpleNamespace(data=rows)
+    return QueryResult(data=rows)
 
 
 def _wire_sql(introspector, rows_by_marker):
@@ -264,7 +268,7 @@ class TestVersionAndConfiguration:
     def test_list_configuration_charset_default_when_missing(self):
         backend = MagicMock()
         backend.dialect = FirebirdDialect()
-        backend.config = SimpleNamespace()  # no charset attribute
+        backend.config = ConnectionConfig()  # a base config carries no charset
         introspector = FirebirdStatusIntrospector(backend)
         introspector._get_version_string = MagicMock(return_value="FB")
         items = introspector.list_configuration()

@@ -83,7 +83,7 @@ class FirebirdUserMixin:
         return f"'{value.replace(chr(39), chr(39) * 2)}'"
 
     def _check_user_version(self, feature: str) -> None:
-        version = getattr(self, 'version', (3, 0, 0))
+        version = self.version_or_none or (3, 0, 0)
         if _norm_version(version) < (3, 0, 0):
             raise UnsupportedFeatureError(
                 self.name,

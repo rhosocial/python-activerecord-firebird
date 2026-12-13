@@ -323,9 +323,12 @@ class FirebirdBackend(
         connection = self._connection
         if connection is None:
             return
-        main_transaction = getattr(connection, "main_transaction", None)
-        is_active = getattr(main_transaction, "is_active", None)
-        if callable(is_active) and not is_active():
+        from firebird.driver import Connection as FirebirdConnection
+
+        if (
+            isinstance(connection, FirebirdConnection)
+            and not connection.main_transaction.is_active()
+        ):
             return
         try:
             connection.commit()
@@ -419,7 +422,7 @@ class FirebirdBackend(
             self.connect()
         version = self.get_server_version()
         self.dialect.version = version
-        if hasattr(self.config, 'version') and self.config.version is None:
+        if self.config.version is None:
             self.config.version = version
         if version < (3, 0, 0):
             from ..adapters import FirebirdBooleanAdapter
@@ -474,23 +477,23 @@ class FirebirdBackend(
         The datatype codes come from the driver's message metadata descriptor.
         """
         try:
-            stmt = getattr(cursor, "_stmt", None)
+            stmt = cursor.statement
             if stmt is None:
                 return set()
-            out_desc = getattr(stmt, "_out_desc", None)
+            out_desc = stmt._out_desc
             if not out_desc:
                 return set()
-            names = getattr(stmt, "_names", None)
+            names = stmt._names
             return {
                 (names[i].lower() if names and i < len(names) else str(meta.field).lower())
                 for i, meta in enumerate(out_desc)
-                if getattr(meta, "datatype", None) == 452  # SQLDataType.TEXT == CHAR
+                if meta.datatype == 452  # SQLDataType.TEXT == CHAR
             }
         except Exception:
             return set()
 
     def _build_query_result(self, cursor, data, duration):
-        affected = getattr(cursor, "rowcount", 0)
+        affected = cursor.rowcount
         if affected < 0:
             if data:
                 affected = len(data)
@@ -499,7 +502,7 @@ class FirebirdBackend(
         return QueryResult(
             data=data,
             affected_rows=affected,
-            last_insert_id=getattr(cursor, "lastrowid", None),
+            last_insert_id=None,
             duration=duration,
         )
 

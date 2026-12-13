@@ -192,7 +192,7 @@ class FirebirdInfoCliAdapter:
             # version section from the dialect when no live probe succeeds,
             # and the capability sections gate on it, so an offline run needs
             # a version to name: the requested simulation or the old default.
-            requested = getattr(args, "version", None)
+            requested = args.version
             dialect.version = _version_tuple(requested) if requested else DEFAULT_VERSION
         return backend
 

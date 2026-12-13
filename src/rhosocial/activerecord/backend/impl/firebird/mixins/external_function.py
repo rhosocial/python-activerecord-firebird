@@ -73,7 +73,7 @@ class FirebirdExternalFunctionMixin:
         return f"'{value.replace(chr(39), chr(39) * 2)}'"
 
     def _check_external_function_version(self, feature: str) -> None:
-        version = getattr(self, 'version', (2, 5, 0))
+        version = self.version_or_none or (2, 5, 0)
         if _norm_version(version) < (2, 5, 0):
             raise UnsupportedFeatureError(
                 self.name,

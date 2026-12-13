@@ -14,7 +14,7 @@ from rhosocial.activerecord.backend.impl.firebird.backend.async_backend import A
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 
 from .connection import add_connection_args, resolve_connection_config_from_args, warn_if_async_requested
-from .output import OUTPUT_CHOICES, create_provider
+from .output import OUTPUT_CHOICES, ModelDump, create_provider
 
 STATUS_TYPES = ["all", "config", "performance", "connections", "storage", "databases", "users"]
 
@@ -94,13 +94,13 @@ def handle(args):
     """Handle the status subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    if not getattr(args, "database", None):
+    if not args.database:
         print("Error: --database is required for status", file=sys.stderr)
         sys.exit(1)
 
     config = resolve_connection_config_from_args(args)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         backend = AsyncFirebirdBackend(connection_config=config)
         asyncio.run(_handle_status_async(args, backend, provider))
     else:
@@ -117,7 +117,7 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, ModelDump):
         try:
             result = obj.model_dump(mode="json")
             return _serialize_for_output(result)
@@ -284,7 +284,7 @@ def _display_status_rich(status, verbose: int = 0):
     console.print(f"[bold]Vendor:[/bold] {status.server_vendor}")
 
     # Session info
-    if hasattr(status, "session") and status.session:
+    if status.session:
         session = status.session
         console.print()
         console.print("[bold green]Session[/bold green]")
@@ -294,7 +294,7 @@ def _display_status_rich(status, verbose: int = 0):
             console.print(f"  [bold]Database:[/bold] {session.database}")
 
     # Connection info
-    if hasattr(status, "connections") and status.connections:
+    if status.connections:
         conn = status.connections
         if conn.active_count is not None:
             console.print(f"[bold]Active Connections:[/bold] {conn.active_count}")
@@ -335,7 +335,7 @@ def _display_status_rich(status, verbose: int = 0):
         console.print()
 
     # Storage section
-    if hasattr(status, "storage") and status.storage:
+    if status.storage:
         storage = status.storage
         console.print("[bold green]Storage[/bold green]")
         storage_table = Table(show_header=True, header_style="bold")

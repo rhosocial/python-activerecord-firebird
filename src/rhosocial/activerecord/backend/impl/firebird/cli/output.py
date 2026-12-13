@@ -1,7 +1,19 @@
 # src/rhosocial/activerecord/backend/impl/firebird/cli/output.py
 """CLI output formatting utilities."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
+
+
+@runtime_checkable
+class ModelDump(Protocol):
+    """An object that serialises itself to a mapping (Pydantic's shape).
+
+    The CLI serialisers accept any such object -- a Pydantic model, a
+    dataclass with a ``model_dump`` method, a test double -- so the structural
+    type is the declared contract rather than a concrete base class.
+    """
+
+    def model_dump(self, **kwargs: Any) -> Any: ...
 
 
 def render_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None) -> str:

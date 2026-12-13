@@ -363,7 +363,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
             elif type_name in ("VARCHAR", "CHAR") and char_len:
                 type_name = f"{type_name}({char_len})"
 
-            dialect = getattr(self._backend, "dialect", None)
+            dialect = self._backend.dialect
             parsed_data_type = (
                 FirebirdTypeParser(dialect).parse(type_name)
                 if dialect
@@ -1225,9 +1225,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
             opaque_columns=tuple(
                 column.name
                 for column in columns
-                if str(
-                    getattr(column, "data_type_full", None) or column.data_type or ""
-                )
+                if str(column.data_type_full or column.data_type or "")
                 .strip()
                 .upper()
                 .startswith("BLOB")
