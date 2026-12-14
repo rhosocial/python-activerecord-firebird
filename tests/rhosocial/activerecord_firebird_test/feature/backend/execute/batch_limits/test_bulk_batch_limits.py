@@ -11,7 +11,10 @@ from decimal import Decimal
 from typing import ClassVar
 
 import pytest
-from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    BatchLimitsRequest,
+    BatchLimitsSuggestion,
+)
 from rhosocial.activerecord.base.field_proxy import FieldProxy
 from rhosocial.activerecord.field import IntegerPKMixin
 from rhosocial.activerecord.model import ActiveRecord
@@ -46,7 +49,14 @@ def batch_record_class(fb_backend, setup_test_table):
 
 
 def _stub_limits(monkeypatch, model, limits):
-    monkeypatch.setattr(type(model.backend().dialect), "suggest_batch_limits", lambda self: limits)
+    """Stub the dialect's budget, mirroring the request-taking protocol."""
+
+    def stub(self, request=None):
+        if request is not None:
+            assert isinstance(request, BatchLimitsRequest)
+        return limits
+
+    monkeypatch.setattr(type(model.backend().dialect), "suggest_batch_limits", stub)
 
 
 class TestBulkCreateChunking:
