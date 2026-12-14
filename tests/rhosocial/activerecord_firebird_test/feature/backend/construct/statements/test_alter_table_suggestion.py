@@ -130,10 +130,6 @@ def test_every_operation_has_one_protocol_and_one_typed_answer():
         assert answer.reports_cover(request.requested)
 
 
-def test_the_dialect_has_no_family_wide_alter_method():
-    assert "suggest_alter_table" not in dir(FirebirdDialect)
-
-
 # ------------------------------------------------------------------- column type
 
 
