@@ -5,59 +5,63 @@ Firebird has no table partitioning at all: the Firebird 5.0 Language Reference
 ``CREATE TABLE`` grammar has no ``PARTITION BY`` clause and ``ALTER TABLE`` has
 no partition maintenance operation. Every ``supports_*_partition*`` probe on
 this dialect is False, and all eight partition-lifecycle suggestions in this
-package answer ``operations is False`` for the same reason.
+package refuse for the same reason.
 
-A scheme change therefore has no real statement or node to return. The answer
-is the explicit "unsupported" tri-state, never a fabricated build/drop/alter
-chain and never silence that a caller could mistake for "no action".
+A scheme change therefore has no real statement or node to return. A change
+between two different schemes is an explicit refusal that names the alternatives
+Firebird really has -- rebuild the table with the target shape, or migrate the
+data outside this statement. A request with no change is ``satisfied/absent``,
+never a refusal.
 """
+
 from __future__ import annotations
 
-import dataclasses
-
-from rhosocial.activerecord.backend.suggestion import (
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointFallback,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
-    suggestion_property_reports,
 )
+
+from ._change_points import refused, satisfied
 
 __all__ = ["FirebirdPartitionSchemeChangeSuggestionMixin"]
 
-#: The point facts a scheme answer reads; a refusal reports on exactly these.
-REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
-
-
-def _refuse(point: PartitionSchemeChangeSuggestion) -> PartitionSchemeChangeSuggestion:
-    """Record the unconditional refusal without touching the tri-state rules."""
-    reason = (
-        "Firebird has no table partitioning: no CREATE TABLE ... PARTITION BY "
-        "clause and no partition-maintenance DDL."
-    )
-    return dataclasses.replace(
-        point,
-        operations=False,
-        alternatives=(),
-        reason=reason,
-        property_reports=suggestion_property_reports(
-            REQUESTED, (), {name: reason for name in REQUESTED}
-        ),
-    )
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST = PartitionSchemeChangeRequest()
 
 
 class FirebirdPartitionSchemeChangeSuggestionMixin:
     """Answer the partition-scheme-change decision point as unsupported."""
 
     def suggest_partition_scheme_change(
-        self, point: PartitionSchemeChangeSuggestion
+        self, request: PartitionSchemeChangeRequest = _DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST
     ) -> PartitionSchemeChangeSuggestion:
-        """Return ``point`` with ``operations=False`` (unaddressable).
+        """Refuse a real change with rebuild/migration alternatives.
 
         Firebird's ``CREATE TABLE`` grammar has no ``PARTITION BY`` clause and
         its ``ALTER TABLE`` grammar has no partition maintenance operation. The
-        point's old/new partition projections are deliberately not decoded:
+        request's old/new partition projections are deliberately not decoded:
         even a perfectly readable declaration has no DDL that could adopt,
-        remove or switch a scheme. Delegating to the eight partition suggestions
-        would give the same answer; stating it here makes the scheme point
-        self-contained. The refusal carries its reason and a report for every
-        requested fact, so the caller can explain it.
+        remove or switch a scheme. Delegating to the eight partition
+        suggestions would give the same answer; stating it here makes the
+        scheme request self-contained. The refusal carries its reason and a
+        report for every requested fact, so the caller can explain it.
         """
-        return _refuse(point)
+        unchanged = (
+            request.old_partition == request.new_partition
+            and request.old_partition_declaration == request.new_partition_declaration
+        )
+        if unchanged:
+            return satisfied(
+                PartitionSchemeChangeSuggestion,
+                request,
+                reason="no partition scheme change was requested",
+            )
+        return refused(
+            PartitionSchemeChangeSuggestion,
+            request,
+            "Firebird has no table partitioning: no CREATE TABLE ... PARTITION "
+            "BY clause and no partition-maintenance DDL.",
+            (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION),
+        )

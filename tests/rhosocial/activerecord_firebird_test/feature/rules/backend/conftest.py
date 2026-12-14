@@ -43,12 +43,9 @@ def registry() -> ExpressionRegistry:
 
 
 SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "function_suggestion.py::state=actions",
-            "general_suggestions.py::state=actions",
-        }
-    ),
+    # The two private ``state=`` literals were migrated to the shared
+    # SuggestionValueState vocabulary, so no SUG-01 offender remains.
+    "SUG-01": frozenset(),
 }
 
 

@@ -35,12 +35,13 @@ from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 class _NamedSequenceDialect(FirebirdDialect):
     """A Firebird variant whose generated key names its sequence object."""
 
-    def suggest_generated_key(self, request) -> GeneratedKeySuggestion:
-        return GeneratedKeySuggestion(
-            mechanism=GeneratedMechanism.SEQUENCE,
-            origin=GeneratedKeyOrigin.NATIVE,
+    def suggest_generated_key(
+        self, request: GeneratedKeyRequest
+    ) -> GeneratedKeySuggestion:
+        return GeneratedKeySuggestion.valued(
+            GeneratedMechanism.SEQUENCE,
+            GeneratedKeyOrigin.NATIVE,
             action=GeneratedKeyAction.NO_ACTION,
-            storage_type=request.default_type,
             sequence=GeneratedKeySequencePlan(create=True, name="events_id_seq"),
         )
 

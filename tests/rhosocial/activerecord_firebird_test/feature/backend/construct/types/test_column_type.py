@@ -3,12 +3,14 @@
 
 Pure construction and capability questions -- no database connection.
 
-The five ``None`` answers (``dict``, the container family) are the assertions
+The five refused entries (``dict``, the container family) are the assertions
 here that matter most, because they are the only places where Firebird differs
 from a portable baseline and where a silent fallback would be the worst
 outcome: a ``dict`` field would resolve to ``JSONColumn``, take ``json_path()``
 calls that render ``->>``, and fail at the server on 5.0.4 and 6.0.0 alike with
 ``-104 Token unknown - ->``. See ``mixins/column_type.py`` for the measurements.
+A refusal is an entry with no value, a typed fallback and a reason -- never a
+bare ``None``.
 
 The protocol has no inherited table, so completeness is a *contract this test
 states*: the common types are listed here, in the framework's reading order, and
@@ -37,6 +39,9 @@ from rhosocial.activerecord.backend.adapters import (
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
     SpecificColumnTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TypeFallback,
 )
 from rhosocial.activerecord.backend.expression.column_types import (
     BinaryColumn,
@@ -99,8 +104,8 @@ COMMON_TYPES: Tuple[Any, ...] = (
     IPAddress,
 )
 
-#: The entries Firebird answers ``None`` for. Five, and every one of them is
-#: deliberate -- see :mod:`...mixins.column_type` for the measurements.
+#: The entries Firebird refuses. Five, and every one of them is deliberate --
+#: see :mod:`...mixins.column_type` for the measurements.
 FIREBIRD_REFUSALS = frozenset({dict, list, tuple, set, frozenset})
 
 _ENTRY_IDS = [getattr(entry, "__name__", str(entry)) for entry in COMMON_TYPES]
@@ -143,32 +148,37 @@ class TestCompleteness:
         assert set(dialect.suggest_column_types().table) == set(COMMON_TYPES)
 
     @pytest.mark.parametrize("entry", COMMON_TYPES, ids=_ENTRY_IDS)
-    def test_every_entry_is_answered_with_a_class_or_a_deliberate_none(
+    def test_every_entry_is_answered_with_a_class_or_a_deliberate_refusal(
         self, dialect, entry
     ):
-        """An answer is a class or ``None``; nothing else, and never a blank.
+        """An entry is valued with a class or refused with fallbacks and a reason.
 
-        A hole (a key the table does not carry) and a refusal (a key answered
-        ``None``) are different facts, and only the second is actionable. Every
-        key is here, so a hole would already have failed the test above; this one
-        keeps the *value* honest as well.
+        A hole (a key the table does not carry) and a refusal (a key with no
+        class but an explanation) are different facts, and only the second is
+        actionable. Every key is here, so a hole would already have failed the
+        test above; this one keeps the *entry* honest as well.
         """
         table = dialect.suggest_column_types().table
         assert entry in table
         answer = table[entry]
-        if answer is None:
-            assert entry in FIREBIRD_REFUSALS, f"{entry!r} answers None undeliberately"
+        if answer.value is None:
+            assert entry in FIREBIRD_REFUSALS, f"{entry!r} refused undeliberately"
+            assert answer.status is SuggestionAnswerStatus.REFUSED
+            assert answer.state is SuggestionValueState.ABSENT
+            assert answer.alternatives
+            assert all(isinstance(item, TypeFallback) for item in answer.alternatives)
+            assert answer.reason
             return
-        assert isinstance(answer, type) and issubclass(answer, ColumnBase)
+        assert isinstance(answer.value, type) and issubclass(answer.value, ColumnBase)
 
     def test_the_refusals_are_exactly_the_measured_five(self, dialect):
-        """``None`` is the last resort, so the set of them must stay small.
+        """A refusal is the last resort, so the set of them must stay small.
 
         Enumerated rather than counted: an entry that drifts into a refusal is
         exactly the regression this assertion exists to name.
         """
         table = dialect.suggest_column_types().table
-        assert {e for e, c in table.items() if c is None} == FIREBIRD_REFUSALS
+        assert {e for e, c in table.items() if c.value is None} == FIREBIRD_REFUSALS
         assert dialect.unsupported_column_entries == FIREBIRD_REFUSALS
 
     def test_a_refusal_is_not_propagated_to_the_other_entries(self, dialect):
@@ -324,11 +334,15 @@ class TestBaseline:
 
 
 class TestRefusedEntries:
-    """The five cells Firebird answers ``None``, and what they cost."""
+    """The five cells Firebird refuses, and what they cost."""
 
     @pytest.mark.parametrize("annotation", sorted(FIREBIRD_REFUSALS, key=lambda c: c.__name__))
-    def test_the_table_answers_none(self, dialect, annotation):
-        assert dialect.suggest_column_types().table[annotation] is None
+    def test_the_table_refuses_with_fallbacks(self, dialect, annotation):
+        entry = dialect.suggest_column_types().table[annotation]
+        assert entry.value is None
+        assert entry.status is SuggestionAnswerStatus.REFUSED
+        assert entry.alternatives
+        assert entry.reason
 
     def test_dict_fails_at_definition_time_naming_UseColumnType(self, dialect):
         """The consequence, asserted rather than documented.
@@ -388,6 +402,6 @@ class TestEscapeHatch:
         renderable. That is recorded in ``mixins/column_type.py`` rather than
         papered over by answering a column class the server cannot serve.
         """
-        assert dialect.suggest_column_types().table[dict] is None
+        assert dialect.suggest_column_types().table[dict].value is None
         assert hasattr(JSONColumn, "json_path")
         assert hasattr(JSONColumn, "json_value")

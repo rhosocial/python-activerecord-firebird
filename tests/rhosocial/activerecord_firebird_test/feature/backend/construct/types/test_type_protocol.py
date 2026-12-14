@@ -250,7 +250,8 @@ class TestSuggestedDataTypes:
 
     def test_values_are_data_type_classes(self, dialect):
         suggestions = dialect.suggest_substitute_types().mapping
-        for key, klass in suggestions.items():
+        for key, entry in suggestions.items():
+            klass = entry.value
             assert isinstance(klass, type), key
             assert issubclass(klass, DataType), key
 
@@ -266,7 +267,8 @@ class TestSuggestedDataTypes:
         work.
         """
         supported = _rendered_names(dialect)
-        for key, klass in dialect.suggest_substitute_types().mapping.items():
+        for key, entry in dialect.suggest_substitute_types().mapping.items():
+            klass = entry.value
             assert klass.name in supported, f"{key} -> {klass.__name__}"
 
     def test_zoned_core_concepts_are_substituted_not_rendered(self, dialect):
@@ -290,7 +292,7 @@ class TestSuggestedDataTypes:
             assert not hasattr(FirebirdDialect, f"format_data_type_{name}")
             assert not hasattr(FirebirdDialect, f"supports_data_type_{name}")
             assert name not in _rendered_names(dialect)
-            assert dialect.suggest_substitute_types().mapping[name] is substitute
+            assert dialect.suggest_substitute_types().mapping[name].value is substitute
 
     def test_the_substitution_does_not_collide_with_a_formatter(self, dialect):
         """D9: rendered and suggested keys are disjoint.
@@ -347,17 +349,17 @@ class TestSuggestedDataTypes:
     def test_json_suggested_as_text(self, dialect):
         suggestions = dialect.suggest_substitute_types().mapping
         assert "json" in suggestions
-        assert suggestions["json"] is TextType
+        assert suggestions["json"].value is TextType
 
     def test_jsonb_suggested_as_text(self, dialect):
         suggestions = dialect.suggest_substitute_types().mapping
         assert "jsonb" in suggestions
-        assert suggestions["jsonb"] is TextType
+        assert suggestions["jsonb"].value is TextType
 
     def test_boolean_is_substituted_only_before_fb3(self):
         """2.5 has no BOOLEAN; from 3.0 the renderer owns the concept."""
         old = FirebirdDialect((2, 5, 0))
-        assert old.suggest_substitute_types().mapping["boolean"] is SmallIntType
+        assert old.suggest_substitute_types().mapping["boolean"].value is SmallIntType
         assert "boolean" not in _rendered_names(old)
         new = FirebirdDialect((3, 0, 0))
         assert "boolean" not in new.suggest_substitute_types().mapping
@@ -366,14 +368,14 @@ class TestSuggestedDataTypes:
     def test_enum_suggested_as_varchar(self, dialect):
         suggestions = dialect.suggest_substitute_types().mapping
         assert "enum" in suggestions
-        assert suggestions["enum"] is VarCharType
+        assert suggestions["enum"].value is VarCharType
 
     def test_xml_suggested_as_text(self, dialect):
         """Firebird has no XML type — no document model, no XPath, no schema
         validation — so the document is stored as text."""
         suggestions = dialect.suggest_substitute_types().mapping
         assert "xml" in suggestions
-        assert suggestions["xml"] is TextType
+        assert suggestions["xml"].value is TextType
 
     def test_array_is_not_suggested_as_a_blob(self, dialect):
         """Firebird *has* array column types, so a BLOB is not what it stores.
@@ -404,7 +406,7 @@ class TestSuggestedDataTypes:
         from rhosocial.activerecord.backend.expression.types import CustomType
 
         suggestions = dialect.suggest_substitute_types().mapping
-        assert suggestions["array"] is CustomType
+        assert suggestions["array"].value is CustomType
         assert CustomType.name in _rendered_names(dialect)
         assert dialect.format_data_type(CustomType(raw="T")) == ("T", ())
 
@@ -425,7 +427,7 @@ class TestSuggestedDataTypes:
         64-bit integer counting 1/10000-second units."""
         suggestions = dialect.suggest_substitute_types().mapping
         assert "interval" in suggestions
-        assert suggestions["interval"] is BigIntType
+        assert suggestions["interval"].value is BigIntType
 
 
 class TestEveryCoreConceptIsDeclared:

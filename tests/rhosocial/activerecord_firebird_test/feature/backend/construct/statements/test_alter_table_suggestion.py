@@ -43,7 +43,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ColumnPositionKind,
     CommentTarget,
     PartitionBuildRequest,
-    PartitionSchemeChangeSuggestion,
+    PartitionSchemeChangeRequest,
     PartitionStrategy,
     SuggestionAnswerStatus,
     SuggestionValueState,
@@ -439,5 +439,12 @@ def test_a_request_without_a_table_reference_is_refused():
 def test_the_partition_change_point_remains_unsupported():
     """The ALTER refusal is consistent with the dedicated change point."""
     dialect = _dialect()
-    point = PartitionSchemeChangeSuggestion(table_name="events")
-    assert dialect.suggest_partition_scheme_change(point).operations is False
+    request = PartitionSchemeChangeRequest(
+        table_name="events",
+        old_partition=("repr", "range(id)"),
+        new_partition=None,
+    )
+    answer = dialect.suggest_partition_scheme_change(request)
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert answer.alternatives

@@ -12,48 +12,27 @@ Firebird <= 5.0.4 rejects).
 A frozen projection states a constraint's name but not its branch class:
 ``PRIMARY KEY (a)`` and ``UNIQUE (a)`` freeze to the same ``("params", ...)``
 value. Guessing which one to re-add would invent a constraint, so an addition
-whose projection lost its live node is explicitly unsupported. A drop only
-needs the name and is always expressible.
+whose projection lost its live node is explicitly refused. A drop only needs
+the name and is always expressible.
 """
+
 from __future__ import annotations
 
-import dataclasses
 from typing import Any, Dict, Optional, Tuple
 
-from rhosocial.activerecord.backend.suggestion import (
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
+    TableConstraintChangeRequest,
     TableConstraintChangeSuggestion,
-    suggestion_property_reports,
 )
 
-from ._change_points import answer, declaration_params, projection
+from ._change_points import declaration_params, projection, refused, satisfied
 
 __all__ = ["FirebirdTableConstraintChangeSuggestionMixin"]
 
-#: The point facts a constraint-change answer reads; a refusal reports on these.
-REQUESTED = ("table_name", "old_constraint_declarations", "new_constraint_declarations")
-
-
-def _refuse(
-    point: TableConstraintChangeSuggestion,
-    reason: str,
-    alternatives: Tuple[ChangePointFallback, ...] = (),
-) -> TableConstraintChangeSuggestion:
-    """Record a refusal without changing the ``operations`` tri-state rules.
-
-    ``alternatives`` carries the closed ``ChangePointFallback`` members a caller
-    can act on; the words that used to live in the free strings stay in
-    ``reason``.
-    """
-    return dataclasses.replace(
-        point,
-        operations=False,
-        alternatives=alternatives,
-        reason=reason,
-        property_reports=suggestion_property_reports(
-            REQUESTED, (), {name: reason for name in REQUESTED}
-        ),
-    )
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST = TableConstraintChangeRequest()
 
 
 def _named(values: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
@@ -73,20 +52,25 @@ def _named(values: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
     return named
 
 
+def _declared(live: Tuple[Any, ...], declarations: Tuple[Any, ...]) -> Tuple[Any, ...]:
+    """The frozen declarations when the caller supplied them, else the live ones."""
+    return tuple(declarations) or tuple(live)
+
+
 class FirebirdTableConstraintChangeSuggestionMixin:
     """Answer a constraint change with real ALTER TABLE constraint actions."""
 
     def suggest_table_constraint_change(
-        self, point: TableConstraintChangeSuggestion
+        self, request: TableConstraintChangeRequest = _DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST
     ) -> TableConstraintChangeSuggestion:
         """Drop removed constraints, then add live replacement constraint nodes.
 
         Each action gets its own ``AlterTableStatement``: one action per
         statement, as the core planner does. ``IF EXISTS`` is only requested
         when this dialect actually supports it (Firebird does not). Additions
-        reuse the live ``TableConstraint`` node in the point when present; a
+        reuse the live ``TableConstraint`` node in the request when present; a
         frozen projection cannot say whether its branch was PRIMARY KEY or
-        UNIQUE, so that case is ``False`` rather than a guessed constraint.
+        UNIQUE, so that case is refused rather than guessed.
         """
         from rhosocial.activerecord.backend.expression.objects import Table
         from rhosocial.activerecord.backend.expression.statements import (
@@ -97,17 +81,20 @@ class FirebirdTableConstraintChangeSuggestionMixin:
         )
 
         if not (self.supports_add_constraint() and self.supports_drop_constraint()):
-            return _refuse(
-                point,
+            return refused(
+                TableConstraintChangeSuggestion,
+                request,
                 "this dialect cannot add and drop constraints with ALTER TABLE "
                 "(supports_add_constraint / supports_drop_constraint is False).",
+                (ChangePointFallback.MIGRATION,),
             )
 
-        old = _named(point.old_constraints)
-        new = _named(point.new_constraints)
+        old = _named(_declared(request.old_constraints, request.old_constraint_declarations))
+        new = _named(_declared(request.new_constraints, request.new_constraint_declarations))
         if old is None or new is None:
-            return _refuse(
-                point,
+            return refused(
+                TableConstraintChangeSuggestion,
+                request,
                 "Firebird's DROP CONSTRAINT names a constraint; an unnamed "
                 "declaration cannot be addressed without inventing INTEG_n: "
                 "supply a named constraint declaration.",
@@ -115,26 +102,29 @@ class FirebirdTableConstraintChangeSuggestionMixin:
             )
 
         removed = [
-            name for name, value in old.items()
+            name
+            for name, value in old.items()
             if name not in new or projection(value) != projection(new[name])
         ]
         added = [
-            name for name, value in new.items()
+            name
+            for name, value in new.items()
             if name not in old or projection(value) != projection(old[name])
         ]
         if not removed and not added:
-            return answer(point, None)
+            return satisfied(TableConstraintChangeSuggestion, request)
         if any(not isinstance(new[name], TableConstraint) for name in added):
             # Frozen projections do not carry the constraint branch class.
-            return _refuse(
-                point,
+            return refused(
+                TableConstraintChangeSuggestion,
+                request,
                 "a frozen constraint projection cannot distinguish PRIMARY "
                 "KEY from UNIQUE, so a re-added constraint would be guessed: "
                 "supply the live TableConstraint declaration.",
                 (ChangePointFallback.SUPPLY_DECLARATION,),
             )
 
-        table = Table(self, point.table_name)
+        table = Table(self, request.table_name)
         chain = []
         if_exists = self.supports_drop_constraint_if_exists()
         for name in removed:
@@ -143,4 +133,4 @@ class FirebirdTableConstraintChangeSuggestionMixin:
         for name in added:
             action = AddTableConstraintAction(self, new[name])
             chain.append(AlterTableStatement(self, table, action))
-        return answer(point, tuple(chain))
+        return satisfied(TableConstraintChangeSuggestion, request, chain)

@@ -8,6 +8,10 @@ per-level switches and are refused before a transaction begins.
 
 import pytest
 from rhosocial.activerecord.backend.errors import UnsupportedIsolationLevelError
+from rhosocial.activerecord.backend.suggestion import (
+    IsolationLevelsRequest,
+    IsolationVerdict,
+)
 from rhosocial.activerecord.backend.expression.statements.transaction import (
     SetTransactionStatement,
 )
@@ -41,15 +45,28 @@ class TestFirebirdIsolationLevelSwitches:
 
     def test_suggestion_lists_read_committed_and_snapshot(self):
         suggestion = FirebirdDialect().suggest_isolation_levels()
-        assert suggestion.published is True
         assert suggestion.levels == FIREBIRD_LEVELS
 
-    def test_every_level_has_a_verdict(self):
+    def test_every_level_has_a_typed_verdict(self):
         suggestion = FirebirdDialect().suggest_isolation_levels()
         for level in FIREBIRD_LEVELS:
-            assert suggestion.verdict(level) == "listed", level
+            assert suggestion.verdict(level) is IsolationVerdict.LISTED, level
         for level in REFUSED_LEVELS:
-            assert suggestion.verdict(level) == "unlisted", level
+            assert suggestion.verdict(level) is IsolationVerdict.UNLISTED, level
+
+    def test_a_supported_preference_is_honoured(self):
+        suggestion = FirebirdDialect().suggest_isolation_levels(
+            IsolationLevelsRequest(preferred=IsolationLevel.SNAPSHOT)
+        )
+        assert suggestion.level is IsolationLevel.SNAPSHOT
+
+    def test_a_strict_unsupported_preference_is_refused_with_alternatives(self):
+        suggestion = FirebirdDialect().suggest_isolation_levels(
+            IsolationLevelsRequest(preferred=IsolationLevel.SERIALIZABLE, strict=True)
+        )
+        assert suggestion.level is None
+        assert suggestion.alternatives == FIREBIRD_LEVELS
+        assert suggestion.reason
 
     def test_snapshot_renders_as_firebirds_snapshot(self):
         dialect = FirebirdDialect()

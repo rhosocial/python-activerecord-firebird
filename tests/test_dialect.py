@@ -185,7 +185,6 @@ class TestFirebirdDialectFunctions:
         assert isinstance(result, FunctionSuggestion)
         assert isinstance(result.functions, frozenset)
         assert len(result.functions) > 0
-        assert result.state == "actions"
 
     def test_gen_uuid_is_catalogued(self, dialect):
         result = dialect.suggest_functions()

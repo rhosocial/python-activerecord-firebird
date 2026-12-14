@@ -1,91 +1,115 @@
 # tests/rhosocial/activerecord_firebird_test/feature/backend/construct/types/test_type_suggestion_verdict.py
-"""The ``published`` / ``verdict`` contract on the type suggestion values.
+"""The entry-level verdict on Firebird's type suggestion values.
 
-An unpublished table is not an empty one: ``unpublished`` says the backend has
-not committed to a table yet, while ``unlisted`` says the entry was asked about
-and is absent from a table the backend did publish. Reporting the first as the
-second would turn a deferred answer into a decision.
-
-The three collection families (column types, data types, data adapters) share
-the same pair of value classes, so the contract is exercised on each class here
-and the dialect's own answers are checked to be published.
+Every framework-modelled key is answered by an entry. An entry is either valued
+with a column class or refused with a typed fallback and a reason; a bare
+``None`` is no longer a legal answer. ``verdict`` keeps the historical one-key
+lookup and now returns the entry's ``(status, state)`` pair.
 """
 
-import dataclasses
-
 import pytest
+from rhosocial.activerecord.base.framework_types import FRAMEWORK_PYTHON_TYPES
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    ColumnTypeSuggestion,
-    DataAdapterSuggestion,
-    DataTypeSuggestion,
-    SpecificColumnTypeSuggestion,
-    SpecificDataAdapterSuggestion,
-    SpecificDataTypeSuggestion,
+    ColumnTypeEntry,
+    DataAdapterRequest,
+    DataTypeRequest,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TypeFallback,
 )
 
+from rhosocial.activerecord.backend.impl.firebird.backend import FirebirdBackend
+from rhosocial.activerecord.backend.impl.firebird.config import FirebirdConnectionConfig
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
-#: Name, value class, a representative entry, an entry the table omits.
-VALUES = [
-    ("column_types", ColumnTypeSuggestion, str, complex),
-    ("specific_column_types", SpecificColumnTypeSuggestion, str, complex),
-    ("data_types", DataTypeSuggestion, str, complex),
-    ("specific_data_types", SpecificDataTypeSuggestion, str, complex),
-    ("data_adapters", DataAdapterSuggestion, str, complex),
-    ("specific_data_adapters", SpecificDataAdapterSuggestion, str, complex),
-]
-IDS = [case[0] for case in VALUES]
-
-#: The dialect methods that publish a type suggestion (the adapter pair lives
-#: on the backend, whose publication is covered by the value-level contract).
-METHODS = (
-    "suggest_column_types",
-    "suggest_specific_column_types",
-    "suggest_data_types",
-    "suggest_specific_data_types",
-)
-
-#: A present entry for value classes that read ``None`` as "no answer".
-LISTED = object()
+VERSIONS = [(2, 5, 0), (3, 0, 0), (4, 0, 0), (5, 0, 0), (6, 0, 0)]
 
 
-def _published_value(value_class, member):
-    return value_class(table={member: LISTED})
+def _backend() -> FirebirdBackend:
+    """A backend whose adapter table can be exercised without a connection."""
+    return FirebirdBackend(connection_config=FirebirdConnectionConfig(database="unit-test.fdb"))
 
 
-@pytest.mark.parametrize("name,value_class,member,absent", VALUES, ids=IDS)
-def test_a_published_table_is_listed_or_unlisted(name, value_class, member, absent):
-    """The ordinary case: presence means listed, absence means unlisted."""
-    suggestion = _published_value(value_class, member)
-    assert suggestion.published is True
-    assert suggestion.verdict(member) == "listed"
-    assert suggestion.verdict(absent) == "unlisted"
+@pytest.mark.parametrize("version", VERSIONS)
+def test_every_framework_key_is_answered(version):
+    """A hole is a lie told to the model layer, so the list is walked."""
+    suggestion = FirebirdDialect(version).suggest_column_types()
+    missing = [item for item in FRAMEWORK_PYTHON_TYPES if item not in suggestion.table]
+    assert missing == []
 
 
-@pytest.mark.parametrize("name,value_class,member,absent", VALUES, ids=IDS)
-def test_an_unpublished_table_is_unpublished_for_every_entry(name, value_class, member, absent):
-    """Denying publication wins over membership; the member is not listed."""
-    suggestion = dataclasses.replace(_published_value(value_class, member), published=False)
-    assert suggestion.verdict(member) == "unpublished"
-    assert suggestion.verdict(absent) == "unpublished"
+@pytest.mark.parametrize("version", VERSIONS)
+def test_an_entry_is_valued_or_explicitly_refused(version):
+    suggestion = FirebirdDialect(version).suggest_column_types()
+    for key, entry in suggestion.table.items():
+        assert isinstance(entry, ColumnTypeEntry), key
+        if entry.value is None:
+            assert entry.status is SuggestionAnswerStatus.REFUSED, key
+            assert entry.state is SuggestionValueState.ABSENT, key
+            assert entry.alternatives, key
+            assert entry.reason, key
+            assert all(isinstance(item, TypeFallback) for item in entry.alternatives)
+        else:
+            assert entry.status is SuggestionAnswerStatus.SATISFIED, key
+            assert entry.state is SuggestionValueState.VALUED, key
 
 
-@pytest.mark.parametrize("method", METHODS)
-def test_the_dialect_publishes_every_answer(method):
-    """Firebird commits to every table it answers, so no answer is deferred."""
-    suggestion = getattr(FirebirdDialect((5, 0, 0)), method)()
-    assert suggestion.published is True
+def test_the_refused_entries_are_the_ones_the_reader_reports():
+    """``unsupported_column_entries`` reads the table, so it cannot drift."""
+    dialect = FirebirdDialect((5, 0, 0))
+    suggestion = dialect.suggest_column_types()
+    refused = {key for key, entry in suggestion.table.items() if entry.value is None}
+    assert dialect.unsupported_column_entries == refused
+    # The five measured refusals, not an accidental sixth.
+    assert refused == {dict, list, tuple, set, frozenset}
 
 
-@pytest.mark.parametrize("version", [(2, 5, 0), (5, 0, 0)])
-def test_the_dialect_table_is_listed_for_a_real_entry(version):
-    """The published branch on the dialect's own table, not a synthetic one."""
-    dialect = FirebirdDialect(version)
-    assert dialect.suggest_column_types().verdict(str) == "listed"
-    assert dialect.suggest_column_types().verdict(complex) == "unlisted"
-    assert dialect.suggest_data_types().verdict(str) == "listed"
-    assert dialect.suggest_data_types().verdict(complex) == "unlisted"
-    # Firebird publishes no extra types of its own; an empty table is not a
-    # missing answer, so every entry is unlisted rather than unpublished.
-    assert dialect.suggest_specific_column_types().verdict(str) == "unlisted"
-    assert dialect.suggest_specific_data_types().verdict(str) == "unlisted"
+def test_verdict_mirrors_the_entry():
+    suggestion = FirebirdDialect((5, 0, 0)).suggest_column_types()
+    assert suggestion.verdict(str) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+    )
+    assert suggestion.verdict(dict) == (
+        SuggestionAnswerStatus.REFUSED,
+        SuggestionValueState.ABSENT,
+    )
+    # An unlisted key is an absent answer, never a refusal.
+    assert suggestion.verdict(complex) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+    )
+
+
+def test_each_call_returns_a_new_table():
+    dialect = FirebirdDialect((5, 0, 0))
+    first = dialect.suggest_column_types()
+    second = dialect.suggest_column_types()
+    assert first.table == second.table
+    assert first.table is not second.table
+
+
+def test_the_specific_tables_are_empty_and_absent():
+    dialect = FirebirdDialect((5, 0, 0))
+    assert dialect.suggest_specific_column_types().state is SuggestionValueState.ABSENT
+    assert dialect.suggest_specific_data_types().state is SuggestionValueState.ABSENT
+    assert _backend().suggest_specific_data_adapters().state is SuggestionValueState.ABSENT
+
+
+@pytest.mark.parametrize("version", [(3, 0, 0), (4, 0, 0)])
+def test_the_zoned_timestamp_has_a_renderable_fallback_below_firebird_4(version):
+    """A bare field must still get a declaration the renderer can keep."""
+    suggestion = FirebirdDialect(version).suggest_data_types(DataTypeRequest())
+    from rhosocial.activerecord.backend.adapters import AwareDatetime
+
+    assert suggestion.table[AwareDatetime].value is not None
+
+
+def test_the_adapter_table_is_typed_and_sparse():
+    table = _backend().suggest_data_adapters(DataAdapterRequest()).table
+    assert str not in table  # native pass-through is an absent key
+    for entry in table.values():
+        if entry.value is not None:
+            adapter, driver_type = entry.value
+            assert adapter is not None
+            assert isinstance(driver_type, type)

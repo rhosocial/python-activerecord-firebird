@@ -138,6 +138,7 @@ from .suggestion import (
     FirebirdCreateTableLayoutSuggestionMixin,
     FirebirdDataTypeSuggestionsMixin,
     FirebirdStringConcatenationSuggestionMixin,
+    FirebirdIndexSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
     FirebirdPartitionAddSuggestionMixin,
@@ -377,6 +378,9 @@ class FirebirdDialect(
     # Concatenation is spelled with ``||`` on Firebird; the core formatter asks
     # this suggestion before choosing between the operator and a function name.
     FirebirdStringConcatenationSuggestionMixin,
+    # Firebird indexes are B-trees addressed without a USING clause; the answer
+    # publishes the ASC/DESC ordering words its CREATE INDEX accepts.
+    FirebirdIndexSuggestionMixin,
     # The column side of the type protocol, listed immediately after the DDL
     # side it is deliberately independent of: FirebirdTypeSupportMixin answers
     # which DataType a column is declared as, FirebirdColumnTypeMixin

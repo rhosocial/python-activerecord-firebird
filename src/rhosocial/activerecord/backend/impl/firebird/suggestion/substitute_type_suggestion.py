@@ -16,19 +16,28 @@ from rhosocial.activerecord.backend.expression.types import (
     CustomType,
     SmallIntType,
     TextType,
-    TimeType,
     TimestampType,
+    TimeType,
     VarCharType,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_types import (
+    SubstituteTypeEntry,
+    SubstituteTypeRequest,
     SubstituteTypeSuggestion,
+    substitute_type_answer,
 )
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_SUBSTITUTE_TYPE_REQUEST = SubstituteTypeRequest()
 
 
 class FirebirdSubstituteTypeSuggestionMixin:
     """Firebird's answer to "what can I use instead of this concept"."""
 
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
+    def suggest_substitute_types(
+        self, request: SubstituteTypeRequest = _DEFAULT_SUBSTITUTE_TYPE_REQUEST
+    ) -> SubstituteTypeSuggestion:
         """Cross-backend type-consistency suggestions for Firebird.
 
         Values are the suggested replacement ``DataType`` **classes**, each one a
@@ -151,7 +160,11 @@ class FirebirdSubstituteTypeSuggestionMixin:
         # contradictory answer.
         if _norm_version(self.version_or_none or (3, 0, 0)) < (3, 0, 0):
             substitutes["boolean"] = SmallIntType
-        return SubstituteTypeSuggestion(mapping=substitutes)
+        mapping = {
+            concept: SubstituteTypeEntry.for_concept(concept, substitute)
+            for concept, substitute in substitutes.items()
+        }
+        return substitute_type_answer(mapping, request)
 
 
 __all__ = ["FirebirdSubstituteTypeSuggestionMixin"]

@@ -10,30 +10,92 @@ suggestion can decline instead of guessing an expression kind or a predicate
 that the projection no longer carries. A caller may also pass the original
 expression node; its ``get_params()`` is the same fact surface.
 
-``answer`` fills a point's ``operations`` field without losing the rest of its
-context; the four points are frozen dataclasses, so a new value is returned.
+The answer builders fill the shared ``ChangePointAnswerBase`` shape: a
+satisfied answer is valued exactly when it carries an operation chain, and a
+refusal is absent, names its alternatives and explains itself.
 """
+
 from __future__ import annotations
 
-import dataclasses
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
 
 from rhosocial.activerecord.backend.expression import BaseExpression
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    ChangePointAnswerBase,
+    ChangePointFallback,
+    ChangePointProperty,
+    change_point_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.property import (
+    SuggestionPropertyReport,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
 
 __all__ = [
-    "answer",
     "declaration_params",
     "frozen_params",
     "projection",
+    "refused",
+    "reports_for",
     "reusable_expression",
+    "satisfied",
 ]
 
 
-def answer(point: Any, operations: Any) -> Any:
-    """Return ``point`` with its tri-state ``operations`` filled in."""
-    if dataclasses.is_dataclass(point):
-        return dataclasses.replace(point, operations=operations)
-    return point
+def reports_for(
+    request: Any,
+    honoured: Iterable[Any] = (),
+    reasons: Optional[Mapping[Any, str]] = None,
+) -> Tuple[SuggestionPropertyReport, ...]:
+    """One report per requested change-point property, in request order."""
+    return change_point_reports(request.requested, honoured, reasons)
+
+
+def satisfied(
+    answer_cls: type,
+    request: Any,
+    operations: Iterable[Any] = (),
+    reason: str = "",
+) -> ChangePointAnswerBase:
+    """A satisfied answer: valued when it carries a chain, absent otherwise."""
+    chain = tuple(operations)
+    return answer_cls(
+        status=SuggestionAnswerStatus.SATISFIED,
+        state=(SuggestionValueState.VALUED if chain else SuggestionValueState.ABSENT),
+        operations=chain,
+        reason=reason,
+        property_reports=reports_for(request, request.requested),
+    )
+
+
+def refused(
+    answer_cls: type,
+    request: Any,
+    reason: str,
+    alternatives: Iterable[ChangePointFallback],
+) -> ChangePointAnswerBase:
+    """A refusal that names a closed-vocabulary alternative and explains why."""
+    return answer_cls(
+        status=SuggestionAnswerStatus.REFUSED,
+        state=SuggestionValueState.ABSENT,
+        alternatives=tuple(alternatives),
+        reason=reason,
+        property_reports=reports_for(
+            request,
+            honored_table_name(request),
+            {property_.value: reason for property_ in request.requested},
+        ),
+    )
+
+
+def honored_table_name(request: Any) -> Tuple[Any, ...]:
+    """The properties a refusal could still read: the table name, if asked."""
+    if ChangePointProperty.TABLE_NAME in request.requested and request.table_name:
+        return (ChangePointProperty.TABLE_NAME,)
+    return ()
 
 
 def frozen_params(value: Any) -> Optional[Dict[str, Any]]:

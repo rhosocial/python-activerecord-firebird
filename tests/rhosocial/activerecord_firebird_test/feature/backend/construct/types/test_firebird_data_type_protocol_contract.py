@@ -92,7 +92,8 @@ def test_substitutes_are_disjoint_and_renderable(version):
     substitutes = dialect.suggest_substitute_types().mapping
     assert not supported & set(substitutes)
 
-    for key, klass in substitutes.items():
+    for key, entry in substitutes.items():
+        klass = entry.value
         assert isinstance(klass, type) and issubclass(klass, DataType), key
         sql, _ = dialect.format_data_type(_renderable_substitute(dialect, klass))
         assert sql, f"{version}: {key} -> {klass.__name__} renders nothing"
