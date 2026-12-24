@@ -417,6 +417,30 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_indexes(self, rows: List[Dict[str, Any]],
                         table_name: str,
                         schema: str) -> List[IndexInfo]:
+        """Map the index rows onto ``IndexInfo`` records.
+
+        ``RDB$INDEX_TYPE`` is the index's ordering, not its access method: ``0``
+        ascending, ``1`` descending, and Firebird orders every segment of one
+        index the same way. ``index_type`` is therefore ``IndexType.BTREE`` for
+        every record rather than ``UNKNOWN``: the engine builds B-tree indexes
+        only and neither ``RDB$INDICES`` nor ``CREATE INDEX`` names an access
+        method (there is no ``USING`` clause to read).
+
+        ``RDB$EXPRESSION_SOURCE`` carries an expression index's text, and its
+        segment row has no ``RDB$FIELD_NAME``. That segment keeps an empty
+        ``name`` -- there is no column to name -- and records the text in
+        ``IndexColumnInfo.expression``. A plain column segment carries the name
+        and no expression.
+
+        An index switched ``INACTIVE`` is not maintained and the optimizer
+        cannot choose it, so ``is_visible`` is ``False`` for it. Firebird has no
+        separate invisible-index state; the inactive flag is the only catalogue
+        fact of that kind, and a usable index keeps the default ``True``.
+
+        Nothing here claims a covering / index-only verdict: ``RDB$INDICES``
+        has no included-column or covering fact, and a plan names the index it
+        chose, not whether row data was also read.
+        """
         indexes: Dict[str, IndexInfo] = {}
         for row in rows:
             name = str(row.get("INDEX_NAME", "")).strip()
@@ -436,16 +460,29 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
                     schema=schema,
                     is_unique=row.get("UNIQUE_FLAG") == 1,
                     is_primary=is_primary,
-                    index_type=IndexType.UNKNOWN,
+                    index_type=IndexType.BTREE,
+                    is_visible=row.get("INACTIVE") != 1,
                     columns=[],
                 )
+            is_descending = row.get("INDEX_TYPE") == 1
             col_name = str(row.get("FIELD_NAME", "")).strip() if row.get("FIELD_NAME") else None
             if col_name:
                 indexes[name].columns.append(
                     IndexColumnInfo(
                         name=col_name,
                         ordinal_position=int(row.get("FIELD_POSITION", 1)),
-                        is_descending=False,
+                        is_descending=is_descending,
+                    )
+                )
+                continue
+            expression = self._text_or_none(row.get("EXPRESSION_SOURCE"))
+            if expression:
+                indexes[name].columns.append(
+                    IndexColumnInfo(
+                        name="",
+                        ordinal_position=int(row.get("FIELD_POSITION", 1)),
+                        is_descending=is_descending,
+                        expression=expression,
                     )
                 )
         return list(indexes.values())

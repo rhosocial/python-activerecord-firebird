@@ -65,6 +65,29 @@ from version floors. For example, `datediff` is gated at Firebird 2.5; test
 `seconds_between` node. See
 [Date/time differences](../querying/seconds_between.md#availability).
 
+## EXPLAIN and query plans: refused, not rendered
+
+Firebird's DSQL has **no** `EXPLAIN` statement. Its query plan is an **isql
+client** feature, not an engine feature: `SET PLANONLY ON` prints the plan for
+the next statement without running it, `SET PLAN` prints it around execution,
+and `SET EXPLAIN` toggles plan output. A statement beginning with `EXPLAIN` is
+rejected by the engine with SQLSTATE -104 ("token unknown - EXPLAIN").
+
+`supports_explain_plan()` and every related `supports_explain_*()` probe answer
+`False`, and `format_explain_statement()` raises `UnsupportedFeatureError`
+whose suggestion names the isql switches. The old renderer emitted
+`EXPLAIN PLAN FOR <select>`, text every Firebird server refuses; that path is
+gone. Neither backend composes `SyncExplainBackendMixin` or
+`AsyncExplainBackendMixin`, so there is no `explain()` call that could pretend
+to return a plan. `ANALYZE` and the `FORMAT`/`COSTS`/`BUFFERS`/`TIMING`/
+`SETTINGS`/`WAL` options do not exist in Firebird either, which is why every
+corresponding probe is closed.
+
+A Firebird plan names the access path it chose (`NATURAL` for a scan,
+`INDEX (RDB$2)` for an index), a `SORT` step, and sometimes a `-> Bitmap` line.
+It does not say whether row data was also read, so this backend never reports
+an index as covering (there is no index-only verdict to read).
+
 ## Introspection gates
 
 Introspection has its own probe set, described in detail in

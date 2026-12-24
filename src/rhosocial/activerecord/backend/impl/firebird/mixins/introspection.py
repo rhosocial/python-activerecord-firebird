@@ -496,6 +496,13 @@ class FirebirdIntrospectionMixin:
         answer. ``RDB$CONSTRAINT_TYPE`` is what makes ``is_primary``
         answerable at all -- Firebird names a primary-key index ``INTEG_nn``,
         so nothing in the index name says which kind it is.
+
+        ``RDB$INDEX_TYPE`` is the index ordering (0 ascending, 1 descending),
+        ``RDB$INDEX_INACTIVE`` the flag ``ALTER INDEX ... INACTIVE`` sets, and
+        ``RDB$EXPRESSION_SOURCE`` the text of an expression index (whose
+        segment rows carry no ``RDB$FIELD_NAME``). All three are read by the
+        parser; the access method is not in the catalogue because Firebird
+        builds B-tree indexes only.
         """
         params = expr.get_params()
         self.reject_namespace(params.get("schema"))
@@ -539,6 +546,7 @@ class FirebirdIntrospectionMixin:
                 column(self, "RDB$UNIQUE_FLAG", "i", alias="UNIQUE_FLAG"),
                 column(self, "RDB$INDEX_INACTIVE", "i", alias="INACTIVE"),
                 column(self, "RDB$INDEX_TYPE", "i", alias="INDEX_TYPE"),
+                column(self, "RDB$EXPRESSION_SOURCE", "i", alias="EXPRESSION_SOURCE"),
                 column(self, "RDB$CONSTRAINT_NAME", "rc", alias="CONSTRAINT_NAME"),
                 column(self, "RDB$CONSTRAINT_TYPE", "rc", alias="CONSTRAINT_TYPE"),
                 column(self, "RDB$FIELD_NAME", "isg", alias="FIELD_NAME"),

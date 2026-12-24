@@ -4,7 +4,7 @@
 import logging
 import threading
 import time
-from typing import Any, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.operations import execution_log_context
@@ -505,12 +505,6 @@ class FirebirdBackend(
             last_insert_id=None,
             duration=duration,
         )
-
-    def _parse_explain_result(self, result: QueryResult) -> Any:
-        from ..explain.types import FirebirdExplainResult
-        rows = result.data or []
-        plan_text = " ".join(str(row[0]) for row in rows) if rows else ""
-        return FirebirdExplainResult(plan_text=plan_text)
 
     def bulk_insert(self, options) -> QueryResult:
         """Firebird does not support multi-row VALUES, so insert rows individually."""

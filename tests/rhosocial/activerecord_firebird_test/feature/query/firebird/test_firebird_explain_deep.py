@@ -1,16 +1,15 @@
 # tests/rhosocial/activerecord_firebird_test/feature/query/firebird/test_firebird_explain_deep.py
-"""Firebird-local EXPLAIN capability gate tests (deep EXPLAIN is NOT applicable).
+"""Firebird-local EXPLAIN tests: the refusal is the whole answer.
 
 Firebird has **no** DSQL statement equivalent to EXPLAIN that returns a plan.
 ``EXPLAIN PLAN FOR ...`` is an *isql client* command, not something the engine
 accepts over the wire: DSQL rejects it with SQLSTATE -104
 ("Token unknown - EXPLAIN"). There is consequently no plan to interpret -- no
 ``Seq Scan`` / ``Index Scan`` rows, no cost tree, no partition-pruning evidence,
-no ``PLAN_TABLE`` -- so this file deliberately contains **no plan assertions**
-and does not copy the core/SQLite deep-EXPLAIN tests (which also pull in the
-``aiosqlite`` dependency this backend does not have).
+no ``PLAN_TABLE`` -- so this file deliberately contains **no plan parsing** and
+does not copy the core/SQLite deep-EXPLAIN tests.
 
-What *is* true and testable locally is the capability contract:
+Two facts are testable locally:
 
 1. ``supports_explain_plan()`` is ``False`` (and the related analyze/format
    probes are closed too). This is the gate the shared testsuite ``test_explain``
@@ -18,12 +17,17 @@ What *is* true and testable locally is the capability contract:
    call ``pytest.skip(...)`` before ever running a query, so they SKIP cleanly
    on Firebird instead of failing against the engine's -104 error.
 
-2. EXPLAIN *rendering* only ever emits SQL text -- the isql-only
-   ``EXPLAIN PLAN FOR <select>`` command plus the inner statement's params.
-   It never fabricates plan rows, and it does not inject unsupported
-   ``ANALYZE`` / ``FORMAT`` / ``VERBOSE`` / type clauses (which would be a
-   bogus statement Firebird cannot honor). All construction-level, no DB.
+2. The capability gate matches what the backend can actually do: neither the
+   sync nor the async backend composes an EXPLAIN backend mixin, there is no
+   ``explain()`` method to call, and ``format_explain_statement()`` refuses by
+   name through ``UnsupportedFeatureError`` with the isql switches as its
+   suggestion. It never emits ``EXPLAIN PLAN FOR`` text the server rejects, and
+   the unreachable ``FirebirdExplainResult`` type is gone.
+
+All construction-level, no DB.
 """
+
+import importlib.util
 
 import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -45,6 +49,14 @@ from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 pytestmark = pytest.mark.firebird
 
 
+@pytest.fixture
+def dialect():
+    """A local fixture: these tests are pure unit tests and run without conftest."""
+    d = FirebirdDialect()
+    d.version = (3, 0, 0)
+    return d
+
+
 def _explain_of(dialect, options=None):
     """Build an EXPLAIN over ``SELECT * FROM "USERS"`` without touching a DB."""
     select = QueryStatement(
@@ -53,6 +65,11 @@ def _explain_of(dialect, options=None):
         from_=NamedRelationRef(dialect, Table(dialect, "USERS")),
     )
     return ExplainStatement(dialect, statement=select, options=options)
+
+
+def _sqlite_style_options(**kwargs):
+    """Keep the option spellings these tests exercise in one place."""
+    return ExplainOptions(**kwargs)
 
 
 class TestFirebirdExplainCapabilityGate:
@@ -93,51 +110,77 @@ class TestFirebirdExplainCapabilityGate:
             assert getattr(dialect, probe)() is False, probe
 
 
-class TestFirebirdExplainRendering:
-    """Rendering yields invalid-DSQL text, never a fabricated plan."""
+class TestFirebirdExplainCapabilityMatchesTheBackend:
+    """``False`` is not decoration: the backend has no way to produce a plan."""
 
-    def test_render_returns_isql_only_sql_text_not_a_plan(self, dialect):
-        """format_explain_statement returns (sql, params); no plan rows exist."""
-        result = dialect.format_explain_statement(_explain_of(dialect))
-
-        assert (
-            isinstance(result, tuple) and len(result) == 2
-        ), "rendering must return (sql, params) text, not a fabricated plan"
-        sql, params = result
-        assert isinstance(sql, str)
-        assert sql.startswith("EXPLAIN PLAN FOR "), (
-            "isql-only 'EXPLAIN PLAN FOR' is emitted verbatim; Firebird DSQL "
-            "rejects it with -104, so it can never be mistaken for a plan"
+    def test_neither_backend_composes_an_explain_mixin(self):
+        """No ``explain()`` is used, which is why the probe answers ``False``."""
+        from rhosocial.activerecord.backend.explain.backend_mixin import (
+            AsyncExplainBackendMixin,
+            SyncExplainBackendMixin,
         )
-        assert 'SELECT ? FROM "USERS"' in sql
-        # The inner statement's params are passed through unchanged.
-        assert tuple(params) == ("*",)
+        from rhosocial.activerecord.backend.impl.firebird.backend import (
+            AsyncFirebirdBackend,
+            FirebirdBackend,
+        )
 
-    def test_to_sql_matches_dialect_renderer(self, dialect):
-        """ExplainStatement.to_sql() delegates to the same rendering path."""
-        expr = _explain_of(dialect)
-        assert expr.to_sql() == dialect.format_explain_statement(expr)
+        assert not issubclass(FirebirdBackend, SyncExplainBackendMixin)
+        assert not issubclass(AsyncFirebirdBackend, AsyncExplainBackendMixin)
+        assert not hasattr(FirebirdBackend, "explain")
+        assert not hasattr(AsyncFirebirdBackend, "explain")
+
+    def test_unreachable_plan_result_type_is_gone(self):
+        """The never-constructed result type and its parse hook were removed."""
+        assert (
+            importlib.util.find_spec(
+                "rhosocial.activerecord.backend.impl.firebird.explain"
+            )
+            is None
+        )
+        assert not hasattr(
+            __import__(
+                "rhosocial.activerecord.backend.impl.firebird.backend.backend",
+                fromlist=["FirebirdBackend"],
+            ).FirebirdBackend,
+            "_parse_explain_result",
+        )
+
+
+class TestFirebirdExplainRefusal:
+    """Rendering is refused by name, never a statement the server rejects."""
+
+    def test_default_render_is_refused_with_the_isql_suggestion(self, dialect):
+        """A plain EXPLAIN is refused too -- there is no DSQL form at all."""
+        with pytest.raises(UnsupportedFeatureError) as caught:
+            dialect.format_explain_statement(_explain_of(dialect))
+
+        error = caught.value
+        assert error.feature_name == "EXPLAIN"
+        assert "isql" in error.suggestion
+        assert "SET PLANONLY" in error.suggestion
+        # The old broken statement text is never produced.
+        assert "EXPLAIN PLAN FOR" not in str(error)
+
+    def test_to_sql_takes_the_same_refusal_path(self, dialect):
+        """``ExplainStatement.to_sql()`` delegates to the refusing renderer."""
+        with pytest.raises(UnsupportedFeatureError):
+            _explain_of(dialect).to_sql()
 
     @pytest.mark.parametrize(
-        "options,option",
+        "options",
         [
-            (ExplainOptions(analyze=True), "EXPLAIN ANALYZE"),
-            (ExplainOptions(format=ExplainFormat.JSON), "EXPLAIN FORMAT JSON"),
-            (ExplainOptions(costs=False), "EXPLAIN COSTS"),
-            (ExplainOptions(buffers=True), "EXPLAIN BUFFERS"),
-            (ExplainOptions(verbose=True), "EXPLAIN VERBOSE"),
-            (ExplainOptions(settings=True), "EXPLAIN SETTINGS"),
-            (ExplainOptions(wal=True), "EXPLAIN WAL"),
+            _sqlite_style_options(analyze=True),
+            _sqlite_style_options(format=ExplainFormat.JSON),
+            _sqlite_style_options(costs=False),
+            _sqlite_style_options(buffers=True),
+            _sqlite_style_options(verbose=True),
+            _sqlite_style_options(settings=True),
+            _sqlite_style_options(wal=True),
+            _sqlite_style_options(),
         ],
     )
-    def test_unsupported_options_are_refused_by_name(self, dialect, options, option):
-        """An option Firebird cannot honor is refused, never silently dropped."""
-        with pytest.raises(UnsupportedFeatureError, match=option):
+    def test_every_option_set_including_default_is_refused(self, dialect, options):
+        """No option makes EXPLAIN renderable; the refusal does not depend on it."""
+        with pytest.raises(UnsupportedFeatureError) as caught:
             dialect.format_explain_statement(_explain_of(dialect, options))
-
-    def test_default_options_request_nothing(self, dialect):
-        """``costs`` defaults to True, so a default option set asks for no clause."""
-        sql, _params = dialect.format_explain_statement(
-            _explain_of(dialect, ExplainOptions())
-        )
-        assert sql == 'EXPLAIN PLAN FOR SELECT ? FROM "USERS"'
+        assert caught.value.feature_name == "EXPLAIN"

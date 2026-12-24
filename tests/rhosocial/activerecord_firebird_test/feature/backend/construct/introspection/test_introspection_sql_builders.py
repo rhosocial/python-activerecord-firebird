@@ -18,7 +18,7 @@ Both forms name the same catalogue object, and the quoted one is what
 import pytest
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
-from rhosocial.activerecord.backend.introspection.types import TableType
+from rhosocial.activerecord.backend.introspection.types import IndexType, TableType
 from rhosocial.activerecord.backend.impl.firebird.introspection.introspector import (
     FirebirdIntrospector,
 )
@@ -203,6 +203,115 @@ class TestIndexList:
         assert 'AS "INDEX_NAME"' in sql and 'AS "FIELD_POSITION"' in sql
         assert params == ("orders",)
         assert sql.endswith('ORDER BY "I"."RDB$INDEX_NAME", "ISG"."RDB$FIELD_POSITION"')
+
+    def test_the_listing_reads_ordering_state_and_expression_text(self, probe):
+        """Every fact the parser now reports is projected by the query."""
+        sql, _params = probe.index_info_statement(
+            table_name="orders", schema=None
+        ).to_sql()
+        for alias in ("INDEX_NAME", "INDEX_TYPE", "INACTIVE", "EXPRESSION_SOURCE"):
+            assert f'AS "{alias}"' in sql, alias
+
+
+class TestIndexFacts:
+    """The parser reports the catalogue's real index facts, not placeholders.
+
+    ``RDB$INDEX_TYPE`` is ordering (0 ascending, 1 descending) and the engine
+    builds B-tree indexes only, so ``index_type`` is ``BTREE``. An expression
+    segment has no ``RDB$FIELD_NAME`` and carries its text in
+    ``RDB$EXPRESSION_SOURCE``. An inactive index cannot be chosen by the
+    optimizer and is not reported as visible. No covering verdict is claimed.
+    """
+
+    def test_ascending_index_is_btree_and_not_descending(self, probe):
+        indexes = probe.parse_indexes(
+            [
+                {
+                    "INDEX_NAME": "IDX_ORDERS_PLACED_AT",
+                    "UNIQUE_FLAG": 0,
+                    "INDEX_TYPE": 0,
+                    "INACTIVE": 0,
+                    "FIELD_NAME": "PLACED_AT",
+                    "FIELD_POSITION": 1,
+                }
+            ],
+            "orders",
+            "",
+        )
+        index = indexes[0]
+        assert index.index_type is IndexType.BTREE
+        assert index.is_visible is True
+        assert index.columns[0].is_descending is False
+        assert index.columns[0].expression is None
+
+    def test_descending_index_marks_every_segment(self, probe):
+        indexes = probe.parse_indexes(
+            [
+                {
+                    "INDEX_NAME": "IDX_ORDERS_DESC",
+                    "UNIQUE_FLAG": 0,
+                    "INDEX_TYPE": 1,
+                    "INACTIVE": 0,
+                    "FIELD_NAME": "PLACED_AT",
+                    "FIELD_POSITION": 1,
+                },
+                {
+                    "INDEX_NAME": "IDX_ORDERS_DESC",
+                    "UNIQUE_FLAG": 0,
+                    "INDEX_TYPE": 1,
+                    "INACTIVE": 0,
+                    "FIELD_NAME": "ID",
+                    "FIELD_POSITION": 2,
+                },
+            ],
+            "orders",
+            "",
+        )
+        index = indexes[0]
+        assert index.index_type is IndexType.BTREE
+        assert [c.is_descending for c in index.columns] == [True, True]
+        assert [c.name for c in index.columns] == ["PLACED_AT", "ID"]
+
+    def test_expression_segment_keeps_text_and_no_column_name(self, probe):
+        indexes = probe.parse_indexes(
+            [
+                {
+                    "INDEX_NAME": "IDX_ORDERS_EMAIL_UPPER",
+                    "UNIQUE_FLAG": 1,
+                    "INDEX_TYPE": 0,
+                    "INACTIVE": 0,
+                    "FIELD_NAME": None,
+                    "FIELD_POSITION": 1,
+                    "EXPRESSION_SOURCE": "UPPER(EMAIL)",
+                }
+            ],
+            "orders",
+            "",
+        )
+        column = indexes[0].columns[0]
+        assert column.name == ""
+        assert column.expression == "UPPER(EMAIL)"
+        assert column.is_descending is False
+
+    def test_inactive_index_is_not_visible(self, probe):
+        indexes = probe.parse_indexes(
+            [
+                {
+                    "INDEX_NAME": "IDX_ORDERS_PLACED_AT",
+                    "UNIQUE_FLAG": 0,
+                    "INDEX_TYPE": 0,
+                    "INACTIVE": 1,
+                    "FIELD_NAME": "PLACED_AT",
+                    "FIELD_POSITION": 1,
+                }
+            ],
+            "orders",
+            "",
+        )
+        assert indexes[0].is_visible is False
+        # Inactivity is not a covering claim either; the index still has a shape.
+        assert indexes[0].columns[0].is_descending is False
+
 
 
 class TestPrimaryKey:

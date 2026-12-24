@@ -1,7 +1,38 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/explain.py
-"""Firebird EXPLAIN mixin."""
+"""Firebird EXPLAIN: an explicit refusal, and why that is the honest answer.
 
-from typing import Optional, Tuple, TYPE_CHECKING
+Firebird's DSQL has **no** ``EXPLAIN`` statement. A query plan is a feature of
+the ``isql`` *client*, not the engine: ``SET PLANONLY ON`` prints the plan for
+the next statement without running it, ``SET PLAN`` prints it around execution,
+and ``SET EXPLAIN`` toggles plan output. The engine rejects SQL beginning with
+``EXPLAIN`` with SQLSTATE -104 ("token unknown - EXPLAIN"), so rendering
+``EXPLAIN PLAN FOR <statement>`` produced text every server refuses. The
+backend API cannot obtain the plan either: there is no result set to read, and
+this backend does not wire the driver's statement information into an explain
+result, so no typed plan object is ever constructed.
+
+Two paths were possible, and this module takes the refusal:
+
+* A typed result carrying real plan text would have to be wired through a
+  driver-facing call and documented, but the text is an isql feature rather
+  than a DSQL one, and this backend does not wire the driver's statement
+  information into an explain result.
+* Refusing by name through ``UnsupportedFeatureError`` is explicit and testable.
+
+It refuses, with a suggestion naming the isql switches, because a caller who
+asked for a plan deserves to be told where the plan actually lives. Every
+capability probe answers ``False`` to match the refusal: no ``FORMAT``,
+``ANALYZE`` or other option grammar exists, so none of the corresponding probes
+can open.
+
+A Firebird plan names the access path it chose (``NATURAL`` for a scan,
+``INDEX (RDB$2)`` for an index), a ``SORT`` step, and sometimes a ``-> Bitmap``
+line. It never says whether row data was read in addition to the index, so
+there is no covering / index-only token to report. This backend consequently
+never claims a covering verdict.
+"""
+
+from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
@@ -10,15 +41,14 @@ if TYPE_CHECKING:
 
 
 class FirebirdExplainMixin:
-    """Firebird answers every EXPLAIN capability switch with False.
+    """Firebird refuses EXPLAIN rendering and answers every probe with False.
 
     ``EXPLAIN PLAN FOR`` is an isql client command, not a DSQL statement: the
     engine rejects it with SQLSTATE -104 ("Token unknown - EXPLAIN"). There is
     therefore no DSQL EXPLAIN to plan, and no ``FORMAT``/``ANALYZE``/option
     grammar either, so every per-format and per-option switch is closed. The
-    renderer still emits the isql-only text for a caller that wants the client
-    command, but an option it cannot honor is refused by name rather than
-    silently dropped.
+    formatter refuses by name with the isql switches as its suggestion rather
+    than emitting statement text no server accepts.
     """
 
     #: No group-level master gate: each EXPLAIN option probe answers its own question.
@@ -70,48 +100,26 @@ class FirebirdExplainMixin:
         return False
 
     def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
-        """Render the isql-only ``EXPLAIN PLAN FOR`` text.
+        """Refuse to render EXPLAIN: Firebird DSQL has no such statement.
+
+        The plan belongs to the isql client (``SET PLANONLY`` / ``SET PLAN``),
+        not to the wire protocol, and a statement beginning with ``EXPLAIN``
+        is rejected by the engine with SQLSTATE -104. Returning text here would
+        hand the caller a statement no server could execute, so the refusal is
+        explicit and carries the client-side recipe as its suggestion.
 
         Raises:
-            UnsupportedFeatureError: An option (ANALYZE, FORMAT, COSTS,
-                BUFFERS, TIMING, VERBOSE, SETTINGS, WAL) was requested.
-                Firebird has no DSQL EXPLAIN grammar for any of them, and
-                dropping the option silently would misreport what was asked.
+            UnsupportedFeatureError: Always; there is nothing to render.
         """
-        if expr.options is not None:
-            requested = self._requested_explain_option(expr.options)
-            if requested is not None:
-                raise UnsupportedFeatureError(self.name, requested)
-        statement_sql, statement_params = expr.statement.to_sql()
-        return f"EXPLAIN PLAN FOR {statement_sql}", statement_params
-
-    def _requested_explain_option(self, options) -> Optional[str]:
-        """The EXPLAIN clause *options* asks for, or None if none is set.
-
-        Mirrors the core formatter's conditions: ``costs`` defaults to True,
-        so only ``costs=False`` is a request.
-        """
-        from rhosocial.activerecord.backend.expression.statements import (
-            ExplainType,
+        raise UnsupportedFeatureError(
+            self.name,
+            "EXPLAIN",
+            suggestion=(
+                "Firebird DSQL has no EXPLAIN statement; obtain the plan with the "
+                "isql client (SET PLANONLY ON shows it without executing, SET PLAN "
+                "shows it after execution), not through the backend API"
+            ),
         )
-
-        if options.type == ExplainType.ANALYZE or options.analyze:
-            return "EXPLAIN ANALYZE"
-        if options.format:
-            return f"EXPLAIN FORMAT {options.format.value}"
-        if not options.costs:
-            return "EXPLAIN COSTS"
-        if options.buffers:
-            return "EXPLAIN BUFFERS"
-        if options.timing and options.analyze:
-            return "EXPLAIN TIMING"
-        if options.verbose:
-            return "EXPLAIN VERBOSE"
-        if options.settings:
-            return "EXPLAIN SETTINGS"
-        if options.wal:
-            return "EXPLAIN WAL"
-        return None
 
 
 __all__ = ["FirebirdExplainMixin"]
