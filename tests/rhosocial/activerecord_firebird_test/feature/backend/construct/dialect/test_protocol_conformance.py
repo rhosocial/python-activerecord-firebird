@@ -266,6 +266,9 @@ FIREBIRD_PROTOCOLS = [
 
 # Generic protocols FirebirdDialect intentionally does NOT implement.
 FIREBIRD_NOT_IMPLEMENTED = [
+    # Firebird has no INSERT OR IGNORE/REPLACE spelling; the core node refuses
+    # the modifier instead of rendering a plain INSERT.
+    dialect_protocols.InsertOrClauseSupport,
     # UUID value expressions (generation / nil-max constants / cast) are not
     # implemented yet on this dialect. Listed here so the omission is a
     # recorded decision rather than a gap; move it to the implemented list
