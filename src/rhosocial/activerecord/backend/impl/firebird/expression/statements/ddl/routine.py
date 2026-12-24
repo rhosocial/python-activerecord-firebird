@@ -6,12 +6,19 @@ Procedures exist since Firebird 1.0 and are gated at ``(2, 5, 0)``; stored
 functions were introduced in Firebird 3.0.  Each expression delegates SQL
 generation to the dialect's ``format_*_routine_statement`` methods,
 following the Expression-Dialect separation pattern.
+
+Whether a body already *is* a ``BEGIN ... END`` block is carried as a
+:class:`FirebirdRoutineBodyKind` member, fixed when the node is built (from
+what the caller stated, or from the body's own opening word if they stated
+nothing), so the formatter compares members rather than reading the text.
 """
 
 from enum import Enum
 from typing import TYPE_CHECKING, Any, List, Optional, Union
 
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+
+from ...._scan import starts_with_word
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -51,6 +58,65 @@ def _normalize_routine_mode(mode: FirebirdRoutineMode) -> FirebirdRoutineMode:
     )
 
 
+class FirebirdRoutineBodyKind(str, Enum):
+    """Whether a PSQL body already spells the ``BEGIN ... END`` block.
+
+    A stored routine's body is either the whole block or the statements inside
+    one, and Firebird needs the block around it either way. The answer is a
+    member of this enum, fixed when the node is built; the formatter compares
+    members and never reads the body's spelling.
+    """
+
+    __str__ = str.__str__
+
+    #: The body is a complete block and renders as written.
+    WRAPPED = "WRAPPED"
+    #: The body is the statements inside the block; the formatter adds the block.
+    BARE = "BARE"
+
+    @classmethod
+    def of(
+        cls,
+        body: str,
+        stated: Optional["FirebirdRoutineBodyKind"] = None,
+    ) -> "FirebirdRoutineBodyKind":
+        """The body's kind: what the caller stated, or what the body spells.
+
+        A caller who knows says so. A caller who does not gets the reading every
+        existing caller already relied on, decided once here rather than at
+        render time: a body whose first *word* is ``BEGIN`` already carries its
+        block. (The word is read, not matched as a prefix -- ``BEGINNER`` is one
+        identifier, not a block opener.)
+
+        Args:
+            body: The PSQL body text.
+            stated: The caller's answer, or ``None`` to read it from the body.
+
+        Returns:
+            The member naming the body's shape.
+
+        Raises:
+            ValueError: ``stated`` is a word this enum does not carry.
+            TypeError: ``stated`` is neither this enum nor a string.
+        """
+        if stated is None:
+            # The body's first *word*, read by the backend's own word-boundary
+            # reader: a block is opened by the BEGIN keyword, so a body that
+            # opens with it already carries one.
+            return cls.WRAPPED if starts_with_word(body.strip().upper(), "BEGIN") else cls.BARE
+        if isinstance(stated, cls):
+            return stated
+        if isinstance(stated, str):
+            try:
+                return cls(stated)
+            except ValueError as exc:
+                raise ValueError(f"unsupported PSQL body kind: {stated!r}") from exc
+        raise TypeError(
+            f"body_kind must be a FirebirdRoutineBodyKind (or its word), "
+            f"got {type(stated).__name__}"
+        )
+
+
 RoutineParam = Union[tuple, dict]
 
 
@@ -65,12 +131,14 @@ class FirebirdCreateProcedureStatement(BaseExpression):
         returns: Optional[List[RoutineParam]] = None,
         body: str = "",
         mode: FirebirdRoutineMode = FirebirdRoutineMode.CREATE,
+        body_kind: Optional[FirebirdRoutineBodyKind] = None,
     ):
         super().__init__(dialect)
         self.procedure_name: str = procedure_name
         self.params: List[RoutineParam] = params or []
         self.returns: List[RoutineParam] = returns or []
         self.body: str = body
+        self.body_kind: FirebirdRoutineBodyKind = FirebirdRoutineBodyKind.of(body, body_kind)
         self.mode: FirebirdRoutineMode = _normalize_routine_mode(mode)
 
     @property
@@ -92,12 +160,14 @@ class FirebirdCreateFunctionStatement(BaseExpression):
         returns: Any = None,
         body: str = "",
         mode: FirebirdRoutineMode = FirebirdRoutineMode.CREATE,
+        body_kind: Optional[FirebirdRoutineBodyKind] = None,
     ):
         super().__init__(dialect)
         self.function_name: str = function_name
         self.params: List[RoutineParam] = params or []
         self.returns: Any = returns
         self.body: str = body
+        self.body_kind: FirebirdRoutineBodyKind = FirebirdRoutineBodyKind.of(body, body_kind)
         self.mode: FirebirdRoutineMode = _normalize_routine_mode(mode)
 
     @property
@@ -122,6 +192,7 @@ class FirebirdDropRoutineStatement(BaseExpression):
         params: Optional[List[RoutineParam]] = None,
         returns: Any = None,
         body: str = "",
+        body_kind: Optional[FirebirdRoutineBodyKind] = None,
     ):
         super().__init__(dialect)
         self.routine_name: str = routine_name
@@ -130,6 +201,7 @@ class FirebirdDropRoutineStatement(BaseExpression):
         self.params: List[RoutineParam] = params or []
         self.returns: Any = returns
         self.body: str = body
+        self.body_kind: FirebirdRoutineBodyKind = FirebirdRoutineBodyKind.of(body, body_kind)
 
     @property
     def format_method(self) -> str:
@@ -137,6 +209,7 @@ class FirebirdDropRoutineStatement(BaseExpression):
 
 
 __all__ = [
+    "FirebirdRoutineBodyKind",
     "FirebirdRoutineMode",
     "FirebirdCreateProcedureStatement",
     "FirebirdCreateFunctionStatement",

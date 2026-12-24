@@ -10,6 +10,7 @@ import pytest
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 from rhosocial.activerecord.backend.impl.firebird.expression import (
+    FirebirdCommentMemberName,
     FirebirdCommentOnStatement,
     FirebirdCommentObjectType,
 )
@@ -165,7 +166,60 @@ STRING_ONLY_TARGETS = (
 )
 
 
-class TestObjectKindDispatchTable:
+class TestCommentMemberName:
+    """A COLUMN / PARAMETER target carries an owner/member pair.
+
+    The pair is fixed when the statement is built, so the formatter renders two
+    fields and never splits a dotted string. A malformed spelling is refused
+    there, by name.
+    """
+
+    @pytest.mark.parametrize("bad", ["", ".c", "t.", "t..c", " . "])
+    def test_malformed_member_name_is_refused_at_construction(self, bad):
+        dialect = FirebirdDialect((4, 0, 0))
+        with pytest.raises(ValueError):
+            FirebirdCommentOnStatement(
+                dialect, FirebirdCommentObjectType.COLUMN, bad, "c"
+            )
+
+    def test_non_string_member_name_is_refused_at_construction(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        with pytest.raises(TypeError):
+            FirebirdCommentOnStatement(dialect, FirebirdCommentObjectType.COLUMN, 3, "c")
+
+    def test_schema_qualified_member_renders_as_before(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        sql, _ = FirebirdCommentOnStatement(
+            dialect, FirebirdCommentObjectType.COLUMN, "schema.table.column", "c"
+        ).to_sql()
+        assert sql == 'COMMENT ON COLUMN "SCHEMA.TABLE"."COLUMN" IS \'c\''
+
+    def test_member_without_owner_renders_one_identifier(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        sql, _ = FirebirdCommentOnStatement(
+            dialect, FirebirdCommentObjectType.PARAMETER, "x", "c"
+        ).to_sql()
+        assert sql == 'COMMENT ON PARAMETER "X" IS \'c\''
+
+    def test_pair_is_accepted_and_carries_its_fields(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        pair = FirebirdCommentMemberName("t.c")
+        expr = FirebirdCommentOnStatement(
+            dialect, FirebirdCommentObjectType.COLUMN, pair, "c"
+        )
+        assert expr.object_name is pair
+        assert (pair.owner, pair.member) == ("t", "c")
+
+    def test_object_kind_target_refuses_a_member_pair(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        with pytest.raises(TypeError):
+            FirebirdCommentOnStatement(
+                dialect,
+                FirebirdCommentObjectType.TABLE,
+                FirebirdCommentMemberName("t.c"),
+                "c",
+            )
+
     """The dispatch is on object *kind*, and the string-only targets are pinned.
 
     The table used to be keyed by formatter name, which meant adding a kind meant

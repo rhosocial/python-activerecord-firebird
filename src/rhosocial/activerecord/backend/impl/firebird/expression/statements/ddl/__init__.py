@@ -27,6 +27,7 @@ _RE_EXPORTS: Dict[str, str] = {
     "FirebirdCreateFunctionStatement": ".routine",
     "FirebirdCreateProcedureStatement": ".routine",
     "FirebirdDropRoutineStatement": ".routine",
+    "FirebirdRoutineBodyKind": ".routine",
     "FirebirdRoutineMode": ".routine",
     "FirebirdAlterRoleStatement": ".role",
     "FirebirdCreateRoleStatement": ".role",

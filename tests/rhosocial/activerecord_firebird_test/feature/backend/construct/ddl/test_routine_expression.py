@@ -17,6 +17,7 @@ from rhosocial.activerecord.backend.impl.firebird.expression import (
     FirebirdCreateProcedureStatement,
     FirebirdDropPackageStatement,
     FirebirdDropRoutineStatement,
+    FirebirdRoutineBodyKind,
     FirebirdRoutineMode,
 )
 
@@ -139,6 +140,69 @@ class TestDropRoutine:
         sql, params = expr.to_sql()
         assert sql == 'RECREATE PROCEDURE "P" (x INT) AS BEGIN y = x; END'
         assert params == ()
+
+
+class TestRoutineBodyKind:
+    """The body's BEGIN ... END shape is a fact the node carries.
+
+    The formatter compares the member; it never reads the body's spelling.
+    """
+
+    def test_inferred_wrapped(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        expr = FirebirdCreateProcedureStatement(dialect, "p", body="BEGIN y = 1; END")
+        assert expr.body_kind is FirebirdRoutineBodyKind.WRAPPED
+
+    def test_inferred_bare(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        expr = FirebirdCreateProcedureStatement(dialect, "p", body="  y = 1;  ")
+        assert expr.body_kind is FirebirdRoutineBodyKind.BARE
+
+    def test_identifier_opening_with_the_letters_is_not_a_block(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        expr = FirebirdCreateProcedureStatement(dialect, "p", body="BEGINNER often;")
+        assert expr.body_kind is FirebirdRoutineBodyKind.BARE
+
+    def test_stated_wrapped_keeps_the_body_unwrapped(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        sql, params = FirebirdCreateFunctionStatement(
+            dialect,
+            "f",
+            params=[("x", "INT")],
+            returns="INT",
+            body="y = x + 1;",
+            body_kind=FirebirdRoutineBodyKind.WRAPPED,
+        ).to_sql()
+        assert sql == 'CREATE FUNCTION "F" (x INT) RETURNS INT AS y = x + 1;'
+        assert params == ()
+
+    def test_stated_bare_wraps_an_argument_that_spells_a_block(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        sql, params = FirebirdDropRoutineStatement(
+            dialect,
+            "p",
+            routine_type="PROCEDURE",
+            mode=FirebirdRoutineMode.RECREATE,
+            body="X",
+            body_kind=FirebirdRoutineBodyKind.BARE,
+        ).to_sql()
+        assert sql == 'RECREATE PROCEDURE "P" AS BEGIN\nX\nEND'
+        assert params == ()
+
+    def test_kind_word_is_normalized(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        expr = FirebirdCreateProcedureStatement(dialect, "p", body="", body_kind="WRAPPED")
+        assert expr.body_kind is FirebirdRoutineBodyKind.WRAPPED
+
+    def test_unsupported_kind_is_refused_at_construction(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        with pytest.raises(ValueError):
+            FirebirdCreateProcedureStatement(dialect, "p", body="x", body_kind="NOPE")
+
+    def test_kind_of_the_wrong_type_is_refused_at_construction(self):
+        dialect = FirebirdDialect((4, 0, 0))
+        with pytest.raises(TypeError):
+            FirebirdCreateProcedureStatement(dialect, "p", body="x", body_kind=1)
 
 
 class TestPackage:

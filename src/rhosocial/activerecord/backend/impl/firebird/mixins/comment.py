@@ -12,6 +12,11 @@ Every target that does correspond to a catalogue object is rendered by building
 that object and letting it render itself, so a name carrying a namespace slot
 is reported rather than dropped, and quoting has the same owner as everywhere
 else.
+
+The two targets that name a *member* of a container -- ``COLUMN`` and
+``PARAMETER`` -- carry an owner/member pair instead, split and validated when
+the statement is built. This module renders the pair's two fields; it never
+splits a name.
 """
 
 from enum import Enum
@@ -27,7 +32,7 @@ from rhosocial.activerecord.backend.expression.objects import (
     Trigger,
 )
 
-from ..expression.statements import FirebirdCommentObjectType
+from ..expression.statements import FirebirdCommentMemberName, FirebirdCommentObjectType
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..expression.statements import FirebirdCommentOnStatement
@@ -75,7 +80,9 @@ class FirebirdCommentMixin:
         """Format COMMENT ON <object> IS 'text' (or IS NULL to remove).
 
         Accepts any comment expression carrying ``object_type``,
-        ``object_name`` and ``comment``.
+        ``object_name`` and ``comment``. A ``COLUMN`` or ``PARAMETER`` target
+        must carry the owner/member pair this backend's statement builds; a
+        bare dotted string is refused rather than split a second time.
         """
         self.validate_comment_on(expr)
 
@@ -96,35 +103,47 @@ class FirebirdCommentMixin:
 
         Two targets are *qualified* rather than named: ``COLUMN`` names a
         column of a relation and ``PARAMETER`` names a parameter of a routine.
-        Both arrive as ``owner.member``, and each half is rendered as what it
-        is -- the owner as the catalogue object it is, the member as a plain
-        identifier, since a column and a parameter are not catalogue objects.
+        Both carry an owner/member pair fixed at construction; each half is
+        rendered as what it is -- the owner as the catalogue object it is, the
+        member as a plain identifier, since a column and a parameter are not
+        catalogue objects.
         """
         object_type = (
             expr.object_type.value if isinstance(expr.object_type, Enum) else expr.object_type
         )
 
         if object_type == FirebirdCommentObjectType.COLUMN.value:
-            owner, _, member = expr.object_name.rpartition(".")
-            if owner:
-                return f"{Table(self, owner).to_sql()[0]}.{self.format_identifier(member)}"
-            return self.format_identifier(member)
-
+            return self._format_comment_member_name(expr.object_name, Table)
         if object_type == FirebirdCommentObjectType.PARAMETER.value:
-            owner, _, member = expr.object_name.rpartition(".")
-            if owner:
-                # Firebird's COMMENT ON PARAMETER does not say which routine
-                # kind it is, and rendering does not depend on it.
-                return (
-                    f"{Procedure(self, owner).to_sql()[0]}"
-                    f".{self.format_identifier(member)}"
-                )
-            return self.format_identifier(member)
+            # Firebird's COMMENT ON PARAMETER does not say which routine
+            # kind it is, and rendering does not depend on it.
+            return self._format_comment_member_name(expr.object_name, Procedure)
 
         kind = self._COMMENT_OBJECT_KINDS.get(object_type)
         if kind is None:
             return self.format_identifier(expr.object_name)
         return kind(self, expr.object_name).to_sql()[0]
+
+    def _format_comment_member_name(
+        self, name: FirebirdCommentMemberName, container_kind: type
+    ) -> str:
+        """Render ``owner.member`` from the pair fixed at construction.
+
+        ``owner`` is ``None`` when the target named the member alone. The pair
+        is the only accepted shape: a dotted string reaching this point would
+        have to be split again, and where the split belongs is the constructor.
+        """
+        if not isinstance(name, FirebirdCommentMemberName):
+            raise TypeError(
+                "a COMMENT ON COLUMN/PARAMETER target must be a "
+                "FirebirdCommentMemberName, not a dotted string"
+            )
+        if name.owner is None:
+            return self.format_identifier(name.member)
+        return (
+            f"{container_kind(self, name.owner).to_sql()[0]}"
+            f".{self.format_identifier(name.member)}"
+        )
 
     def _quote_literal(self, value: str) -> str:
         """Inline a string literal with Firebird single-quote escaping."""

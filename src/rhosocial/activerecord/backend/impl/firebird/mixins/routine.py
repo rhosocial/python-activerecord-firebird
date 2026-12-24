@@ -3,9 +3,12 @@
 
 Procedures exist since Firebird 1.0 and are gated here at ``(2, 5, 0)``;
 stored functions were introduced in Firebird 3.0.  The PSQL body is
-received as a string; when it does not already start with ``BEGIN`` it is
-wrapped in a ``BEGIN ... END`` block (mirroring
-``FirebirdDMLOperationMixin.format_execute_block_statement``).
+received as a string, and whether that string already carries its
+``BEGIN ... END`` block is a :class:`FirebirdRoutineBodyKind` member fixed
+on the node when it was built.  The formatter compares the member -- a body
+that does not already have the block is wrapped in one (mirroring
+``FirebirdDMLOperationMixin.format_execute_block_statement``) -- and never
+reads the body's spelling.
 """
 
 from typing import Any, List, Tuple, TYPE_CHECKING
@@ -14,7 +17,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Function, Procedure
 
-from ..expression.statements.ddl.routine import FirebirdRoutineMode
+from ..expression.statements.ddl.routine import FirebirdRoutineBodyKind, FirebirdRoutineMode
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.routine import (
@@ -39,7 +42,7 @@ class FirebirdRoutineMixin:
         if expr.returns:
             parts.append(f"RETURNS ({self._format_routine_params(expr.returns)})")
         parts.append("AS")
-        parts.append(self._format_psql_body(expr.body))
+        parts.append(self._format_psql_body(expr.body, expr.body_kind))
         return " ".join(parts), ()
 
     def format_create_function_statement(self, expr: "FirebirdCreateFunctionStatement") -> Tuple[str, tuple]:
@@ -57,7 +60,7 @@ class FirebirdRoutineMixin:
         if expr.returns:
             parts.append(f"RETURNS {self._format_routine_return_type(expr.returns)}")
         parts.append("AS")
-        parts.append(self._format_psql_body(expr.body))
+        parts.append(self._format_psql_body(expr.body, expr.body_kind))
         return " ".join(parts), ()
 
     def format_drop_routine_statement(self, expr: "FirebirdDropRoutineStatement") -> Tuple[str, tuple]:
@@ -85,7 +88,7 @@ class FirebirdRoutineMixin:
             if expr.returns:
                 parts.append(f"RETURNS ({self._format_routine_params(expr.returns)})")
         parts.append("AS")
-        parts.append(self._format_psql_body(expr.body))
+        parts.append(self._format_psql_body(expr.body, expr.body_kind))
         return " ".join(parts), ()
 
     def _routine_name_renderer(self, routine_type: str):
@@ -118,10 +121,15 @@ class FirebirdRoutineMixin:
             return type_sql
         return str(returns)
 
-    def _format_psql_body(self, body: str) -> str:
-        """Wrap a PSQL body in BEGIN ... END unless already wrapped."""
+    def _format_psql_body(self, body: str, body_kind: FirebirdRoutineBodyKind) -> str:
+        """Render a PSQL body, adding a BEGIN ... END block unless it has one.
+
+        Whether the body already carries its block is the node's fact, carried
+        as a :class:`FirebirdRoutineBodyKind` member; this strips the tidy-up
+        whitespace and concatenates, and never inspects the text's spelling.
+        """
         stripped = body.strip()
-        if stripped.upper().startswith("BEGIN"):
+        if body_kind == FirebirdRoutineBodyKind.WRAPPED:
             return stripped
         return f"BEGIN\n{stripped}\nEND"
 
