@@ -154,3 +154,6 @@ __all__ = [
     "FirebirdAlterUserStatement",
     "FirebirdDropUserStatement",
 ]
+
+from . import ddl  # migration-facing DDL surface
+
