@@ -6,6 +6,7 @@ from .functions import FirebirdGenIdExpression
 from .operators import (
     FirebirdDropIdentityAction,
     FirebirdRestartIdentityAction,
+    FirebirdSetComputedByAction,
     FirebirdSetGeneratedAction,
     FirebirdSetIncrementAction,
     FirebirdSetPositionAction,
@@ -88,6 +89,7 @@ __all__ = [
     "FirebirdSetIncrementAction",
     "FirebirdDropIdentityAction",
     "FirebirdSetPositionAction",
+    "FirebirdSetComputedByAction",
     "FirebirdGenIdExpression",
     "FirebirdNextValueForExpression",
     "FirebirdGeneratorListQueryStatement",

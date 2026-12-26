@@ -12,6 +12,7 @@ import importlib
 _EXPORTS = {
     'FirebirdDropIdentityAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
     'FirebirdRestartIdentityAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
+    'FirebirdSetComputedByAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
     'FirebirdSetGeneratedAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
     'FirebirdSetIncrementAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
     'FirebirdSetPositionAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',

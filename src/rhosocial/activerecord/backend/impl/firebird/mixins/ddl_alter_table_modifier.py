@@ -35,6 +35,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..expression.operators import (
         FirebirdDropIdentityAction,
         FirebirdRestartIdentityAction,
+        FirebirdSetComputedByAction,
         FirebirdSetGeneratedAction,
         FirebirdSetIncrementAction,
         FirebirdSetPositionAction,
@@ -298,6 +299,22 @@ class FirebirdAlterTableModifierMixin:
             )
         return (
             f"ALTER COLUMN {self.format_identifier(expr.column_name)} POSITION {expr.position}",
+            (),
+        )
+
+    def format_set_computed_by_action(
+        self, expr: "FirebirdSetComputedByAction"
+    ) -> Tuple[str, tuple]:
+        """Format ALTER COLUMN ... COMPUTED BY (<expression>).
+
+        Replaces a computed column's expression. Firebird expresses this as
+        ``ALTER COLUMN col COMPUTED BY (<expr>)``; there is no standalone
+        Firebird ALTER COLUMN clause to drop computedness, so only the
+        set/replace form is exposed.
+        """
+        return (
+            f"ALTER COLUMN {self.format_identifier(expr.column_name)} "
+            f"COMPUTED BY ({expr.computed_by})",
             (),
         )
 

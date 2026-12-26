@@ -103,10 +103,32 @@ class FirebirdSetPositionAction(AlterTableAction):
         return "format_set_position_action"
 
 
+class FirebirdSetComputedByAction(AlterTableAction):
+    """ALTER TABLE ... ALTER COLUMN ... COMPUTED BY (<expression>).
+
+    Firebird allows replacing a computed column's expression with a new one via
+    ``ALTER COLUMN <col> COMPUTED BY (<expr>)``. Dropping computedness is not
+    expressed as a standalone Firebird ALTER COLUMN clause, so only the
+    set/replace form is provided here.
+    """
+
+    action_type = "SET COMPUTED BY"
+
+    def __init__(self, dialect: "SQLDialectBase", column_name: str, computed_by: str):
+        super().__init__(dialect)
+        self.column_name: str = column_name
+        self.computed_by: str = computed_by
+
+    @property
+    def format_method(self) -> str:
+        return "format_set_computed_by_action"
+
+
 __all__ = [
     "FirebirdSetGeneratedAction",
     "FirebirdRestartIdentityAction",
     "FirebirdSetIncrementAction",
     "FirebirdDropIdentityAction",
     "FirebirdSetPositionAction",
+    "FirebirdSetComputedByAction",
 ]

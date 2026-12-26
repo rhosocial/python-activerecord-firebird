@@ -63,6 +63,7 @@ from .statements.alter_table import (
     FirebirdSetIncrementAction,
     FirebirdDropIdentityAction,
     FirebirdSetPositionAction,
+    FirebirdSetComputedByAction,
 )
 from .statements.database import (
     FirebirdCreateDatabaseStatement,
@@ -74,6 +75,7 @@ from .statements.ddl.domain import (
     FirebirdAlterDomainExpression,
     FirebirdDropDomainExpression,
     FirebirdSetDomainDataTypeAction,
+    FirebirdDomainAlterMode,
 )
 from .statements.ddl.sequence import (
     FirebirdCreateSequenceStatement,
@@ -83,6 +85,8 @@ from .statements.ddl.routine import (
     FirebirdCreateProcedureStatement,
     FirebirdCreateFunctionStatement,
     FirebirdDropRoutineStatement,
+    FirebirdRoutineMode,
+    FirebirdRoutineBodyKind,
 )
 from .statements.ddl.exception import (
     FirebirdCreateExceptionStatement,
@@ -93,6 +97,11 @@ from .statements.ddl.package import (
     FirebirdCreatePackageStatement,
     FirebirdCreatePackageBodyStatement,
     FirebirdDropPackageStatement,
+)
+from .statements.ddl.external_function import (
+    FirebirdCreateExternalFunctionStatement,
+    FirebirdAlterExternalFunctionStatement,
+    FirebirdDropExternalFunctionStatement,
 )
 
 __all__ = [
@@ -133,6 +142,7 @@ __all__ = [
     "FirebirdSetIncrementAction",
     "FirebirdDropIdentityAction",
     "FirebirdSetPositionAction",
+    "FirebirdSetComputedByAction",
     "FirebirdCreateDatabaseStatement",
     "FirebirdDropDatabaseStatement",
     "FirebirdCommentOnStatement",
@@ -140,15 +150,21 @@ __all__ = [
     "FirebirdAlterDomainExpression",
     "FirebirdDropDomainExpression",
     "FirebirdSetDomainDataTypeAction",
+    "FirebirdDomainAlterMode",
     "FirebirdCreateSequenceStatement",
     "FirebirdSetGeneratorStatement",
     "FirebirdCreateProcedureStatement",
     "FirebirdCreateFunctionStatement",
     "FirebirdDropRoutineStatement",
+    "FirebirdRoutineMode",
+    "FirebirdRoutineBodyKind",
     "FirebirdCreateExceptionStatement",
     "FirebirdAlterExceptionStatement",
     "FirebirdDropExceptionStatement",
     "FirebirdCreatePackageStatement",
     "FirebirdCreatePackageBodyStatement",
     "FirebirdDropPackageStatement",
+    "FirebirdCreateExternalFunctionStatement",
+    "FirebirdAlterExternalFunctionStatement",
+    "FirebirdDropExternalFunctionStatement",
 ]
