@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/firebird/expression/ddl.py
 """Firebird migration-facing DDL surface.
 
 Re-exports base DDL statements/actions and Firebird-specific DDL statements.
