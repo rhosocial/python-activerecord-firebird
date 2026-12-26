@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/sequence.py
+﻿# src/rhosocial/activerecord/backend/impl/firebird/expression/statements/ddl/sequence.py
 """Firebird's CREATE SEQUENCE statement with the legacy GENERATOR spelling.
 
 Firebird 3.0 renamed ``GENERATOR`` to ``SEQUENCE`` and kept the old word as a
@@ -10,8 +10,9 @@ one on it from outside would be hidden state -- the formatter could not tell
 a field the contract carries from one somebody attached after the fact.
 """
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Union
 
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.statements.ddl_sequence import (
     CreateSequenceStatement,
 )
@@ -71,4 +72,28 @@ class FirebirdCreateSequenceStatement(CreateSequenceStatement):
         self.use_generator: bool = use_generator
 
 
-__all__ = ["FirebirdCreateSequenceStatement"]
+class FirebirdSetGeneratorStatement(BaseExpression):
+    """Legacy ``SET GENERATOR name TO value`` statement.
+
+    Firebird's historic DDL form for setting a generator/sequence to an exact
+    value. ``ALTER SEQUENCE ... RESTART WITH`` is the modern equivalent; this
+    statement remains useful for migrations that must target the legacy
+    spelling or express an absolute generator position directly.
+    """
+
+    def __init__(
+        self,
+        dialect: "SQLDialectBase",
+        sequence: Union[str, "Sequence"],
+        value: int,
+    ):
+        super().__init__(dialect)
+        self.sequence: Union[str, "Sequence"] = sequence
+        self.value: int = int(value)
+
+    @property
+    def format_method(self) -> str:
+        return "format_set_generator_statement"
+
+
+__all__ = ["FirebirdCreateSequenceStatement", "FirebirdSetGeneratorStatement"]

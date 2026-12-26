@@ -18,6 +18,7 @@ from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import CreateSequenceStatement
     from ..expression.functions import FirebirdGenIdExpression
+    from ..expression.statements.ddl.sequence import FirebirdSetGeneratorStatement
     from ..expression.value_types import FirebirdNextValueForExpression
 
 
@@ -206,6 +207,40 @@ class FirebirdSequenceMixin:
     def format_next_value_for_expression(self, expr: "FirebirdNextValueForExpression") -> Tuple[str, tuple]:
         sequence_sql = Sequence(self, expr.sequence_name).to_sql()[0]
         return f"NEXT VALUE FOR {sequence_sql}", ()
+
+    def format_set_generator_statement(
+        self,
+        expr: "FirebirdSetGeneratorStatement",
+    ) -> Tuple[str, tuple]:
+        """Render the legacy `SET GENERATOR name TO value` statement.
+
+        Args:
+            expr: The statement carrying the generator/sequence name and value.
+
+        Returns:
+            Tuple of (SQL string, parameters tuple).
+
+        Raises:
+            UnsupportedFeatureError: If generators are not supported by this dialect.
+            TypeError: If the sequence name is not a string or Sequence object.
+        """
+        if not self.supports_create_generator():
+            raise UnsupportedFeatureError(
+                self.name,
+                "SET GENERATOR",
+                f"{self.name} does not support GENERATOR objects.",
+            )
+        sequence = expr.sequence
+        if isinstance(sequence, str):
+            sequence_sql = Sequence(self, sequence).to_sql()[0]
+        elif isinstance(sequence, Sequence):
+            sequence_sql = sequence.to_sql()[0]
+        else:
+            raise TypeError(
+                f"FirebirdSetGeneratorStatement.sequence must be a str or Sequence, "
+                f"got {type(sequence).__name__}"
+            )
+        return f"SET GENERATOR {sequence_sql} TO {int(expr.value)}", ()
 
     def supports_sequence(self) -> bool:
         """Whether Firebird has the sequence object.

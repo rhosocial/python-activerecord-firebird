@@ -57,6 +57,7 @@ _EXPORTS = {
     'FirebirdRoutineMode': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.routine',
     'FirebirdSetDomainDataTypeAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.domain',
     'FirebirdSetGeneratedAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
+    'FirebirdSetGeneratorStatement': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.sequence',
     'FirebirdSetIncrementAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
     'FirebirdSetPositionAction': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.alter_table',
     'FirebirdUpdateOrInsertStatement': 'rhosocial.activerecord.backend.impl.firebird.expression.statements.dml',

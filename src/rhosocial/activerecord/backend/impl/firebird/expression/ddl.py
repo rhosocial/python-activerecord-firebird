@@ -75,7 +75,10 @@ from .statements.ddl.domain import (
     FirebirdDropDomainExpression,
     FirebirdSetDomainDataTypeAction,
 )
-from .statements.ddl.sequence import FirebirdCreateSequenceStatement
+from .statements.ddl.sequence import (
+    FirebirdCreateSequenceStatement,
+    FirebirdSetGeneratorStatement,
+)
 from .statements.ddl.routine import (
     FirebirdCreateProcedureStatement,
     FirebirdCreateFunctionStatement,
@@ -138,6 +141,7 @@ __all__ = [
     "FirebirdDropDomainExpression",
     "FirebirdSetDomainDataTypeAction",
     "FirebirdCreateSequenceStatement",
+    "FirebirdSetGeneratorStatement",
     "FirebirdCreateProcedureStatement",
     "FirebirdCreateFunctionStatement",
     "FirebirdDropRoutineStatement",

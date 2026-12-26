@@ -34,6 +34,7 @@ _RE_EXPORTS: Dict[str, str] = {
     "FirebirdDropRoleStatement": ".role",
     "FirebirdRoleAlterClause": ".role",
     "FirebirdCreateSequenceStatement": ".sequence",
+    "FirebirdSetGeneratorStatement": ".sequence",
     "FirebirdAlterUserStatement": ".user",
     "FirebirdCreateUserStatement": ".user",
     "FirebirdDropUserStatement": ".user",

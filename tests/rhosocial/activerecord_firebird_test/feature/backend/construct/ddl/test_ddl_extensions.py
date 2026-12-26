@@ -8,7 +8,7 @@ report showed concentrated misses in these mixins (see
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.objects import Domain, Table
+from rhosocial.activerecord.backend.expression.objects import Domain, Sequence, Table
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnDefinition,
     CreateTableStatement,
@@ -26,6 +26,12 @@ from rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.pack
     FirebirdCreatePackageBodyStatement,
     FirebirdCreatePackageStatement,
     FirebirdDropPackageStatement,
+)
+from rhosocial.activerecord.backend.impl.firebird.expression.ddl import (
+    FirebirdSetGeneratorStatement as ExportedFirebirdSetGeneratorStatement,
+)
+from rhosocial.activerecord.backend.impl.firebird.expression.statements.ddl.sequence import (
+    FirebirdSetGeneratorStatement,
 )
 
 
@@ -146,3 +152,22 @@ class TestTableDDLDeclarations:
         assert dialect.supports_table_tablespace() is False
         with pytest.raises(UnsupportedFeatureError, match="TABLESPACE"):
             expression.to_sql()
+
+
+class TestSequenceDDL:
+    def test_set_generator_statement_renders_and_exports(self, dialect):
+        expr = FirebirdSetGeneratorStatement(dialect, "my_gen", 42)
+        sql, params = expr.to_sql()
+        assert sql == 'SET GENERATOR "MY_GEN" TO 42'
+        assert params == ()
+
+    def test_set_generator_statement_accepts_sequence_object(self, dialect):
+        expr = FirebirdSetGeneratorStatement(dialect, Sequence(dialect, "seq_orders"), 7)
+        sql, params = expr.to_sql()
+        assert sql == 'SET GENERATOR "SEQ_ORDERS" TO 7'
+        assert params == ()
+
+    def test_set_generator_statement_exported_from_migration_ddl_namespace(self, dialect):
+        assert ExportedFirebirdSetGeneratorStatement is FirebirdSetGeneratorStatement
+        expr = ExportedFirebirdSetGeneratorStatement(dialect, "g", 0)
+        assert expr.to_sql() == ('SET GENERATOR "G" TO 0', ())
