@@ -249,6 +249,11 @@ class FirebirdDialect(
     FirebirdUnsupportedGraphMixin,             # Before GraphMixin
     FirebirdUnsupportedOrderedSetAggregationMixin,  # Before OrderedSetAggregationMixin
     FirebirdUnsupportedQualifyClauseMixin,     # Before QualifyClauseMixin
+    # Concatenation is spelled with ``||`` on Firebird; the core formatter asks
+    # this suggestion before choosing between the operator and a function name.
+    # It has to be listed *before* ExpressionMixin, which carries the core
+    # default: a base listed later never wins over one listed earlier.
+    FirebirdStringConcatenationSuggestionMixin,  # Before ExpressionMixin
     # Core infrastructure mixins (shared by all modern backends)
     PredicateMixin,
     ExpressionMixin,
@@ -375,9 +380,6 @@ class FirebirdDialect(
     # implementations. It inherits no protocol: conformance is structural,
     # checked against the methods it defines.
     FirebirdCreateTableLayoutSuggestionMixin,
-    # Concatenation is spelled with ``||`` on Firebird; the core formatter asks
-    # this suggestion before choosing between the operator and a function name.
-    FirebirdStringConcatenationSuggestionMixin,
     # Firebird indexes are B-trees addressed without a USING clause; the answer
     # publishes the ASC/DESC ordering words its CREATE INDEX accepts.
     FirebirdIndexSuggestionMixin,
