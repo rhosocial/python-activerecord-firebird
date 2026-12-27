@@ -244,6 +244,8 @@ FIREBIRD_PROTOCOLS = [
     # with the per-name availability built from Firebird's version floors.
     suggestion_protocols.FunctionSuggestionSupport,
     dialect_protocols.SetOperationSupport,
+    dialect_protocols.NamedArgumentSupport,
+    dialect_protocols.OperatorPredicateSupport,
     dialect_protocols.TemporalTableSupport,
     dialect_protocols.TransactionControlSupport,
     dialect_protocols.TruncateSupport,
