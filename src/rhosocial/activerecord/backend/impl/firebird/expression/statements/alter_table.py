@@ -21,7 +21,10 @@ the three identity sources disagree about).
 
 from typing import TYPE_CHECKING, Any
 
-from rhosocial.activerecord.backend.expression.statements.ddl_alter import AlterTableAction
+from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+    AlterTableAction,
+    AlterTableActionType,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
@@ -30,7 +33,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class FirebirdSetGeneratedAction(AlterTableAction):
     """ALTER TABLE ... ALTER COLUMN ... SET GENERATED {ALWAYS | BY DEFAULT}."""
 
-    action_type = "SET GENERATED"
+    action_type = AlterTableActionType.SET_GENERATED
 
     def __init__(self, dialect: "SQLDialectBase", column_name: str, generated: str = "BY DEFAULT"):
         super().__init__(dialect)
@@ -45,7 +48,7 @@ class FirebirdSetGeneratedAction(AlterTableAction):
 class FirebirdRestartIdentityAction(AlterTableAction):
     """ALTER TABLE ... ALTER COLUMN ... RESTART [WITH value]."""
 
-    action_type = "RESTART IDENTITY"
+    action_type = AlterTableActionType.RESTART_IDENTITY
 
     def __init__(
         self, dialect: "SQLDialectBase", column_name: str, restart_with: Any = None
@@ -62,7 +65,7 @@ class FirebirdRestartIdentityAction(AlterTableAction):
 class FirebirdSetIncrementAction(AlterTableAction):
     """ALTER TABLE ... ALTER COLUMN ... SET INCREMENT [BY] n."""
 
-    action_type = "SET INCREMENT"
+    action_type = AlterTableActionType.SET_INCREMENT
 
     def __init__(self, dialect: "SQLDialectBase", column_name: str, increment: Any):
         super().__init__(dialect)
@@ -77,7 +80,7 @@ class FirebirdSetIncrementAction(AlterTableAction):
 class FirebirdDropIdentityAction(AlterTableAction):
     """ALTER TABLE ... ALTER COLUMN ... DROP IDENTITY."""
 
-    action_type = "DROP IDENTITY"
+    action_type = AlterTableActionType.DROP_IDENTITY
 
     def __init__(self, dialect: "SQLDialectBase", column_name: str):
         super().__init__(dialect)
@@ -91,7 +94,7 @@ class FirebirdDropIdentityAction(AlterTableAction):
 class FirebirdSetPositionAction(AlterTableAction):
     """ALTER TABLE ... ALTER COLUMN ... POSITION n."""
 
-    action_type = "SET POSITION"
+    action_type = AlterTableActionType.SET_POSITION
 
     def __init__(self, dialect: "SQLDialectBase", column_name: str, position: Any):
         super().__init__(dialect)
@@ -112,7 +115,7 @@ class FirebirdSetComputedByAction(AlterTableAction):
     set/replace form is provided here.
     """
 
-    action_type = "SET COMPUTED BY"
+    action_type = AlterTableActionType.SET_COMPUTED_BY
 
     def __init__(self, dialect: "SQLDialectBase", column_name: str, computed_by: str):
         super().__init__(dialect)
