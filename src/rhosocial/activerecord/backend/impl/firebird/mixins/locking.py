@@ -67,7 +67,3 @@ class FirebirdLockingMixin:
 
     def supports_for_update_skip_locked(self) -> bool:
         return self.supports_skip_locked()
-
-    def supports_lateral_join(self) -> bool:
-        """Firebird 4.0 introduced joins with LATERAL derived tables."""
-        return self.version_at_least((4, 0, 0))
