@@ -141,6 +141,7 @@ from .suggestion import (
     FirebirdIndexSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
+    FirebirdUpsertSuggestionMixin,
     FirebirdPartitionAddSuggestionMixin,
     FirebirdPartitionBuildSuggestionMixin,
     FirebirdPartitionDropSuggestionMixin,
@@ -202,6 +203,10 @@ class FirebirdDialect(
     FirebirdTableReshapeSuggestionMixin,
     FirebirdGeneratedKeySuggestionMixin,
     FirebirdDMLReturningSuggestionMixin,
+    # The conflict question: Firebird spells it as a separate statement
+    # (UPDATE OR INSERT), so the answer is a refusal that names that route
+    # rather than a clause this dialect does not have.
+    FirebirdUpsertSuggestionMixin,
     # The batch budget: the measured ``IN`` member-list ceiling, so a bulk
     # delete never renders a statement Firebird 3 or 4 rejects. It names no
     # core method, so its position only has to stay among the backend
