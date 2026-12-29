@@ -19,9 +19,21 @@ class FirebirdUpsertMixin:
     def supports_upsert(self) -> bool:
         return True
 
-    def get_upsert_syntax_type(self) -> str:
-        return "UPDATE OR INSERT"
-
     def supports_on_conflict_clause(self) -> bool:
         """Firebird has no ON CONFLICT clause form; upsert is UPDATE OR INSERT."""
+        return False
+
+    def supports_on_conflict_target(self) -> bool:
+        return False
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        return False
+
+    def supports_on_conflict_do_update(self) -> bool:
+        return False
+
+    def supports_on_conflict_update_where(self) -> bool:
+        return False
+
+    def supports_multiple_on_conflict_clauses(self) -> bool:
         return False

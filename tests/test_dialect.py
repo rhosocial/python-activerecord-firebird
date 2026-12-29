@@ -47,7 +47,7 @@ class TestFirebirdDialectFeatureSupport:
 
     def test_upsert_supported(self, dialect):
         assert dialect.supports_upsert() is True
-        assert dialect.get_upsert_syntax_type() == "UPDATE OR INSERT"
+        assert dialect.supports_on_conflict_clause() is False
 
     def test_json_not_supported(self, dialect):
         assert dialect.supports_json_type() is False

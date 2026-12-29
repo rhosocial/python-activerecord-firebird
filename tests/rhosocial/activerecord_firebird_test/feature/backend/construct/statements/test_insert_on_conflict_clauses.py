@@ -29,9 +29,13 @@ def dialect():
 class TestOnConflictCapabilities:
     """Capability switch tests."""
 
-    def test_supports_upsert_true(self, dialect):
+    def test_upsert_is_update_or_insert_not_a_conflict_clause(self, dialect):
         assert dialect.supports_upsert() is True
-        assert dialect.get_upsert_syntax_type() == "UPDATE OR INSERT"
+        assert dialect.supports_on_conflict_clause() is False
+        assert dialect.supports_on_conflict_target() is False
+        assert dialect.supports_on_conflict_do_nothing() is False
+        assert dialect.supports_on_conflict_do_update() is False
+        assert dialect.supports_on_conflict_update_where() is False
 
     def test_supports_on_conflict_clause_false(self, dialect):
         assert dialect.supports_on_conflict_clause() is False
