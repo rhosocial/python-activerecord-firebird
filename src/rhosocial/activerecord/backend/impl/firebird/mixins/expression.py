@@ -10,6 +10,9 @@ from rhosocial.activerecord.backend.dialect.mixins.trim import TrimMixin
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.functions import (
         CaseExpression,
+        LpadFunction,
+        RpadFunction,
+        TrimExpression,
     )
     from rhosocial.activerecord.backend.expression.operators import ArithmeticOperation
 
@@ -174,7 +177,7 @@ class FirebirdExpressionMixin:
             sql = f"{sql} AS {self.format_identifier(alias)}"
         return sql, inner_params
 
-    def format_trim_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, tuple]:
         """Declare Firebird's TRIM spelling in its own expression domain.
 
         Firebird spells the standard ``TRIM([where] [what] FROM str)`` form
@@ -184,11 +187,11 @@ class FirebirdExpressionMixin:
         """
         return TrimMixin.format_trim_expression(self, expr)
 
-    def format_lpad_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_lpad_expression(self, expr: "LpadFunction") -> Tuple[str, tuple]:
         """Declare Firebird's ``LPAD`` spelling in its own expression domain."""
         return LpadMixin.format_lpad_expression(self, expr)
 
-    def format_rpad_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_rpad_expression(self, expr: "RpadFunction") -> Tuple[str, tuple]:
         """Declare Firebird's ``RPAD`` spelling in its own expression domain."""
         return RpadMixin.format_rpad_expression(self, expr)
 

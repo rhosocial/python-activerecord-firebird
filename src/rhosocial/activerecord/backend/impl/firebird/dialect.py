@@ -15,7 +15,7 @@ Firebird SQL dialect features and version support:
     Firebird); INTERSECT / EXCEPT do not exist (tracker CORE808 open)
 """
 
-from typing import Any, Optional, Tuple
+from typing import Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -165,6 +165,9 @@ from .suggestion import (
     FirebirdTableConstraintChangeSuggestionMixin,
     FirebirdTableIndexChangeSuggestionMixin,
 )
+
+if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.statements.ddl_table import ColumnNullableConstraint
 
 
 class FirebirdDialect(
@@ -898,7 +901,7 @@ class FirebirdDialect(
             raise UnsupportedFeatureError(self.name, "database-assigned integer column")
         return True
 
-    def format_column_nullable_constraint(self, expr: Any) -> Tuple[str, Tuple]:
+    def format_column_nullable_constraint(self, expr: "ColumnNullableConstraint") -> Tuple[str, Tuple]:
         """Firebird has no explicit ``NULL`` column constraint (SQLCODE -104).
 
         A column is nullable by default, so the portable `` NULL`` the core

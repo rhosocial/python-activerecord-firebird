@@ -9,9 +9,13 @@ named after what it refuses, so ``group_for_provider`` derives
 ``firebird:ordered_set_aggregation`` for it.
 """
 
-from typing import Any, Tuple
+from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.functions import OrderedSetAggregation
+
 
 _SUGGESTION_ORDERED_SET_AGG = (
     "Firebird does not support ordered-set aggregate functions (WITHIN GROUP)."
@@ -23,7 +27,7 @@ class FirebirdUnsupportedOrderedSetAggregationMixin:
     #: No group-level master gate: the ordered-set answer is this one refusal.
     __capability_gate__ = False
 
-    def format_ordered_set_aggregation(self, expr: Any) -> Tuple[str, tuple]:
+    def format_ordered_set_aggregation(self, expr: "OrderedSetAggregation") -> Tuple[str, tuple]:
         raise UnsupportedFeatureError(
             self.name, "ordered-set aggregate functions", _SUGGESTION_ORDERED_SET_AGG
         )

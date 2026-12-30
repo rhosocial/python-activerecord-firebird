@@ -26,12 +26,19 @@ vendor column-rename spelling ``ALTER COLUMN oldname TO newname`` (Firebird
 has no ``RENAME COLUMN`` clause).
 """
 
-from typing import Any, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
 
 from .version_boundaries import _norm_version
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+        AddColumnAction,
+        AlterColumnAction,
+        DropColumnAction,
+        DropTableConstraintAction,
+        RenameColumnAction,
+    )
     from ..expression.operators import (
         FirebirdDropIdentityAction,
         FirebirdRestartIdentityAction,
@@ -81,7 +88,7 @@ class FirebirdAlterTableModifierMixin:
         """
         return False
 
-    def format_rename_column_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_rename_column_action(self, expr: "RenameColumnAction") -> Tuple[str, tuple]:
         """Format a column rename for Firebird.
 
         Firebird has no ``RENAME COLUMN`` clause. Inside ``ALTER TABLE`` the
@@ -102,7 +109,7 @@ class FirebirdAlterTableModifierMixin:
             (),
         )
 
-    def format_add_column_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_add_column_action(self, expr: "AddColumnAction") -> Tuple[str, tuple]:
         """Format ALTER TABLE ADD COLUMN for Firebird.
 
         Firebird <= 5.0.4 does not support ``ADD COLUMN IF NOT EXISTS``.
@@ -123,7 +130,7 @@ class FirebirdAlterTableModifierMixin:
         column_sql, column_params = self.format_column_definition(expr.column)
         return f"ADD {column_sql}", column_params
 
-    def format_drop_column_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_column_action(self, expr: "DropColumnAction") -> Tuple[str, tuple]:
         """Format ALTER TABLE DROP COLUMN for Firebird.
 
         Firebird <= 5.0.4 does not support ``DROP COLUMN IF EXISTS``.
@@ -142,7 +149,7 @@ class FirebirdAlterTableModifierMixin:
         self.validate_drop_column(expr)
         return f"DROP {self.format_identifier(expr.column_name)}", ()
 
-    def format_drop_table_constraint_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_table_constraint_action(self, expr: "DropTableConstraintAction") -> Tuple[str, tuple]:
         """Format ALTER TABLE DROP CONSTRAINT for Firebird.
 
         The address is decided first, by the one rule every backend shares:
@@ -189,7 +196,7 @@ class FirebirdAlterTableModifierMixin:
             )
         return super().format_drop_table_constraint_action(expr)
 
-    def format_alter_column_action(self, expr: Any) -> Tuple[str, tuple]:
+    def format_alter_column_action(self, expr: "AlterColumnAction") -> Tuple[str, tuple]:
         """Format ``ALTER COLUMN`` for Firebird.
 
         Firebird spells a type change ``ALTER COLUMN col TYPE datatype``, never

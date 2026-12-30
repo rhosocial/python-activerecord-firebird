@@ -1,9 +1,19 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/datetime.py
 """Firebird datetime formatting mixin."""
 
-from typing import Any, Tuple
+from typing import TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.functions.datetime import (
+        DatetimeAddExpression,
+        DatetimeDiffExpression,
+        DatetimeSubtractExpression,
+        DateTruncExpression,
+        IntervalExpression,
+        SecondsBetweenExpression,
+    )
 
 
 class FirebirdDateTimeMixin:
@@ -11,7 +21,7 @@ class FirebirdDateTimeMixin:
     #: No group-level master gate: the datetime formatters are spelling contracts.
     __capability_gate__ = False
 
-    def format_date_trunc_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_date_trunc_expression(self, expr: "DateTruncExpression") -> Tuple[str, tuple]:
         source_sql, source_params = expr.source.to_sql()
         if expr.field.value == "year":
             sql = f"CAST(EXTRACT(YEAR FROM {source_sql}) || '-01-01 00:00:00' AS TIMESTAMP)"
@@ -35,14 +45,14 @@ class FirebirdDateTimeMixin:
             raise UnsupportedFeatureError(self.name, f"date_trunc({expr.field.value})")
         return self.apply_alias(sql, source_params, expr)
 
-    def format_interval_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_interval_expression(self, expr: "IntervalExpression") -> Tuple[str, tuple]:
         raise UnsupportedFeatureError(
             self.name,
             "standalone INTERVAL expression",
             "Use date_add() or date_sub() for Firebird date arithmetic.",
         )
 
-    def format_datetime_add_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_datetime_add_expression(self, expr: "DatetimeAddExpression") -> Tuple[str, tuple]:
         source_sql, source_params = expr.source.to_sql()
         unit = expr.interval.unit.value.upper()
         value = expr.interval.value * 7 if unit == "WEEK" else expr.interval.value
@@ -50,7 +60,7 @@ class FirebirdDateTimeMixin:
         sql = f"DATEADD({self.p()} {unit} TO {source_sql})"
         return self.apply_alias(sql, (value,) + source_params, expr)
 
-    def format_datetime_subtract_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_datetime_subtract_expression(self, expr: "DatetimeSubtractExpression") -> Tuple[str, tuple]:
         source_sql, source_params = expr.source.to_sql()
         unit = expr.interval.unit.value.upper()
         value = expr.interval.value * 7 if unit == "WEEK" else expr.interval.value
@@ -58,7 +68,7 @@ class FirebirdDateTimeMixin:
         sql = f"DATEADD({self.p()} {unit} TO {source_sql})"
         return self.apply_alias(sql, (-value,) + source_params, expr)
 
-    def format_datetime_diff_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_datetime_diff_expression(self, expr: "DatetimeDiffExpression") -> Tuple[str, tuple]:
         start_sql, start_params = expr.start.to_sql()
         end_sql, end_params = expr.end.to_sql()
         unit = "DAY" if expr.unit.value == "week" else expr.unit.value.upper()
@@ -67,7 +77,7 @@ class FirebirdDateTimeMixin:
             sql = f"({sql} / 7)"
         return self.apply_alias(sql, start_params + end_params, expr)
 
-    def format_seconds_between_expression(self, expr: "Any") -> Tuple[str, tuple]:
+    def format_seconds_between_expression(self, expr: "SecondsBetweenExpression") -> Tuple[str, tuple]:
         """Signed seconds from ``start`` to ``end`` in Firebird's spelling.
 
         Firebird has no interval value to subtract, so the distance is asked
