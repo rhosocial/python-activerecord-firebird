@@ -8,7 +8,7 @@ import argparse
 import sys
 
 
-def _build_parser():
+def _create_parser():
     parser = argparse.ArgumentParser(
         description="Execute SQL queries against a Firebird backend.",
         formatter_class=argparse.RawTextHelpFormatter,
@@ -28,7 +28,7 @@ def _build_parser():
 
 
 def main(argv=None):
-    parser = _build_parser()
+    parser = _create_parser()
     args = parser.parse_args(argv)
 
     if args.command is None:

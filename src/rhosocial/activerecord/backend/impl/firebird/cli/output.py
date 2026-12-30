@@ -16,7 +16,7 @@ class ModelDump(Protocol):
     def model_dump(self, **kwargs: Any) -> Any: ...
 
 
-def render_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None) -> str:
+def format_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None) -> str:
     """Format query results as a text table.
 
     Args:
@@ -50,13 +50,13 @@ def render_table(rows: List[Dict[str, Any]], columns: Optional[List[str]] = None
     return "\n".join(lines)
 
 
-def render_json(expr: List[Dict[str, Any]]) -> str:
+def format_json(expr: List[Dict[str, Any]]) -> str:
     """Format query results as JSON."""
     import json
     return json.dumps(expr, indent=2, default=str)
 
 
-def render_csv(expr: List[Dict[str, Any]]) -> str:
+def format_csv(expr: List[Dict[str, Any]]) -> str:
     """Format query results as CSV."""
     if not expr:
         return ""

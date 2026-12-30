@@ -599,7 +599,7 @@ class AsyncFirebirdBackend(
             return StatementType.DQL
         return StatementType.DDL
 
-    def _build_query_result(self, cursor, data, duration):
+    def _create_query_result(self, cursor, data, duration):
         affected = cursor.rowcount
         if affected < 0:
             if data:

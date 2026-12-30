@@ -492,7 +492,7 @@ class FirebirdBackend(
         except Exception:
             return set()
 
-    def _build_query_result(self, cursor, data, duration):
+    def _create_query_result(self, cursor, data, duration):
         affected = cursor.rowcount
         if affected < 0:
             if data:

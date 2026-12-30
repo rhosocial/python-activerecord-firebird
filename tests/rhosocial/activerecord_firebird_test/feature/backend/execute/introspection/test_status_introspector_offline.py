@@ -120,7 +120,7 @@ class TestMixinHelpers:
         assert item.is_readonly is True
         assert item.value == 7
 
-    def test_build_server_overview_populates_all_fields(self):
+    def test_create_server_overview_populates_all_fields(self):
         introspector, _ = _make_introspector()
         config = [introspector._create_status_item("cfg", "v")]
         perf = [introspector._create_status_item("perf", 1, StatusCategory.PERFORMANCE)]
@@ -130,7 +130,7 @@ class TestMixinHelpers:
         users = [UserInfo(name="SYSDBA")]
         session = SessionInfo(user="SYSDBA", database="emp.fdb", password_used=True)
 
-        overview = introspector._build_server_overview(
+        overview = introspector._create_server_overview(
             configuration=config,
             performance=perf,
             connections=conn,
@@ -152,9 +152,9 @@ class TestMixinHelpers:
         assert overview.users == users
         assert overview.session is session
 
-    def test_build_server_overview_session_is_optional(self):
+    def test_create_server_overview_session_is_optional(self):
         introspector, _ = _make_introspector()
-        overview = introspector._build_server_overview(
+        overview = introspector._create_server_overview(
             [], [], ConnectionInfo(), StorageInfo(), [], [], "v"
         )
         assert overview.session is None

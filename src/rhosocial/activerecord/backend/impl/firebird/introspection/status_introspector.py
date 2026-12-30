@@ -75,7 +75,7 @@ class FirebirdStatusIntrospectorMixin:
             is_readonly=is_readonly,
         )
 
-    def _build_server_overview(
+    def _create_server_overview(
         self,
         configuration: List[StatusItem],
         performance: List[StatusItem],
@@ -266,7 +266,7 @@ class FirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AbstractStatus
 
         version = self._get_version_string()
 
-        return self._build_server_overview(
+        return self._create_server_overview(
             configuration=configuration,
             performance=performance,
             connections=connections,
@@ -491,7 +491,7 @@ class AsyncFirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AsyncAbst
 
         version = await self._get_version_string()
 
-        return self._build_server_overview(
+        return self._create_server_overview(
             configuration=configuration,
             performance=performance,
             connections=connections,

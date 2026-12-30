@@ -75,7 +75,7 @@ from rhosocial.activerecord.backend.impl.firebird.expression.introspection impor
 USAGE = __doc__
 
 
-def build_dialect() -> FirebirdDialect:
+def create_dialect() -> FirebirdDialect:
     """A dialect bound to the server version we are about to talk to."""
     for factory in (
         lambda: FirebirdDialect(version=(5, 0, 4)),
@@ -166,7 +166,7 @@ def discover(cur) -> Dict[str, Optional[str]]:
     return found
 
 
-def build_cases(
+def create_cases(
     dialect: FirebirdDialect, names: Dict[str, Optional[str]]
 ) -> List[Tuple[str, Callable[[], Any], str]]:
     """(family, statement factory, note) for every question the layer offers.
@@ -398,12 +398,12 @@ def main() -> int:
     parser.add_argument("--rows", type=int, default=3, help="sample rows to print")
     args = parser.parse_args()
 
-    dialect = build_dialect()
+    dialect = create_dialect()
     con = connect_from_env()
     cur = con.cursor()
 
     names = discover(cur)
-    cases = build_cases(dialect, names)
+    cases = create_cases(dialect, names)
 
     width = max(len(name) for name, _, _ in cases)
     failures = 0

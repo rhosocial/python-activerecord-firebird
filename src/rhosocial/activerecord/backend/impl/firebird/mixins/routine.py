@@ -102,14 +102,14 @@ class FirebirdRoutineMixin:
         return lambda name: kind(self, name).to_sql()[0]
 
     def _format_routine_params(self, params: List[Any]) -> str:
-        """Render a parameter list as 'name type, name type'."""
-        rendered = []
+        """Format a parameter list as 'name type, name type'."""
+        formatted = []
         for param in params:
             if isinstance(param, dict):
-                rendered.append(f"{param.get('name', '')} {param.get('type', '')}".strip())
+                formatted.append(f"{param.get('name', '')} {param.get('type', '')}".strip())
             else:
-                rendered.append(" ".join(str(part) for part in param).strip())
-        return ", ".join(rendered)
+                formatted.append(" ".join(str(part) for part in param).strip())
+        return ", ".join(formatted)
 
     def _format_routine_return_type(self, returns: Any) -> str:
         """Render a single return type (str or DataType)."""

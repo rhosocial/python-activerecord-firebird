@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/dql.py
 """Firebird DQL formatting mixin."""
 
-from typing import Optional, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
 
 from .version_boundaries import _norm_version
 
@@ -54,32 +54,6 @@ class FirebirdDQLMixin:
                     if relation is not None:
                         e.relation = relation
         return super().format_query_statement(expr)
-
-    def build_limit_offset(self, limit: Optional[int] = None,
-                           offset: Optional[int] = None) -> Tuple[str, tuple]:
-        """Format LIMIT/OFFSET for Firebird.
-
-        Firebird 2.5+: ROWS m TO n
-        Firebird 3.0+: OFFSET m ROWS FETCH NEXT n ROWS ONLY
-        """
-        if limit is None and offset is None:
-            return "", ()
-
-        if _norm_version(self.version) >= (3, 0, 0):
-            parts = []
-            if offset is not None and offset > 0:
-                parts.append(f"OFFSET {offset} ROWS")
-            if limit is not None:
-                parts.append(f"FETCH NEXT {limit} ROWS ONLY")
-            return " ".join(parts), ()
-        else:
-            if limit is not None:
-                if offset is not None and offset > 0:
-                    return f"ROWS {offset + 1} TO {offset + limit}", ()
-                return f"ROWS 1 TO {limit}", ()
-            if offset is not None and offset > 0:
-                return f"ROWS {offset + 1} TO {999999999}", ()
-            return "", ()
 
     def format_limit_offset_clause(self, expr: "LimitOffsetClause") -> Tuple[str, tuple]:
         """Format LIMIT/OFFSET clause for Firebird using ROWS/FETCH syntax."""
