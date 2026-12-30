@@ -231,7 +231,10 @@ class FirebirdDMLOperationMixin:
         merge_sql_parts = [f"MERGE INTO {target_sql}", f"USING {source_sql}", f"ON {on_sql}"]
 
         for action in expr.when_matched:
-            self.validate_merge_action(action, "WHEN MATCHED")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type == MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             action_sql_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -252,7 +255,10 @@ class FirebirdDMLOperationMixin:
             merge_sql_parts.append(" ".join(action_sql_parts))
 
         for action in expr.when_not_matched:
-            self.validate_merge_action(action, "WHEN NOT MATCHED")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type == MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             action_sql_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -281,7 +287,10 @@ class FirebirdDMLOperationMixin:
             merge_sql_parts.append(" ".join(action_sql_parts))
 
         for action in expr.when_not_matched_by_source:
-            self.validate_merge_action(action, "WHEN NOT MATCHED BY SOURCE")
+            self.validate_merge_action_branch(action)
+            self.validate_merge_action_assignments(action)
+            if action.action_type == MergeActionType.DO_NOTHING:
+                self.validate_merge_do_nothing(action)
             action_sql_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
