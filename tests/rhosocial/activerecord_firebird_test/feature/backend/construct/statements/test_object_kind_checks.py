@@ -60,7 +60,7 @@ from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
 @pytest.fixture
 def dialect():
-    return FirebirdDialect(version=(4, 0, 0))
+    return FirebirdDialect(version=(5, 0, 0))
 
 
 def _column(d):
