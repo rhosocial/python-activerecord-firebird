@@ -45,7 +45,11 @@ from typing import Optional, Sequence
 
 from rhosocial.activerecord.backend.expression.column_types import Column
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.statements import IndexDefinition
+from rhosocial.activerecord.backend.expression.statements import (
+    IndexDefinition,
+    TableConstraint,
+    TableForeignKeyConstraint,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.suggestion import (
     CommentShape,
@@ -195,7 +199,15 @@ def _create_walkthrough(dialect) -> None:
                 kind=ConstraintKind.FOREIGN_KEY,
                 name="fk_events_user",
                 columns=("user_id",),
-                references="users(id)",
+                declaration=TableConstraint(
+                    dialect,
+                    branch=TableForeignKeyConstraint(
+                        dialect,
+                        columns=["user_id"],
+                        references=(Table(dialect, "users"), ["id"]),
+                    ),
+                    name="fk_events_user",
+                ),
             ),
         ),
         comments=CommentShape(
