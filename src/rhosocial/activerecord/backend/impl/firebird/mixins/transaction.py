@@ -26,7 +26,7 @@ class FirebirdTransactionMixin:
         clause prepare successfully, while ``DEFERRABLE`` in the same position
         is answered with ``Token unknown - DEFERRABLE`` -- so the measurement
         distinguishes acceptance from a parse failure. The parameters ``wait``
-        and ``no_wait`` select the spelling; neither set renders nothing.
+        and ``no_wait`` select the spelling; neither set formats nothing.
         """
         return True
 
@@ -103,7 +103,7 @@ class FirebirdTransactionMixin:
                 )
 
         # WAIT / NO WAIT is the same shape. Firebird's grammar accepts both
-        # spellings (measured), so each parameter renders its own word; a
+        # spellings (measured), so each parameter formats its own word; a
         # dialect that declines the pair refuses by name instead of dropping.
         if expr.wait or expr.no_wait:
             if not self.supports_transaction_wait():

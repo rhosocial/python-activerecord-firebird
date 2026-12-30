@@ -28,18 +28,18 @@ _DEFAULT_FUNCTION_REQUEST = FunctionRequest()
 
 
 class FirebirdFunctionSuggestionMixin:
-    """Firebird's answer to "which function names does this dialect render"."""
+    """Firebird's answer to "which function names does this dialect format"."""
 
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the SQL-function catalogue this dialect renders.
+        """Return the SQL-function catalogue this dialect formats.
 
         Firebird has no SQL/XML functions, so the expression constructors the
         core lists under their XML names are not catalogue entries here. Every
         other core name is offered, and the names Firebird gates by version are
         answered from ``_FIREBIRD_FUNCTION_VERSIONS``. The answer holds only
-        the names this version renders: an old server's gated function is
+        the names this version formats: an old server's gated function is
         absent instead of being listed with a ``False`` flag, and a name the
         request asks about that is absent gets an entry with a reason.
         """

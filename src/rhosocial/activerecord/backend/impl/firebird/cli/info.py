@@ -2,7 +2,7 @@
 """info subcommand -- Firebird's adapter over the shared info command.
 
 The shared command (``rhosocial.activerecord.backend.cli.info``) owns the
-section vocabulary, the rendering, the JSON envelope and the exit codes. This
+section vocabulary, the formatting, the JSON envelope and the exit codes. This
 module supplies only what is Firebird's own: the connection flags, the backend
 factory, the capability protocol families, the vendor protocols and the
 ``--version`` flag.
@@ -118,7 +118,7 @@ PROTOCOL_FAMILY_GROUPS = {
 #: Firebird's own capability protocols, reported as the vendor family.
 #: Namespaces are reported because the answer is a refusal, and "0 of 3
 #: supported" is exactly the useful thing to see. FirebirdRowSourceSupport is a
-#: rendering contract with no support switch, so it stays out rather than
+#: formatting contract with no support switch, so it stays out rather than
 #: adding an empty row.
 VENDOR_PROTOCOLS = [
     FirebirdGeneratorSupport,

@@ -27,12 +27,12 @@ rather than a branch on ``self.version``.
     v6 roadmap), and no released server has them. Measured on both servers:
     ``JSON_EXTRACT`` answers ``-804 Function unknown`` and ``JSON_VALUE`` is
     unknown as well, and the arrow spellings the core's
-    :class:`JSONAccessorMixin` renders for ``json_path`` (``->>``) and
+    :class:`JSONAccessorMixin` formats for ``json_path`` (``->>``) and
     ``json_value`` (``->``) answer ``-104 Token unknown - ->``.
     ``JSON_ARRAY`` / ``JSON_OBJECT`` / ``JSON_ARRAYAGG`` / ``JSON_OBJECTAGG``
     do exist -- construction, not reading a path out of a document, which is
     the operation an annotated ``dict`` field actually needs. A column class
-    whose reading operations cannot be rendered is not a column class, so the
+    whose reading operations cannot be formatted is not a column class, so the
     honest answer is ``None``.
 
     **The consequence, stated plainly:** a model field annotated ``dict``
@@ -71,7 +71,7 @@ rather than a branch on ``self.version``.
 
     So the answer is not "another column class" and not "the storage family
     (JSON text)" -- it is a definition-time failure, because every other answer
-    would hand back a column whose declared operations cannot be rendered here.
+    would hand back a column whose declared operations cannot be formatted here.
 
 Operations the answered classes cannot honour here
     ``ilike`` is the one narrowing this table's *answered* entries carry, and it

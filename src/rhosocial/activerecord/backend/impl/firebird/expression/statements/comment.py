@@ -56,7 +56,7 @@ def _normalize_comment_object_type(
 
     The artifact carries the plain word (a string enum *is* a JSON string), so
     the constructor accepts the word back and normalizes it.  Anything else is
-    refused here, by name, rather than at render time.
+    refused here, by name, rather than at format time.
     """
     if isinstance(object_type, FirebirdCommentObjectType):
         return object_type
@@ -79,12 +79,12 @@ class FirebirdCommentMemberName:
     ``COMMENT ON COLUMN`` attaches a comment to a column of a relation and
     ``COMMENT ON PARAMETER`` to a parameter of a routine: both name a *member*
     of a container and arrive as ``owner.member``. The pair is fixed once, here,
-    so the formatter renders the two fields and never re-reads the spelling.
+    so the formatter formats the two fields and never re-reads the spelling.
 
     The owner keeps whatever qualifier arrived with it. ``schema.table.column``
-    names member ``column`` of owner ``schema.table``, and the owner renders as
-    one catalogue name -- which is exactly what it rendered as before, when the
-    split happened at render time.
+    names member ``column`` of owner ``schema.table``, and the owner formats as
+    one catalogue name -- which is exactly what it formatted as before, when the
+    split happened at format time.
 
     Raises:
         ValueError: The text is empty or one of its dot-separated parts is empty
@@ -117,7 +117,7 @@ class FirebirdCommentOnStatement(BaseExpression):
     ``object_name`` is one name for a target that names a catalogue object. A
     ``COLUMN`` or ``PARAMETER`` target names a member of a container instead,
     so its name is carried as a :class:`FirebirdCommentMemberName`: the dotted
-    spelling is split and validated at construction, and rendering reads the
+    spelling is split and validated at construction, and formatting reads the
     two fields rather than the spelling.
     """
 

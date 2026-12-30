@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/firebird/query_nodes.py
-"""Expression-node builders for the Firebird backend's own queries.
+"""Expression-node helpers for the Firebird backend's own queries.
 
 Every catalogue question this backend asks -- the schema introspection, the
 status overview, the ``RDB$``/``MON$`` probes, the concurrency hint -- used to
@@ -12,7 +12,7 @@ only constructs and executes.
 
 The helpers below state each construction once -- a column reference, a
 value, a ``RDB$`` relation, a conjunction, a projection into a SELECT -- so
-the builders read as the questions they ask instead of as the grammar they
+the helpers read as the questions they ask instead of as the grammar they
 happen to be written in. They take the dialect as their first argument
 because the introspectors, the dialect mixin and the backend classes ask
 these questions and share no common base.
@@ -20,11 +20,11 @@ these questions and share no common base.
 Two Firebird spellings are worth stating because they are *not* what the old
 text wrote:
 
-* Identifiers are upper-cased and quoted, so ``RDB$RELATIONS`` renders as
+* Identifiers are upper-cased and quoted, so ``RDB$RELATIONS`` formats as
   ``"RDB$RELATIONS"`` and ``rf.RDB$FIELD_NAME`` as ``"RF"."RDB$FIELD_NAME"``.
   Firebird folds unquoted names to upper case, so both resolve to the same
   catalogue relation and column; the quoted form is what this dialect's own
-  ``format_identifier`` produces for every name it renders.
+  ``format_identifier`` produces for every name it formats.
 * ``RDB$`` and ``MON$`` are naming conventions inside Firebird's single
   namespace, not schemas, so these relations are reached unqualified.
 """
@@ -127,7 +127,7 @@ def like(
 ):
     """``operand LIKE '<pattern>'`` with the pattern inline, as the text had it.
 
-    ``negated`` renders ``NOT LIKE``. The pattern is a string constant that
+    ``negated`` formats ``NOT LIKE``. The pattern is a string constant that
     says which names belong to the engine, so it rides the tree inline rather
     than becoming a bind parameter.
     """
@@ -193,7 +193,7 @@ def query(
     order_by: Optional[list] = None,
     distinct: bool = False,
 ):
-    """A ``QueryStatement`` node, ready to render or to nest.
+    """A ``QueryStatement`` node, ready to format or to nest.
 
     Args:
         dialect: The dialect the node is bound to.
@@ -233,7 +233,7 @@ def select_sql(
     order_by: Optional[list] = None,
     distinct: bool = False,
 ) -> Tuple[str, tuple]:
-    """Render one SELECT from nodes, in the dialect's own spelling."""
+    """Format one SELECT from nodes, in the dialect's own spelling."""
     return query(
         dialect,
         select,

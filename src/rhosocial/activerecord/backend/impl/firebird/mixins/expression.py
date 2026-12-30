@@ -35,8 +35,8 @@ class FirebirdExpressionMixin:
 
         Returns a DataType rather than a type name, because cast() refuses a
         string: the type position cannot take a bound parameter, so whatever
-        lands there is rendered into the statement and a name is code, not data.
-        The dialect renders the type, so the spelling stays Firebird's.
+        lands there is formatted into the statement and a name is code, not data.
+        The dialect formats the type, so the spelling stays Firebird's.
 
         Returns None for values that need no explicit cast (e.g. None).
         """
@@ -140,7 +140,7 @@ class FirebirdExpressionMixin:
         right = self._maybe_cast_operand(expr.right)
 
         # Rebuild with the wrapped operands; the alias rides along because
-        # the base renderer reads it off the node it is handed.
+        # the base formatter reads it off the node it is handed.
         wrapped = ArithmeticOperation(self, expr.op, left, right)
         wrapped.alias = expr.alias
         return super().format_arithmetic_operation(wrapped)
@@ -160,11 +160,11 @@ class FirebirdExpressionMixin:
 
     def _cast_sql(self, inner_sql: str, inner_params: tuple,
                    target_type: str, alias: Optional[str] = None) -> Tuple[str, tuple]:
-        """Wrap already-rendered SQL in a CAST expression.
+        """Wrap already-formatted SQL in a CAST expression.
 
         Used when the inner expression (e.g. a window function or aggregate)
         must be explicitly typed but cannot be wrapped in a CastExpression node
-        before rendering (because the base formatter accesses node-specific
+        before formatting (because the base formatter accesses node-specific
         attributes that CastExpression doesn't carry).
         """
         from rhosocial.activerecord.backend.expression.bases import (
@@ -198,12 +198,12 @@ class FirebirdExpressionMixin:
     # ``format_function_call`` is overridden on FirebirdFunctionMixin: the
     # generic entry point does not serve user-defined functions alone, and
     # the SUM/AVG pin lives there -- a plain ``FunctionCall`` naming those
-    # aggregates reaches this renderer with the same grammar the classed
+    # aggregates reaches this formatter with the same grammar the classed
     # entry points take, and the server's "Data type unknown" refusal is a
     # fact about the aggregate, not about the node class that spelled it
     # (the window tests' ``FunctionCall(dialect, "SUM", ..., window_spec=...)``
     # is the counter-example that motivated it). ``format_char_length_function``
     # and ``format_sum_function`` / ``format_avg_function`` stay on
     # FirebirdFunctionMixin beside it; what still reaches the core's generic
-    # renderer unmodified is a UDF, whose name is the user's own and none of
+    # formatter unmodified is a UDF, whose name is the user's own and none of
     # this backend's business.

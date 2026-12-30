@@ -251,7 +251,7 @@ class FirebirdTypeSupport(DataTypeSupport, Protocol):
     dialect's bases resolve left to right.
 
     Note what is **not** here: ``timetz`` and ``timestamptz``. This dialect
-    renders neither — Firebird's ``TIME`` and ``TIMESTAMP`` are its *unzoned*
+    formats neither — Firebird's ``TIME`` and ``TIMESTAMP`` are its *unzoned*
     types (language reference §3.4), so writing them for a zoned concept would
     declare a column that drops the zone — and it names the unzoned concept as
     their substitute through ``suggest_substitute_types``. The zoned columns
@@ -262,35 +262,35 @@ class FirebirdTypeSupport(DataTypeSupport, Protocol):
     # --- Firebird 4.0+ types: version-gated formatters ---
 
     def format_data_type_firebird_timestamptz(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``TIMESTAMP WITH TIME ZONE``."""
+        """Format ``TIMESTAMP WITH TIME ZONE``."""
         ...
 
     def format_data_type_firebird_timetz(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``TIME WITH TIME ZONE``."""
+        """Format ``TIME WITH TIME ZONE``."""
         ...
 
     def format_data_type_firebird_time_without_time_zone(
         self, expr: Any
     ) -> Tuple[str, tuple]:
-        """Render ``TIME WITHOUT TIME ZONE``."""
+        """Format ``TIME WITHOUT TIME ZONE``."""
         ...
 
     def format_data_type_firebird_decfloat(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``DECFLOAT(16|34)``."""
+        """Format ``DECFLOAT(16|34)``."""
         ...
 
     def format_data_type_firebird_int128(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``INT128``."""
+        """Format ``INT128``."""
         ...
 
     # --- Types every Firebird version this backend supports has ---
 
     def format_data_type_firebird_char(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``CHAR(n) CHARACTER SET UTF8``."""
+        """Format ``CHAR(n) CHARACTER SET UTF8``."""
         ...
 
     def format_data_type_firebird_varchar(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``VARCHAR(n) CHARACTER SET UTF8``."""
+        """Format ``VARCHAR(n) CHARACTER SET UTF8``."""
         ...
 
     def supports_data_type_firebird_timestamptz(self) -> bool:

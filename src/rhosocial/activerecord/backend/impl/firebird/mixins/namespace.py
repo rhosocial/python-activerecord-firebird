@@ -1,13 +1,13 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/namespace.py
-"""Firebird's rendering of named things, and its refusal of namespaces it lacks.
+"""Firebird's formatting of named things, and its refusal of namespaces it lacks.
 
 Firebird has one namespace and no way to name it, so the refusal is the point.
-A Firebird name renders as its own quoted identifier or not at all: a qualified
+A Firebird name formats as its own quoted identifier or not at all: a qualified
 name Firebird's parser cannot read resolves to some other object or to nothing,
 and the two easy alternatives -- drop the schema, or pretend the engine has
 schemas -- are exactly the failures this layer exists to remove.
 
-**Zero levels, said out loud.** The core builds a qualified name by joining
+**Zero levels, said out loud.** The core creates a qualified name by joining
 whichever namespace levels the object carries with :attr:`separator`. On Firebird
 both outer levels are permanently empty, so the core's spelling works here only
 by the accident that an empty list joins to its own single element. This mixin
@@ -20,14 +20,14 @@ dialect that *declares* zero levels and one that happens to have two empty slots
 (:meth:`supports_catalog`, :meth:`supports_catalog_qualification`,
 :meth:`supports_schema_qualification`) are what the core's
 :meth:`~rhosocial.activerecord.backend.dialect.mixins.schema_namespace.NamespaceMixin.validate_namespace`
-reads, so declaring them False is what makes rendering refuse.
+reads, so declaring them False is what makes formatting refuse.
 :meth:`validate_schema_name` and :meth:`validate_catalog_name` answer the same
 refusal under the name a caller reaches for directly, and
 :meth:`format_qualified_name` repeats it so that no call order can produce a
 dropped qualification. See :mod:`..protocols.namespace` for the engine-level
 argument.
 
-Object rendering itself is not overridden here. Every ``format_<kind>_object``
+Object formatting itself is not overridden here. Every ``format_<kind>_object``
 comes from the core ``*NameMixin`` classes mixed into the dialect; what Firebird
 contributes is :meth:`~...identifier.FirebirdIdentifierMixin.format_identifier`,
 which every one of them reaches through, so quoting and case folding have a
@@ -35,7 +35,7 @@ single owner.
 
 What *is* Firebird's own is the ``FROM`` side, which is also naming: a relation
 reference may not carry temporal options, because Firebird has no time-travel
-clause and rendering the bare name would silently read the wrong rows; and the
+clause and formatting the bare name would silently read the wrong rows; and the
 name a row source can be qualified by is read from the source's type.
 
 * :class:`Table` for relations -- ``CREATE TABLE``, ``REFERENCES``,
@@ -64,7 +64,7 @@ from rhosocial.activerecord.backend.expression.sources import NamedRelationRef, 
 
 
 class FirebirdNamespaceMixin(RelationSourceMixin):
-    """Renders Firebird names, and refuses the namespaces Firebird has none of."""
+    """Formats Firebird names, and refuses the namespaces Firebird has none of."""
 
     #: No group-level master gate: the naming hooks are spelling contracts and
     #: the namespace validators answer their own questions.
@@ -81,8 +81,8 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
         nothing to join and no ``separator`` to choose: the name is one
         identifier. Saying that here rather than letting the core's
         "join whatever levels are present" happen to produce one element is the
-        point of overriding -- a dialect that renders correctly because two slots
-        are empty is a dialect that would render wrongly the moment one of them
+        point of overriding -- a dialect that formats correctly because two slots
+        are empty is a dialect that would format wrongly the moment one of them
         was not.
 
         The level check is repeated even though
@@ -107,10 +107,10 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
         """Reject an inner namespace; Firebird has none.
 
         An explicit refusal, so the answer is available under the name callers
-        use rather than only as a side effect of rendering. Rendering reaches the
+        use rather than only as a side effect of formatting. Formatting reaches the
         same verdict through :meth:`supports_schema_qualification`, which is
         ``False`` for this dialect; this method is the direct route, and a caller
-        that asks first is not made to render to find out.
+        that asks first is not made to format to find out.
         """
         if obj.schema_name:
             raise UnsupportedFeatureError(
@@ -151,22 +151,22 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
     # ------------------------------------------------------------------ #
 
     def format_table_reference(self, expr: Union[Table, str]) -> str:
-        """Render whatever a statement hands over as a table reference.
+        """Format whatever a statement hands over as a table reference.
 
         Accepts a :class:`Table` schema object or a bare ``str``. A
-        :class:`Table` is rendered as itself, so a ``schema_name`` it carries is
+        :class:`Table` is formatted as itself, so a ``schema_name`` it carries is
         reported rather than dropped; a ``str`` becomes a quoted table, because
         the ORM layer hands the backend a bare name and there is nothing else it
         could mean.
 
-        The alias is **not** rendered: this renders the *object*, so a
+        The alias is **not** formatted: this formats the *object*, so a
         reference that also carries one is still a valid argument -- an
         ``INSERT`` target must not grow ``AS "alias"``. A ``FROM`` clause that
         does want the alias goes through :meth:`format_named_relation`.
 
         Raises:
             TypeError: *ref* is neither a Table nor a ``str``. Any other object
-                kind would have had its own name rendered as the relation's,
+                kind would have had its own name formatted as the relation's,
                 because it carries its own ``format_method`` -- so a generator
                 passed here would produce a well-formed statement naming a
                 sequence where a relation was meant.
@@ -181,12 +181,12 @@ class FirebirdNamespaceMixin(RelationSourceMixin):
         )
 
     def format_named_relation(self, expr: NamedRelationRef) -> Tuple[str, tuple]:
-        """Render a ``FROM`` reference to a named relation.
+        """Format a ``FROM`` reference to a named relation.
 
-        The name and the alias are the core's business -- the relation renders
+        The name and the alias are the core's business -- the relation formats
         itself and the alias belongs to the query. What Firebird adds is the
         refusal: there is no time-travel clause, so a reference that asks for
-        one is reported rather than rendered as the bare name, which would
+        one is reported rather than formatted as the bare name, which would
         silently read the wrong rows.
 
         Raises:

@@ -723,14 +723,14 @@ class AsyncFirebirdBackend(
                 f"{self.dialect.format_identifier(col)} = {self.dialect.get_parameter_placeholder()}"
             )
         where_sql = where_clause[0] if where_clause else "1=1"
-        # Mirror of the sync path: the target is a relation reference rendered
+        # Mirror of the sync path: the target is a relation reference formatted
         # through the dialect's schema-object layer, never a bare identifier.
         target_sql = self.dialect.format_table_reference(table_name)
         sql = (
             f"UPDATE {target_sql} "
             f"SET {', '.join(set_clauses)} WHERE {where_sql}"
         )
-        # The raw-SQL path has no *Options object, so the log context is built
+        # The raw-SQL path has no *Options object, so the log context is created
         # from the operation's own identity.
         context = derive_log_context(log_context, operation="update", object_name=table_name)
         if returning_columns:

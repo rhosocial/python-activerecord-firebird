@@ -211,7 +211,7 @@ class FirebirdDialect(
     # rather than a clause this dialect does not have.
     FirebirdUpsertSuggestionMixin,
     # The batch budget: the measured ``IN`` member-list ceiling, so a bulk
-    # delete never renders a statement Firebird 3 or 4 rejects. It names no
+    # delete never formats a statement Firebird 3 or 4 rejects. It names no
     # core method, so its position only has to stay among the backend
     # suggestions above the base.
     FirebirdBatchLimitsSuggestionMixin,
@@ -273,7 +273,7 @@ class FirebirdDialect(
     # Firebird-specific overrides (before generic mixins to take precedence).
     # The three that answer a DDL *entry point* sit above DDLColumnMixin, which
     # defines format_column_definition of its own: listed below it, that core
-    # method is reached first and Firebird's column rendering is never asked.
+    # method is reached first and Firebird's column formatting is never asked.
     # Position is the fix (expression-dialect 11.1) -- a bridge on this class
     # that forwards to the mixin would make the same answer reachable twice.
     FirebirdDMLOperationMixin,  # Must be before DMLMixin
@@ -345,7 +345,7 @@ class FirebirdDialect(
     # separate mechanisms with separate protocols; Firebird declares the
     # identity formatter by inheriting IdentityColumnMixin and answers the
     # auto-increment marker through AutoIncrementColumnMixin's False gate. Neither
-    # renders SQL the server rejects: the identity probes are measured and the
+    # formats SQL the server rejects: the identity probes are measured and the
     # marker is refused by name.
     IdentityColumnMixin,
     AutoIncrementColumnMixin,
@@ -358,7 +358,7 @@ class FirebirdDialect(
     # These still have to precede the core naming mixins for the same reason
     # FirebirdTableMixin re-binds format_drop_table_statement: C3 resolves to
     # whichever base comes first, so a backend mixin listed after the core
-    # naming mixin loses and every object renders with core's answer.
+    # naming mixin loses and every object formats with core's answer.
     # NamespaceMixin precedes the core's RelationSourceMixin for the same
     # reason -- without it the three naming switches return None rather than
     # False, and the core's validate_namespace reads None as "no
@@ -368,7 +368,7 @@ class FirebirdDialect(
     #
     # Firebird declares no materialized view, foreign table, synonym or property
     # graph, so those formatters are absent and a statement holding one is
-    # refused rather than silently rendered.
+    # refused rather than silently formatted.
     TableObjectMixin,
     ViewObjectMixin,
     IndexObjectMixin,
@@ -428,10 +428,10 @@ class FirebirdDialect(
     ``supports_schema_qualification()`` therefore answer ``False``, which is
     what the core ``validate_namespace`` reads before spelling a name: a name
     carrying a namespace slot raises ``UnsupportedFeatureError`` rather than
-    being rendered as a qualification Firebird's parser rejects. The same answer
+    being formatted as a qualification Firebird's parser rejects. The same answer
     is available directly from ``validate_schema_name()`` and
     ``validate_catalog_name()`` under the names callers reach for, so a caller
-    can ask before rendering rather than having to render to find out.
+    can ask before formatting rather than having to format to find out.
     See :mod:`..protocols.namespace` for the full argument.
     """
 
@@ -503,7 +503,7 @@ class FirebirdDialect(
 
     def supports_skip_locked(self) -> bool:
         """SKIP LOCKED was introduced in Firebird 4.0; single source of
-        truth for both this gate and FirebirdLockingMixin's rendering."""
+        truth for both this gate and FirebirdLockingMixin's formatting."""
         return self.version_at_least((4, 0, 0))
 
     def supports_lateral_join(self) -> bool:
@@ -634,11 +634,11 @@ class FirebirdDialect(
     # with the SQL-standard keywords, and both operators predate Firebird --
     # they were supported in the InterBase lineage Firebird forked from, so
     # they exist in every Firebird release this backend can target and carry
-    # no version gate. The inherited ``format_set_operation`` renders those
+    # no version gate. The inherited ``format_set_operation`` formats those
     # spellings as-is, so no formatter override is needed either.
     # INTERSECT / EXCEPT do not exist in Firebird: the request is still open
     # as tracker CORE808 (checked 2026-10-20), so both stay refused by name
-    # (the core renders them only after the probe says yes). The testsuite
+    # (the core formats them only after the probe says yes). The testsuite
     # gates its intersect/except cases behind these probes, so answering
     # False also skips those cases instead of failing them.
     def supports_union(self) -> bool:
@@ -653,7 +653,7 @@ class FirebirdDialect(
 
     def supports_intersect(self) -> bool:
         """Firebird has no ``INTERSECT`` operator -- tracker CORE808 was still
-        open on 2026-10-20 -- so rendering one would only produce SQL the
+        open on 2026-10-20 -- so formatting one would only produce SQL the
         server rejects; the core refuses it by name instead."""
         return False
 
@@ -784,7 +784,7 @@ class FirebirdDialect(
     def supports_functional_index(self) -> bool:
         # Expression (computed) indexes need Firebird's ``COMPUTED BY`` syntax,
         # which is not implemented yet; declaring support would let the generic
-        # renderer emit invalid SQL.
+        # formatter emit invalid SQL.
         return False
 
 
@@ -811,14 +811,14 @@ class FirebirdDialect(
         # where OR REPLACE only replaces the definition. Substituting one for
         # the other behind a support switch would make the switch lie about
         # what runs, so it is declared False and
-        # ``supports_create_or_replace_view()`` (which the generic renderer
+        # ``supports_create_or_replace_view()`` (which the generic formatter
         # actually gates on) refuses ``replace=True``.
         return False
 
     def supports_view_check_option(self) -> bool:
         # Firebird views are updatable unconditionally and the grammar has no
         # ``WITH [LOCAL|CASCADED] CHECK OPTION`` clause, so there is nothing
-        # to render. Declaring support produced a clause the parser rejects.
+        # to format. Declaring support produced a clause the parser rejects.
         return False
 
     def supports_cascade_view(self) -> bool:
@@ -886,7 +886,7 @@ class FirebirdDialect(
 
         Delegates to :meth:`supports_identity_column`: the standard
         ``GENERATED ... AS IDENTITY`` clause exists from Firebird 3.0, while
-        older versions have ``GEN_ID`` but not the clause this dialect renders.
+        older versions have ``GEN_ID`` but not the clause this dialect formats.
         """
         return self.supports_identity_column()
 

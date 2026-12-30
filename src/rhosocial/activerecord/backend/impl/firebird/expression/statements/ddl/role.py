@@ -42,7 +42,7 @@ def _normalize_role_clause(clause: FirebirdRoleAlterClause) -> FirebirdRoleAlter
 
     The artifact carries the plain word (a string enum *is* a JSON string), so
     the constructor accepts the word back and normalizes it.  Anything else is
-    refused here, by name, rather than at render time.
+    refused here, by name, rather than at format time.
     """
     if isinstance(clause, FirebirdRoleAlterClause):
         return clause

@@ -3,7 +3,7 @@
 
 Firebird 3.0 renamed ``GENERATOR`` to ``SEQUENCE`` and kept the old word as a
 synonym, so both spellings are accepted and both name the same object kind.
-``GEN_ID(...)`` and ``NEXT VALUE FOR`` name that same kind, and are rendered
+``GEN_ID(...)`` and ``NEXT VALUE FOR`` name that same kind, and are formatted
 through the schema-object layer with the DDL forms -- a generator name is an
 object identity, not a string to be quoted.
 """
@@ -34,7 +34,7 @@ class FirebirdSequenceMixin:
         The capability for the ``introspect generators`` family. Declared here
         because a caller asking "can I read a generator's value" should not
         have to try the question to find out -- the switch is the answer, and
-        it belongs beside the statements that render the family.
+        it belongs beside the statements that format the family.
         """
         return True
 
@@ -42,7 +42,7 @@ class FirebirdSequenceMixin:
         self,
         expr: "CreateSequenceStatement",
     ) -> Tuple[str, tuple]:
-        """Render ``CREATE SEQUENCE`` / ``CREATE GENERATOR`` for Firebird.
+        """Format ``CREATE SEQUENCE`` / ``CREATE GENERATOR`` for Firebird.
 
         This is the dispatched formatter: ``CreateSequenceStatement.format_method``
         returns ``"format_create_sequence_statement"``, and ``FirebirdSequenceMixin``
@@ -95,7 +95,7 @@ class FirebirdSequenceMixin:
 
         Raises:
             TypeError: ``CreateSequenceStatement.sequence`` is not a Sequence. A
-                table would render as a well-formed CREATE SEQUENCE over that
+                table would format as a well-formed CREATE SEQUENCE over that
                 table's name, because the object carries its own format function and
                 the dialect would reach ``format_table_object`` and get valid SQL
                 naming the wrong kind of thing.
@@ -173,7 +173,7 @@ class FirebirdSequenceMixin:
         use_generator = (
             isinstance(expr, FirebirdCreateSequenceStatement) and expr.use_generator
         )
-        # The Sequence object renders itself, so the DDL form and the reference
+        # The Sequence object formats itself, so the DDL form and the reference
         # forms below agree on how the name is quoted.
         sequence_sql = expr.sequence.to_sql()[0]
         keyword = "CREATE GENERATOR" if use_generator else "CREATE SEQUENCE"
@@ -212,7 +212,7 @@ class FirebirdSequenceMixin:
         self,
         expr: "FirebirdSetGeneratorStatement",
     ) -> Tuple[str, tuple]:
-        """Render the legacy `SET GENERATOR name TO value` statement.
+        """Format the legacy `SET GENERATOR name TO value` statement.
 
         Args:
             expr: The statement carrying the generator/sequence name and value.

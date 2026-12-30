@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/firebird/suggestion/_common.py
-"""Shared base and value builders for Firebird's partition suggestion mixins.
+"""Shared base and value helpers for Firebird's partition suggestion mixins.
 
 Firebird has no native table partitioning and no partition-maintenance
 mechanism; every ``supports_*_partitioning`` / maintenance probe is False (see
@@ -53,7 +53,7 @@ def _valued(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.VALUED,
@@ -68,7 +68,7 @@ def _no_action(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build a satisfied answer for which no statement is necessary."""
+    """Create a satisfied answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
@@ -83,7 +83,7 @@ def _refused(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build an absent refusal whose alternatives are partition operations."""
+    """Create an absent refusal whose alternatives are partition operations."""
     if alternatives is None:
         alternatives = (request.operation,)
     report_reasons = {

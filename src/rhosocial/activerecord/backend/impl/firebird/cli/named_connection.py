@@ -31,7 +31,7 @@ def handle(args):
 
     # The shared named-connection parser declares neither output flag (all of
     # its output is plain text), so both are read from the namespace's own
-    # storage with the fallbacks the hand-built test namespaces rely on.
+    # storage with the fallbacks the hand-created test namespaces rely on.
     values = vars(args)
     output_fmt = values.get("output", "table")
     ascii_borders = values.get("rich_ascii", False)

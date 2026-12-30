@@ -103,7 +103,7 @@ class FirebirdTimeStampTzType(TimestampTzType):
     This is also where Firebird's zoned timestamp is *reached from*: the generic
     :class:`TimestampTzType` has no ``format_data_type_`` on this dialect, because
     ``TIMESTAMP`` is Firebird's **unzoned** type (§3.4: *"TIME and TIMESTAMP are
-    synonymous to their respective WITHOUT TIME ZONE data types"*) and rendering
+    synonymous to their respective WITHOUT TIME ZONE data types"*) and formatting
     the generic concept with it would declare a column that silently drops the
     zone. The dialect names the unzoned concept as ``timestamptz``'s substitute in
     ``suggest_substitute_types`` and reaches this class by its Firebird name instead.
@@ -122,7 +122,7 @@ class FirebirdTimeTzType(TimeTzType):
     values in different zones compare and index correctly.
 
     As with :class:`FirebirdTimeStampTzType`, this is how Firebird's zoned time is
-    reached: the generic :class:`TimeTzType` is substituted, not rendered, because
+    reached: the generic :class:`TimeTzType` is substituted, not formatted, because
     ``TIME`` is Firebird's unzoned type.
     """
 
@@ -136,7 +136,7 @@ class FirebirdTimeWithoutTimeZoneType(TimeType):
     alongside its zoned ``TIME WITH TIME ZONE`` because ``TIME`` on its own was
     already taken (§3.4.2: *"For a bare TIME, WITHOUT TIME ZONE is assumed"*). The
     storage is the generic concept's — a time of day with no offset — so this
-    derives from it rather than sitting beside it. The clause is rendered rather
+    derives from it rather than sitting beside it. The clause is formatted rather
     than the bare word because saying it is the entire point of having a class
     for it.
     """
@@ -206,7 +206,7 @@ class FirebirdInt128Type(DataType):
 
     Deliberately **not** derived from :class:`BigIntType`. ``BIGINT`` is 64-bit;
     ``INT128`` holds -2**127 .. 2**127-1, a range that differs by two orders of
-    magnitude, and an index built for ``BIGINT`` is not an index built for this.
+    magnitude, and an index created for ``BIGINT`` is not an index created for this.
     Core's integer family stops at 64 bits because no other supported backend
     goes wider — a class per width is the family's axis, and the family simply
     has no 128-bit member to sit under.
@@ -240,7 +240,7 @@ _BINARY_BLOB_WORDS = (
 #: precision argument anywhere (language reference §3.4.2, §3.4.3 and §3.12,
 #: "TIMESTAMP [{WITHOUT | WITH} TIME ZONE]" / "TIME [{WITHOUT | WITH} TIME
 #: ZONE]"). The optional precision group is matched so that a declaration naming
-#: one can be *refused by name* instead of parsed into a class whose renderer
+#: one can be *refused by name* instead of parsed into a class whose formatter
 #: raises — the same decision FirebirdTypeSupportMixin._check_firebird_temporal_
 #: precision reaches from the other direction, and the same reason
 #: FirebirdSQL/firebird#4779 (CORE-4459) is not treated as a capability.
@@ -252,7 +252,7 @@ _ZONED_HEADS = (
 #: A precision on a bare ``TIME``/``TIMESTAMP``/``DATE``, matched for the same
 #: reason: the bare words would otherwise simply not match, leaving
 #: ``TIMESTAMP(4)`` to fall through to the qualified-identifier branch as
-#: ``CustomType(raw="TIMESTAMP(4)")`` — an opaque name that renders itself
+#: ``CustomType(raw="TIMESTAMP(4)")`` — an opaque name that formats itself
 #: straight back into the invalid DDL.
 _TEMPORAL_HEADS = ("DATE", "TIMESTAMP", "TIME")
 

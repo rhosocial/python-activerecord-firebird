@@ -9,7 +9,7 @@ assuming it.
 
 The table-lifecycle section prints, for one CREATE and one DROP:
 
-* every step's role, target and rendered SQL, in execution order;
+* every step's role, target and formatted SQL, in execution order;
 * the failure policy -- ``ATOMIC`` when DDL joins the transaction -- and the
   advisories (none for a transactional chain);
 * the generated-key answer and its prelude step, when the key plan names a
@@ -67,7 +67,7 @@ from rhosocial.activerecord.backend.suggestion import (
 
 from rhosocial.activerecord.backend.impl.firebird.dialect import FirebirdDialect
 
-#: The table every offline plan is built for.
+#: The table every offline plan is created for.
 TABLE = "events"
 
 #: The live scratch objects; --apply creates and always removes them.
@@ -95,7 +95,7 @@ def _table(dialect) -> Table:
 
 
 def _sql(statement) -> str:
-    """Render one expression and show its parameters only when it has any."""
+    """Format one expression and show its parameters only when it has any."""
     text, params = statement.to_sql()
     return text if not params else f"{text}  -- params={tuple(params)}"
 

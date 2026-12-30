@@ -17,7 +17,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression import bases
 
-#: Why the constructor is refused rather than rendered: Firebird's grammar has
+#: Why the constructor is refused rather than formatted: Firebird's grammar has
 #: no such expression, and the column spelling it does have takes its bounds as
 #: part of the *type*, which this node cannot supply.
 _SUGGESTION_ARRAY = (
@@ -33,7 +33,7 @@ class FirebirdArrayMixin:
     __capability_gate__ = False
 
     def supports_array_access(self) -> bool:
-        """Firebird's grammar has no subscript-access node this renderer writes."""
+        """Firebird's grammar has no subscript-access node this formatter writes."""
         return False
 
     def supports_array_constructor(self) -> bool:
@@ -59,14 +59,14 @@ class FirebirdArrayMixin:
         element — and the value is stored as a BLOB sub-type, which is a
         storage detail and does not make the column a BLOB.
 
-        Being unable to *render* such a column from :class:`ArrayType` is a
+        Being unable to *format* such a column from :class:`ArrayType` is a
         separate, honest gap: Firebird's grammar requires the bounds as part of
         the type and ``ArrayType`` carries only a dimension count. See
         ``FirebirdTypeSupportMixin.suggest_substitute_types``.
 
         Note what this does **not** say: ``supports_array_constructor()`` and
         ``supports_array_access()`` stay ``False`` because this backend's
-        ``ArrayOperation`` renderer emits the cross-vendor ``ARRAY[...]``
+        ``ArrayOperation`` formatter emits the cross-vendor ``ARRAY[...]``
         spelling that Firebird's grammar does not have, and
         :meth:`format_array_expression` below refuses it rather than emitting
         SQL the server rejects.
@@ -76,7 +76,7 @@ class FirebirdArrayMixin:
     def format_array_expression(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         """Refuse the ``ARRAY[...]`` constructor Firebird's grammar lacks.
 
-        The core renderer writes the cross-vendor constructor, which the
+        The core formatter writes the cross-vendor constructor, which the
         server would answer with a parse error; refusing it by name tells the
         caller what to declare instead.
         """

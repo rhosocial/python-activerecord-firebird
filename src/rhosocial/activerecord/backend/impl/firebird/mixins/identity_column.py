@@ -3,9 +3,9 @@
 
 Firebird's server-generated column is the SQL-standard identity clause,
 ``GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY``, available from Firebird 3.0.
-The formatter is core's -- Firebird executes the standard render unchanged, so
+The formatter is core's -- Firebird executes the standard format unchanged, so
 this mixin declares only what the server accepts, probe by probe, and never
-overrides the rendering itself.
+overrides the formatting itself.
 
 Measured on Firebird 5.0.4 and 6.0.0 through the driver this suite uses:
 ``START WITH`` and ``INCREMENT BY`` execute; ``MINVALUE``, ``MAXVALUE``,
@@ -17,7 +17,7 @@ naming the option instead of dropping it.
 ``supports_auto_increment_column()`` answers for the *other* mechanism: the
 parameterless ``AUTO_INCREMENT`` marker. Firebird has no such keyword; its
 server-generated column is the identity clause, so the marker is refused rather
-than rendered.
+than formatted.
 """
 
 from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
@@ -126,6 +126,6 @@ class FirebirdIdentityColumnMixin:
 
         Its server-generated column is the identity clause above, a different
         mechanism with its own parameter space; the marker is refused by name
-        rather than rendered.
+        rather than formatted.
         """
         return False

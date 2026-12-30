@@ -133,7 +133,7 @@ class FirebirdIntrospector(FirebirdAsyncIntrospectorMixin, AbstractIntrospector)
         if cached is not None:
             return cached
         # The table itself is read under its folded name: the statement's FROM
-        # renders ``Table``, which folds on its own, and the two agree.
+        # formats ``Table``, which folds on its own, and the two agree.
         target = self._catalogue_name(table_name)
         columns = self.list_columns(target, schema)
         sql, params = self.profile_statement(

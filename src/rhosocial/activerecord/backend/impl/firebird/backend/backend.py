@@ -312,7 +312,7 @@ class FirebirdBackend(
     def _handle_auto_commit(self) -> None:
         """Commit the connection's active transaction.
 
-        The result is built just before this call, so a failed commit must not
+        The result is created just before this call, so a failed commit must not
         leave the caller with a "successful" result: the failure surfaces as
         :class:`TransactionError` carrying the driver exception.
 
@@ -571,13 +571,13 @@ class FirebirdBackend(
         for col in values:
             set_clauses.append(f"{self.dialect.format_identifier(col)} = {self.dialect.get_parameter_placeholder()}")
         where_sql = where_clause[0] if where_clause else "1=1"
-        # The target is a relation reference rendered through the dialect's
+        # The target is a relation reference formatted through the dialect's
         # schema-object layer, so a caller that hands over a qualified
         # reference is told Firebird cannot express it instead of having the
         # qualification dropped here.
         target_sql = self.dialect.format_table_reference(table_name)
         sql = f"UPDATE {target_sql} SET {', '.join(set_clauses)} WHERE {where_sql}"
-        # This raw-SQL path has no *Options object, so the log context is built
+        # This raw-SQL path has no *Options object, so the log context is created
         # from the operation's own identity rather than execution_log_context().
         context = derive_log_context(log_context, operation="update", object_name=table_name)
         if returning_columns:

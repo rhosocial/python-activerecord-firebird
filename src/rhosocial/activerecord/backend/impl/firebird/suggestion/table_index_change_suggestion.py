@@ -137,7 +137,7 @@ class FirebirdTableIndexChangeSuggestionMixin:
                 )
             columns = params.get("columns") or ()
             # Firebird has no COMPUTED BY / functional index node, so a column
-            # expression could not be rendered (supports_functional_index False).
+            # expression could not be formatted (supports_functional_index False).
             if not columns or not all(isinstance(column, str) for column in columns):
                 return refused(
                     TableIndexChangeSuggestion,

@@ -9,7 +9,7 @@ WITH TIME ZONE``, ``DECFLOAT(16|34)`` and ``INT128`` with a version gate of
 Zoned *core* concepts
 ---------------------
 ``timetz`` and ``timestamptz`` are the one pair of core concepts this dialect
-does **not** render, and the reason is that it cannot: Firebird's ``TIME`` and
+does **not** format, and the reason is that it cannot: Firebird's ``TIME`` and
 ``TIMESTAMP`` are its **unzoned** types (§3.4 — *"TIME and TIMESTAMP are
 synonymous to their respective WITHOUT TIME ZONE data types"*), so the only words
 a formatter could write for a zoned concept would declare a column that discards
@@ -26,7 +26,7 @@ argument, so every formatter that can be handed one declares, through
 :meth:`~...dialect.mixins.data_type.DataTypeMixin.check_spelling`, which of
 those words Firebird's own grammar uses. The rule this dialect follows:
 
-* a word **Firebird writes** is accepted and rendered as Firebird's canonical
+* a word **Firebird writes** is accepted and formatted as Firebird's canonical
   word for the concept — ``INT``, ``CHARACTER``, ``CHARACTER VARYING`` and
   ``NUMERIC``/``DEC`` are all in Firebird's own grammar, so a caller who wrote
   one of them gets the column they asked for, spelled the way Firebird spells
@@ -34,10 +34,10 @@ those words Firebird's own grammar uses. The rule this dialect follows:
 * a word **Firebird does not have** is refused, with the message naming it and
   listing what is accepted. ``INT2``/``INT8``/``BYTEA``/``CLOB``/``BOOL`` are
   other engines' or standard SQL's words for concepts Firebird already spells
-  differently; quietly rendering one of them as its Firebird equivalent would
+  differently; quietly formatting one of them as its Firebird equivalent would
   turn a caller's explicit request into a different declaration without saying
   so;
-* the concept's **default spelling always renders**. A backend may normalise it
+* the concept's **default spelling always formats**. A backend may normalise it
   to its own word but never refuse it — otherwise the type would be
   unconstructible here and the refusal would say nothing about how to proceed.
 
@@ -46,7 +46,7 @@ Identity fields
 A field in a type's :attr:`PARAMETERS` is part of that type's *identity*: it
 goes into ``__eq__`` and ``__hash__``, so two declarations differing only in it
 are two different columns. Every such field is either **honoured** — flipping it
-changes the rendered SQL — or **refused** — flipping it raises, naming the
+changes the formatted SQL — or **refused** — flipping it raises, naming the
 field and why. Silently dropping one is the failure this dialect refuses to
 commit, because it creates a column that does not match the declaration and
 reports success.
@@ -109,7 +109,7 @@ Three Firebird facts settle the fields that could not be honoured:
     not a documented capability. What *is* honoured is a precision the column can
     keep: :attr:`FirebirdTypeSupportMixin.FIREBIRD_FRACTION_DIGITS` digits is what
     the server stores, so ``precision=3`` — the framework's millisecond default —
-    renders ``TIMESTAMP`` and is true.
+    formats ``TIMESTAMP`` and is true.
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ from rhosocial.activerecord.backend.expression.types import (
     SmallIntType,
     TextType,
     # ``TimeTzType`` / ``TimestampTzType`` are deliberately **not** imported:
-    # this dialect renders neither, and the substitutes it names for them are the
+    # this dialect formats neither, and the substitutes it names for them are the
     # unzoned ``TimeType`` / ``TimestampType`` just above. See the "timetz /
     # timestamptz: deliberately absent" comment above ``format_data_type_timestamp``.
     TimeType,
@@ -162,7 +162,7 @@ from ..expression.types import (
 
 
 class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMixin):
-    """Firebird's data-type rendering.
+    """Firebird's data-type formatting.
 
     A ``TIME`` / ``TIMESTAMP`` declaration accepts a fractional-seconds
     precision at or below :attr:`FIREBIRD_FRACTION_DIGITS` — the four digits the
@@ -175,7 +175,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
 
     #: Fractional-second digits a Firebird ``TIME``/``TIMESTAMP`` column stores
     #: (language reference §3.4, *Fractions of Seconds*). A declared precision
-    #: at or below this is honoured by the column and renders to the bare word;
+    #: at or below this is honoured by the column and formats to the bare word;
     #: above it, the declaration is refused.
     FIREBIRD_FRACTION_DIGITS = 4
 
@@ -267,7 +267,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         non-boolean arrives here rather than being rejected at construction.  The
         refusal below is a *truth* test and cannot see that case: ``unsigned=0``,
         ``unsigned=""`` and ``unsigned=None`` are all falsy, so they would walk
-        straight past it and render a signed ``INTEGER`` — or a signed
+        straight past it and format a signed ``INTEGER`` — or a signed
         ``DECIMAL(10, 2)`` — and report success, which is exactly the silent loss
         this gate exists to prevent.  A truthy non-boolean (``"yes"``, ``1``)
         would reach the refusal instead, but it would be named as a *feature*
@@ -360,7 +360,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     #: form the refusal message names. Every one of them is a Firebird word for a
     #: column whose declaration grammar carries no precision production.
     #: One check for the whole family, called from every date-time formatter that
-    #: renders one of them — a per-formatter check is a per-formatter bug waiting
+    #: formats one of them — a per-formatter check is a per-formatter bug waiting
     #: to happen.
     def _check_firebird_temporal_precision(self, data_type, declaration: str) -> None:
         """Refuse ``precision=`` above four digits; accept it at or below.
@@ -382,8 +382,8 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
 
         Compare the two types that *do* take an argument in the same production:
         ``FLOAT [(bin_prec)]`` and ``DECFLOAT [(dec_prec)]``. The absence is the
-        documentation's, not an omission in this rendering — which is also
-        why refining ``TIMESTAMP(6)`` means rendering the **same** ``TIMESTAMP``
+        documentation's, not an omission in this formatting — which is also
+        why refining ``TIMESTAMP(6)`` means formatting the **same** ``TIMESTAMP``
         word rather than a different one.
 
         **What the number would mean if it were there.**  §3.4, *Fractions of
@@ -393,7 +393,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         Firebird's own manual names as "extreme precision" — is refused, while
         one it can honour is **accepted**: ``precision=3`` (milliseconds, the
         framework's shared default) and ``precision=4`` describe exactly what
-        this column stores.  The rendering is ``TIMESTAMP`` either way, because
+        this column stores.  The formatting is ``TIMESTAMP`` either way, because
         the precision is satisfied by the column's own storage rather than by a
         suffix the grammar does not have.
 
@@ -407,7 +407,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         **The request for the grammar remains open.**  FirebirdSQL/firebird#4779
         (CORE-4459), *"Add precision specification to TIME and TIMESTAMP in
         datatype and cast"*, is open: ``state: "open"``, no closing date. Until
-        it merges, a precision Firebird honours still renders to the bare word,
+        it merges, a precision Firebird honours still formats to the bare word,
         and this method is the single place that has to change.
         """
         if data_type.precision is None:
@@ -429,18 +429,18 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
             f"Requested upstream as FirebirdSQL/firebird#4779 (CORE-4459).",
         )
 
-    # --- Core types (pure names) rendered to real Firebird SQL ---
+    # --- Core types (pure names) formatted to real Firebird SQL ---
     #
     # ``INT`` is not a type of its own: it is the second spelling of
     # ``IntegerType``'s concept, so there is no ``format_data_type_int`` and no
-    # ``supports_data_type_int``. One class, one dispatch key, one rendering.
+    # ``supports_data_type_int``. One class, one dispatch key, one formatting.
 
     def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """``INTEGER`` and ``INT`` are both words Firebird's grammar uses for
         this 32-bit integer, and Firebird's own word is ``INTEGER``, so both
-        render ``INTEGER``.
+        format ``INTEGER``.
 
-        ``unsigned`` is refused rather than rendered, and refused **before** the
+        ``unsigned`` is refused rather than formatted, and refused **before** the
         spelling check — see :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr)
@@ -455,7 +455,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         silently answered with a ``BIGINT`` — the two words are the same storage,
         but only one of them is a word Firebird writes.
 
-        ``unsigned`` is refused rather than rendered, and refused **before** the
+        ``unsigned`` is refused rather than formatted, and refused **before** the
         spelling check — see :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr)
@@ -467,7 +467,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
 
         ``INT2`` is the MySQL/PostgreSQL spelling and is not Firebird's; see
         :meth:`format_data_type_bigint`. ``unsigned`` is refused rather than
-        rendered, before the spelling check — see
+        formatted, before the spelling check — see
         :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr)
@@ -481,7 +481,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         would leave ``TinyIntType`` unusable here without telling them anything
         the widened column does not already say.
 
-        ``unsigned`` is refused rather than rendered, before the spelling check —
+        ``unsigned`` is refused rather than formatted, before the spelling check —
         see :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr)
@@ -514,11 +514,11 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
           *bits*.
 
         Both now live in :meth:`_validate_firebird_float`, the one place the
-        version boundary and the range are decided. ``precision=None`` renders
+        version boundary and the range are decided. ``precision=None`` formats
         bare ``FLOAT``, which every Firebird version this backend targets reads
         as ``bin_prec`` 24.
 
-        ``unsigned`` is refused rather than rendered, before that call — see
+        ``unsigned`` is refused rather than formatted, before that call — see
         :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr, "approximate numeric (FLOAT)")
@@ -528,7 +528,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         return f"FLOAT({expr.precision})", ()
 
     def format_data_type_real(self, expr: RealType) -> Tuple[str, tuple]:
-        """``REAL`` renders ``FLOAT`` — Firebird's *own* synonym, so nothing is
+        """``REAL`` formats ``FLOAT`` — Firebird's *own* synonym, so nothing is
         widened and nothing is lost.
 
         The language reference says so outright (§3.2.1.2, *REAL*): *"The data
@@ -541,11 +541,11 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         single precision, 4 bytes — the same row
         :meth:`format_data_type_float` reads the argument off.
 
-        An earlier version of this docstring justified the rendering by claiming
+        An earlier version of this docstring justified the formatting by claiming
         the opposite, that "Firebird's unqualified ``FLOAT`` is *double*
         precision". That is inverted, and it mattered: read as written it said a
         bare ``FLOAT`` silently widened a 4-byte single-precision ``REAL`` to an
-        8-byte double, which would have made this renderer a lossy substitution
+        8-byte double, which would have made this formatter a lossy substitution
         rather than the exact one it is. Firebird spells the 64-bit type
         ``DOUBLE PRECISION``, and only ``FLOAT(25)``-``FLOAT(53)`` reaches it.
 
@@ -555,7 +555,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         Firebird's ``REAL`` is its own synonym for the bare ``FLOAT`` and
         ``PARAMETERS`` is ``("unsigned",)``.
 
-        ``unsigned`` is refused rather than rendered — see
+        ``unsigned`` is refused rather than formatted — see
         :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr, "approximate numeric (REAL)")
@@ -563,10 +563,10 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
 
     def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
         """``double`` and ``double precision`` are one Firebird type written two
-        ways, and Firebird writes the long one, so both render
+        ways, and Firebird writes the long one, so both format
         ``DOUBLE PRECISION``.
 
-        ``unsigned`` is refused rather than rendered, before the spelling check —
+        ``unsigned`` is refused rather than formatted, before the spelling check —
         see :meth:`_check_firebird_signed`.
         """
         self._check_firebird_signed(expr, "approximate numeric (DOUBLE PRECISION)")
@@ -576,10 +576,10 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
         """Firebird's grammar spells this concept ``NUMERIC``, ``DECIMAL`` and
         ``DEC``, and all three name the same exact fixed-point storage, so all
-        three are accepted and the declared one is rendered as Firebird's
+        three are accepted and the declared one is formatted as Firebird's
         canonical ``DECIMAL``.
 
-        ``unsigned`` is refused rather than rendered, before the spelling check
+        ``unsigned`` is refused rather than formatted, before the spelling check
         and before both ``ValueError`` s in :meth:`_validate_numeric` — see
         :meth:`_check_firebird_signed`. Those two are untouched and still fire
         for a signed declaration.
@@ -608,7 +608,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         """``VARCHAR``, and ``CHARACTER VARYING`` — SQL's long form of the same
         variable-length character string, which Firebird's own parser accepts and
         which is therefore a legitimate thing to find in a type string read back
-        from a schema. Both render Firebird's word, ``VARCHAR(n)``.
+        from a schema. Both format Firebird's word, ``VARCHAR(n)``.
 
         Declaring no width is this dialect's ``VARCHAR(255)``, and 255 is **a
         choice of this backend, not a Firebird default** — Firebird has none, and
@@ -630,7 +630,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
 
     def format_data_type_char(self, expr: CharType) -> Tuple[str, tuple]:
         """``CHAR`` and ``CHARACTER`` are the same fixed-length character
-        string in Firebird's grammar; both render ``CHAR(n)``, Firebird's own
+        string in Firebird's grammar; both format ``CHAR(n)``, Firebird's own
         word for it.
 
         Declaring no length is ``CHAR(1)``, and here that is also Firebird's own
@@ -639,8 +639,8 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         references — so the server stores it and reports it back in
         ``RDB$CHARACTER_LENGTH``, and :attr:`_FB_CHAR_DEFAULT_LENGTH` records it.
         A type bound to this dialect has already resolved to that 1 in its own
-        ``length``; the fallback reads the one declaration so a type built
-        without a dialect renders the same number.
+        ``length``; the fallback reads the one declaration so a type created
+        without a dialect formats the same number.
         """
         self._check_spelling(expr, CharType)
         length = expr.length
@@ -657,7 +657,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         does on MySQL (TEXT -> MEDIUMTEXT) or Oracle (VARCHAR2 -> CLOB). It does
         have one numeric attribute, ``SEGMENT SIZE``, which both formatters write
         from this value. That is the only place the field can reach the DDL; a
-        formatter that ignored it would render ``BLOB`` for two declarations the
+        formatter that ignored it would format ``BLOB`` for two declarations the
         framework considers different columns while reporting success.
 
         ``length=None`` is the ordinary unbounded declaration and returns None;
@@ -681,14 +681,14 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         return length
 
     def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
-        """``TEXT`` — rendered as ``BLOB SUB_TYPE TEXT``, which is how Firebird
+        """``TEXT`` — formatted as ``BLOB SUB_TYPE TEXT``, which is how Firebird
         spells unbounded character data.
 
         ``CLOB`` is in the concept's spelling list but Firebird has no CLOB type:
         its unbounded text is a ``BLOB`` carrying a sub-type, and that is a
         different type in Firebird's own catalog from a ``CHAR`` large object.
         Asking for that spelling is therefore an error rather than a quiet rewrite.
-        The default spelling must always render, or the concept would be
+        The default spelling must always format, or the concept would be
         unusable on this backend.
 
         A declared ``length`` is written as ``SEGMENT SIZE`` via
@@ -706,9 +706,9 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         """``DATETIME`` is not a Firebird type name; Firebird's is ``TIMESTAMP``,
         and in Dialect 3 it is exactly the date-and-time column this concept
         means. So this is a *rename*, not a widening or a narrowing, and the
-        rendered column is the one the caller asked for.
+        formatted column is the one the caller asked for.
 
-        ``precision`` is refused rather than rendered or dropped — see
+        ``precision`` is refused rather than formatted or dropped — see
         :meth:`_check_firebird_temporal_precision`. That matters more here than
         on a type Firebird spells the same way, because the substitute shares the
         unzoned ``TimestampType``'s grammar and so cannot carry the field either.
@@ -728,10 +728,10 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     def format_data_type_time(self, expr: TimeType) -> Tuple[str, tuple]:
         """``TIME`` — §3.4.2: *"For a bare TIME, WITHOUT TIME ZONE is assumed"*,
         so the short word names the unzoned column exactly, and
-        :class:`FirebirdTimeWithoutTimeZoneType` renders the long spelling of the
+        :class:`FirebirdTimeWithoutTimeZoneType` formats the long spelling of the
         same storage when a caller wants to say so.
 
-        ``precision`` is refused rather than rendered or dropped — see
+        ``precision`` is refused rather than formatted or dropped — see
         :meth:`_check_firebird_temporal_precision`.
         """
         self._check_firebird_temporal_precision(expr, "TIME")
@@ -741,13 +741,13 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     #
     # There is no ``format_data_type_timetz`` and no ``format_data_type_timestamptz``.
     # Both concepts are **substituted** in :meth:`suggest_substitute_types` instead,
-    # and the reason is that Firebird's grammar makes the two impossible to render
+    # and the reason is that Firebird's grammar makes the two impossible to format
     # from the generic concepts:
     #
     # * ``TIME`` and ``TIMESTAMP`` are Firebird's *unzoned* types — §3.4: *"TIME
     #   and TIMESTAMP are synonymous to their respective WITHOUT TIME ZONE data
-    #   types."* Writing either for a zoned concept does not render a coarser
-    #   version of what was asked for; it renders a **different column**, one that
+    #   types."* Writing either for a zoned concept does not format a coarser
+    #   version of what was asked for; it formats a **different column**, one that
     #   discards the very zone offset that made the concept distinct.
     # * The zoned columns do exist, but under their own words — ``TIME WITH TIME
     #   ZONE`` and ``TIMESTAMP WITH TIME ZONE``, Firebird 4.0+ — and this dialect
@@ -759,7 +759,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     #   identity — a lie for one of them, and would break the round trip the
     #   catalog relies on: the introspection parser answers
     #   ``FirebirdTimeStampTzType`` for ``TIMESTAMP WITH TIME ZONE``, so a
-    #   ``timestamptz`` renderer would emit words that parse back into a
+    #   ``timestamptz`` formatter would emit words that parse back into a
     #   *different* class.
     # * Neither zoned declaration takes a precision argument (§3.4, §3.12), so
     #   ``precision`` could not be honoured either — which is why the substitute is
@@ -770,7 +770,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         """``TIMESTAMP`` — §3.4.3: *"For a bare TIMESTAMP, WITHOUT TIME ZONE is
         assumed"*, so the short word names the unzoned column exactly.
 
-        ``precision`` is refused rather than rendered or dropped — see
+        ``precision`` is refused rather than formatted or dropped — see
         :meth:`_check_firebird_temporal_precision`.
         """
         self._check_firebird_temporal_precision(expr, "TIMESTAMP")
@@ -829,7 +829,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     def format_data_type_firebird_varchar(self, expr: FirebirdVarCharType) -> Tuple[str, tuple]:
         """``VARCHAR(n) CHARACTER SET UTF8``; see
         :meth:`format_data_type_firebird_char` for why the character set is part
-        of the rendered declaration, and :meth:`format_data_type_varchar` for why
+        of the formatted declaration, and :meth:`format_data_type_varchar` for why
         the unsized ``VARCHAR(255)`` here is a decision of this backend rather
         than a Firebird default — it is the same number, named once in
         :attr:`_FB_RENDERED_VARCHAR_LENGTH`."""
@@ -882,9 +882,9 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         TIME ZONE`` because ``TIME`` on its own was already taken (§3.4.2:
         *"For a bare TIME, WITHOUT TIME ZONE is assumed"*).
 
-        The long spelling is rendered rather than the short one because the whole
+        The long spelling is formatted rather than the short one because the whole
         point of this concept is to say the clause; a column declared this way and
-        a column declared ``TIME`` are the same storage, and rendering the bare
+        a column declared ``TIME`` are the same storage, and formatting the bare
         word would throw away the one thing the caller asked to be explicit about.
 
         No precision is written, and a declared one is refused — see
@@ -934,10 +934,10 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
         Single source of truth for every Firebird 4.0 gate in this mixin —
         :meth:`_check_fb4_type`, the ``supports_data_type_firebird_*`` probes
         and the zoned spellings the introspection parser recognises — so parsing
-        and rendering cannot disagree about whether the type exists.
+        and formatting cannot disagree about whether the type exists.
 
         A dialect that has not been adapted answers ``False``: the 4.0 types
-        are a capability nobody has confirmed yet, and the renderer's refusal
+        are a capability nobody has confirmed yet, and the formatter's refusal
         names the version it needs rather than surfacing a bare "not adapted"
         from a probe.
         """
@@ -1012,11 +1012,11 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
 
     # ``timetz`` and ``timestamptz`` have no ``supports_data_type_*`` here, and
     # that is the whole answer rather than an omission: neither concept is
-    # rendered, because Firebird's ``TIME`` and ``TIMESTAMP`` are the *unzoned*
+    # formatted, because Firebird's ``TIME`` and ``TIMESTAMP`` are the *unzoned*
     # types (§3.4: "TIME and TIMESTAMP are synonymous to their respective
     # WITHOUT TIME ZONE data types"). The zoned columns are Firebird's own words
     # — ``TIME WITH TIME ZONE`` / ``TIMESTAMP WITH TIME ZONE``, 4.0+ — and they
-    # are rendered by ``firebird_timetz`` and ``firebird_timestamptz`` below.
+    # are formatted by ``firebird_timetz`` and ``firebird_timestamptz`` below.
     # Naming the unzoned substitute is ``suggest_substitute_types``' job; see the
     # "timetz / timestamptz: deliberately absent" comment above
     # ``format_data_type_timestamp``.
@@ -1136,7 +1136,7 @@ class FirebirdTypeSupportMixin(FirebirdSubstituteTypeSuggestionMixin, DataTypeMi
     #: MariaDB gives for its bare ``VARCHAR``: a server that will not create the
     #: column supplies nothing to report back, and the number this dialect
     #: writes has to be one it chose. 255 is that choice and it is unchanged —
-    #: it is what both renderers have always written, it is Firebird's own
+    #: it is what both formatters have always written, it is Firebird's own
     #: future default rather than an arbitrary figure, and it is named here so
     #: the introspection parser and the two ``VARCHAR`` formatters cannot drift
     #: apart on it.

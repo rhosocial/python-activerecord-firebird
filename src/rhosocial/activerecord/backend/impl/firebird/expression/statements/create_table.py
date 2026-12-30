@@ -8,7 +8,7 @@ Firebird adds two table-creation clauses with no generic equivalent:
 * ``external_file`` -- ``EXTERNAL FILE '<path>'`` for external tables.
 
 They live on ``FirebirdCreateTableStatement`` (deriving the generic
-``CreateTableStatement``) and are rendered by the Firebird
+``CreateTableStatement``) and are formatted by the Firebird
 ``format_create_table_statement`` override, which accepts both the generic and
 the Firebird-specific instance and reads the table off ``expr.table``.
 """
@@ -41,10 +41,10 @@ class FirebirdCreateTableStatement(CreateTableStatement):
     clauses.
 
     ``table`` is the same :class:`Table` object the generic expression takes,
-    not ``Any``. The previous ``Any`` annotation said nothing while the renderer
+    not ``Any``. The previous ``Any`` annotation said nothing while the formatter
     quietly used only ``expr.table_name``, which is how a reference's
     ``schema_name`` could be dropped without anyone noticing. The Firebird
-    renderer reads ``expr.table`` and the object renders itself, so the
+    formatter reads ``expr.table`` and the object formats itself, so the
     annotation describes what is actually consumed.
     """
 

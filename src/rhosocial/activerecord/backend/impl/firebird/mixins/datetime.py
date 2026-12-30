@@ -100,7 +100,7 @@ class FirebirdDateTimeMixin:
         (about 3.16e11 seconds) still fits in 18 digits at scale 4.
 
         ``DATEDIFF`` is signed -- moment2 before moment1 is negative -- so
-        the rendered ``end`` minus ``start`` keeps the direction without a
+        the formatted ``end`` minus ``start`` keeps the direction without a
         ``CASE``. The parameters are collected in SQL order: ``start`` first,
         because it is the first placeholder, then ``end``.
         """

@@ -18,7 +18,7 @@ declaration is an ambiguous address and is refused as ``DROP CONSTRAINT
 address`` (the shared resolution rule,
 ``ConstraintMixin._resolve_drop_constraint_address``).
 
-Also renders the Firebird-only ``ALTER COLUMN`` identity / ordering
+Also formats the Firebird-only ``ALTER COLUMN`` identity / ordering
 clauses that the core ``DDLColumnMixin`` does not know about:
 ``SET GENERATED``, ``RESTART [WITH]``, ``SET INCREMENT``, ``DROP
 IDENTITY`` (Firebird 3.0+) and ``POSITION`` (Firebird 3.0+), plus the
@@ -50,7 +50,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class FirebirdAlterTableModifierMixin:
-    """Guards ALTER TABLE modifiers and renders identity ALTER COLUMN clauses."""
+    """Guards ALTER TABLE modifiers and formats identity ALTER COLUMN clauses."""
 
     #: This module aggregates ALTER TABLE action kinds; it answers no single question.
     __capability_kind__ = "container"
@@ -113,7 +113,7 @@ class FirebirdAlterTableModifierMixin:
         """Format ALTER TABLE ADD COLUMN for Firebird.
 
         Firebird <= 5.0.4 does not support ``ADD COLUMN IF NOT EXISTS``.
-        Guard the modifier and render the plain form without the ``COLUMN``
+        Guard the modifier and format the plain form without the ``COLUMN``
         keyword, which Firebird's grammar does not accept.
         """
         # ``if_not_exists`` is AddColumnAction's declared field; the guard
@@ -134,7 +134,7 @@ class FirebirdAlterTableModifierMixin:
         """Format ALTER TABLE DROP COLUMN for Firebird.
 
         Firebird <= 5.0.4 does not support ``DROP COLUMN IF EXISTS``.
-        Guard the modifier and render the plain form without the ``COLUMN``
+        Guard the modifier and format the plain form without the ``COLUMN``
         keyword.
         """
         # ``if_exists`` is DropColumnAction's declared field; the guard
@@ -180,7 +180,7 @@ class FirebirdAlterTableModifierMixin:
             # ``supports_drop_constraint_by_kind() -> False``: the resolver
             # already refused the kind address above. It is here so a subclass
             # that advertises kinds without supplying a kind spelling cannot
-            # silently render nothing.
+            # silently format nothing.
             raise NotImplementedError(
                 f"{self.name} has no kind spelling for DROP CONSTRAINT; a "
                 f"declaration-only drop has no name to render."
@@ -254,7 +254,7 @@ class FirebirdAlterTableModifierMixin:
         self._check_identity_version("RESTART")
         col = self.format_identifier(expr.column_name)
         # ``restart_with`` is FirebirdRestartIdentityAction's declared field; the
-        # renderer reads it under its own name rather than probing for it.
+        # formatter reads it under its own name rather than probing for it.
         if expr.restart_with is not None:
             return f"ALTER COLUMN {col} RESTART WITH {expr.restart_with}", ()
         return f"ALTER COLUMN {col} RESTART", ()
@@ -291,7 +291,7 @@ class FirebirdAlterTableModifierMixin:
         Reorders a column within the table; Firebird 3.0+ (the 3.0 Language
         Reference already lists ``POSITION newpos``).
 
-        The version is read strictly: this is a renderer, and a renderer that
+        The version is read strictly: this is a formatter, and a formatter that
         gates SQL on a version must know which version it is gating against.
         An unadapted dialect raises ``DialectNotAdaptedException`` rather than
         silently assuming a floor, while a server known to predate 3.0 is

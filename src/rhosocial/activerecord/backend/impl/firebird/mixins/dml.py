@@ -30,11 +30,11 @@ class FirebirdDMLOperationMixin:
     __capability_kind__ = "container"
 
     def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
-        """Render INSERT INTO <target> <columns> <source> [RETURNING ...].
+        """Format INSERT INTO <target> <columns> <source> [RETURNING ...].
 
         Raises:
             TypeError: ``InsertStatement.into`` is not a Table. Another object
-                kind would have had its own name rendered as the INTO target.
+                kind would have had its own name formatted as the INTO target.
             UnsupportedFeatureError: An ON CONFLICT clause was requested, which
                 Firebird has no syntax for and which would otherwise be dropped.
         """
@@ -67,9 +67,9 @@ class FirebirdDMLOperationMixin:
         if isinstance(expr.source, DefaultValuesSource):
             source_sql = "DEFAULT VALUES"
         elif isinstance(expr.source, ValuesSource):
-            # The values source is the base's to render: it owns the one
+            # The values source is the base's to format: it owns the one
             # judgment that matters here -- a cell is either an expression
-            # (rendered through its own ``to_sql()``) or a bare host value
+            # (formatted through its own ``to_sql()``) or a bare host value
             # (bound behind a placeholder) -- and re-implementing the loop
             # here is how a bare value used to crash on ``to_sql``.
             source_sql, source_params = self.format_insert_values_source(expr.source)
@@ -89,11 +89,11 @@ class FirebirdDMLOperationMixin:
         return sql, tuple(all_params)
 
     def format_update_statement(self, expr: "UpdateStatement") -> Tuple[str, tuple]:
-        """Render UPDATE <target> SET ... [WHERE ...] [RETURNING ...].
+        """Format UPDATE <target> SET ... [WHERE ...] [RETURNING ...].
 
         Raises:
             TypeError: ``UpdateStatement.table`` is not a Table. Another object
-                kind would have had its own name rendered as the UPDATE target.
+                kind would have had its own name formatted as the UPDATE target.
         """
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -134,13 +134,13 @@ class FirebirdDMLOperationMixin:
         return sql, tuple(all_params)
 
     def format_delete_statement(self, expr: "DeleteStatement") -> Tuple[str, tuple]:
-        """Render DELETE FROM <target> [WHERE ...] [RETURNING ...].
+        """Format DELETE FROM <target> [WHERE ...] [RETURNING ...].
 
         Raises:
             TypeError: An entry of ``DeleteStatement.tables`` is not a Table.
-                Another object kind would have had its own name rendered after
+                Another object kind would have had its own name formatted after
                 DELETE FROM. Every entry is checked, not just the one this
-                renderer reads, so a bad entry cannot hide behind a good one at
+                formatter reads, so a bad entry cannot hide behind a good one at
                 position 0.
         """
         for position, entry in enumerate(expr.tables):
@@ -205,7 +205,7 @@ class FirebirdDMLOperationMixin:
 
         Raises:
             TypeError: ``MergeStatement.target_table`` is not a Table. Another
-                object kind would have had its own name rendered as the merge
+                object kind would have had its own name formatted as the merge
                 target.
             UnsupportedFeatureError: The statement is unavailable (before 5.0),
                 a DO NOTHING or BY SOURCE action is unavailable, or an action is

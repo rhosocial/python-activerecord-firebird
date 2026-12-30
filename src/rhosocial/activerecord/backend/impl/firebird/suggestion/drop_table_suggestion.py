@@ -42,7 +42,7 @@ __all__ = ["FirebirdDropTableSuggestionMixin"]
 
 
 class FirebirdDropTableSuggestionMixin:
-    """Render the supplied table reference as a DROP TABLE plan."""
+    """Format the supplied table reference as a DROP TABLE plan."""
 
     def suggest_drop_table(
         self, request: Union[DropTableRequest, PartitionTableDropRequest]

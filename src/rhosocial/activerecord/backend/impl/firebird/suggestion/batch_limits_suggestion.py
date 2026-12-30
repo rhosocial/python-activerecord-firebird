@@ -32,7 +32,7 @@ the member-list ceiling (1500), Firebird 5 and 6 the general statement
 ceiling (32767), so a caller on the newer engine gets the wider budget and one
 on the older still gets a safe answer. The value names the parameter budget of
 the statement shape, not the engine's theoretical maximum; no row or
-preferred-size limit is invented, and no rendered-length ceiling is declared
+preferred-size limit is invented, and no formatted-length ceiling is declared
 because Firebird documents none.
 """
 
@@ -77,7 +77,7 @@ class FirebirdBatchLimitsSuggestionMixin:
         """Answer the static parameter budget, refusing an oversized statement.
 
         The parameter ceiling is the only static dimension: Firebird documents
-        no row-count, default-size or rendered-length limit, so those stay
+        no row-count, default-size or formatted-length limit, so those stay
         ``None`` rather than being invented. A planned statement whose row
         count times parameters per row exceeds the ceiling is refused here,
         with the strategies this engine really has, instead of failing later at

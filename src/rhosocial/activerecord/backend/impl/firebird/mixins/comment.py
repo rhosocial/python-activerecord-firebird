@@ -8,14 +8,14 @@ Firebird 2.5, gated here at ``(2, 5, 0)``.
 Firebird names a wider set of things than the framework's object taxonomy
 covers -- a role, a user, an exception, a package, a collation -- so the target
 arrives as a plain string and the *kind* is what decides how it is spelled.
-Every target that does correspond to a catalogue object is rendered by building
-that object and letting it render itself, so a name carrying a namespace slot
-is reported rather than dropped, and quoting has the same owner as everywhere
-else.
+Every target that does correspond to a catalogue object is formatted by that
+object itself: the target is constructed and then formats itself, so a name
+carrying a namespace slot is reported rather than dropped, and quoting has the
+same owner as everywhere else.
 
 The two targets that name a *member* of a container -- ``COLUMN`` and
 ``PARAMETER`` -- carry an owner/member pair instead, split and validated when
-the statement is built. This module renders the pair's two fields; it never
+the statement is created. This module formats the pair's two fields; it never
 splits a name.
 """
 
@@ -81,7 +81,7 @@ class FirebirdCommentMixin:
 
         Accepts any comment expression carrying ``object_type``,
         ``object_name`` and ``comment``. A ``COLUMN`` or ``PARAMETER`` target
-        must carry the owner/member pair this backend's statement builds; a
+        must carry the owner/member pair this backend's statement constructs; a
         bare dotted string is refused rather than split a second time.
         """
         self.validate_comment_on(expr)
@@ -99,12 +99,12 @@ class FirebirdCommentMixin:
         )
 
     def _format_comment_object_name(self, expr) -> str:
-        """Render the object a comment is attached to.
+        """Format the object a comment is attached to.
 
         Two targets are *qualified* rather than named: ``COLUMN`` names a
         column of a relation and ``PARAMETER`` names a parameter of a routine.
         Both carry an owner/member pair fixed at construction; each half is
-        rendered as what it is -- the owner as the catalogue object it is, the
+        formatted as what it is -- the owner as the catalogue object it is, the
         member as a plain identifier, since a column and a parameter are not
         catalogue objects.
         """
@@ -116,7 +116,7 @@ class FirebirdCommentMixin:
             return self._format_comment_member_name(expr.object_name, Table)
         if object_type == FirebirdCommentObjectType.PARAMETER.value:
             # Firebird's COMMENT ON PARAMETER does not say which routine
-            # kind it is, and rendering does not depend on it.
+            # kind it is, and formatting does not depend on it.
             return self._format_comment_member_name(expr.object_name, Procedure)
 
         kind = self._COMMENT_OBJECT_KINDS.get(object_type)
@@ -127,7 +127,7 @@ class FirebirdCommentMixin:
     def _format_comment_member_name(
         self, name: FirebirdCommentMemberName, container_kind: type
     ) -> str:
-        """Render ``owner.member`` from the pair fixed at construction.
+        """Format ``owner.member`` from the pair fixed at construction.
 
         ``owner`` is ``None`` when the target named the member alone. The pair
         is the only accepted shape: a dotted string reaching this point would

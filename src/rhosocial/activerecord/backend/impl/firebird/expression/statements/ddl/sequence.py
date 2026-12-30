@@ -27,7 +27,7 @@ class FirebirdCreateSequenceStatement(CreateSequenceStatement):
 
     Keeps every parameter the generic statement carries and adds exactly one:
     ``use_generator`` selects the legacy keyword. The formatter the generic
-    statement dispatches to (:meth:`format_create_sequence_statement`) renders
+    statement dispatches to (:meth:`format_create_sequence_statement`) formats
     this node too, and reads the field only after asking the node's kind.
     """
 

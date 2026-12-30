@@ -34,12 +34,12 @@ What Firebird has and what it does not decide the table:
 * **``TIMESTAMP`` stores four fractional digits, not six.** That is
   :attr:`FirebirdTypeSupportMixin.FIREBIRD_FRACTION_DIGITS` -- 1/10000 second --
   and a precision of 4 is what this backend accepts; 3 would understate the
-  column, 6 is refused. The declaration still renders the bare word
+  column, 6 is refused. The declaration still formats the bare word
   ``TIMESTAMP``.
 * **An instant gets the zoned column, not a bare ``TIMESTAMP``.** Firebird's
   bare ``TIMESTAMP`` is the *unzoned* type (§3.4), so it cannot carry an
   ``AwareDatetime``'s offset. The suggestion names
-  :class:`FirebirdTimeStampTzType`, which renders ``TIMESTAMP WITH TIME ZONE``
+  :class:`FirebirdTimeStampTzType`, which formats ``TIMESTAMP WITH TIME ZONE``
   (4.0+) and refuses a declared precision. The generic ``TimestampTzType`` is
   substituted to the unzoned type on this dialect and would silently drop the
   very zone the annotation declares; "precision follows the backend" means the
@@ -51,11 +51,11 @@ What Firebird has and what it does not decide the table:
 * **``bool`` becomes ``SMALLINT``.** Firebird's ``BOOLEAN`` arrived in 3.0 and
   its formatter is version-gated, while this table answers for the backend's
   whole version range (the language's pre-3.0 ``0``/``1`` storage is
-  ``SMALLINT`` and 3.0+ still accepts it). A suggestion that only renders on
+  ``SMALLINT`` and 3.0+ still accepts it). A suggestion that only formats on
   some servers is worse than one that always does.
 
 Every call returns a **fresh dict** whose values are this module's read-only
-templates. A ``DataType``'s dialect is a mutable rendering attribute, so a
+templates. A ``DataType``'s dialect is a mutable formatting attribute, so a
 caller binds the dialect on a **copy of the one entry it uses** -- the table
 itself is never rebound.
 """
@@ -148,7 +148,7 @@ FIREBIRD_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     # part a declaration can record.
     enum.Enum: VarCharType(length=255),
     # Complex families: no native type, carried as the text their adapters
-    # render (WKT for geometry, digits for a bit string, JSON text for a vector
+    # format (WKT for geometry, digits for a bit string, JSON text for a vector
     # or a range).
     Geometry: TextType(),
     Vector: TextType(),

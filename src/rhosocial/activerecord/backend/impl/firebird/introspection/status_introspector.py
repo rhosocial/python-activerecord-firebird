@@ -9,7 +9,7 @@ Design principle: Sync and Async are separate and cannot coexist.
 - FirebirdStatusIntrospector: for synchronous backends
 - AsyncFirebirdStatusIntrospector: for asynchronous backends
 
-Every query below is built from expression nodes and rendered by the dialect
+Every query below is created from expression nodes and formatted by the dialect
 (org guide §16.2): this layer asks the catalogue a question, it does not spell
 the SQL. The row shapes the parsers read -- the projection order and the
 aliases -- are the ones the previous statement text produced, so the ``_exec_sql``
@@ -42,7 +42,7 @@ class FirebirdStatusIntrospectorMixin:
 
     @property
     def dialect(self) -> "SQLDialectBase":
-        """The dialect these status queries are rendered by."""
+        """The dialect these status queries are formatted by."""
         return self._backend.dialect
 
     def _get_vendor_name(self) -> str:
@@ -86,7 +86,7 @@ class FirebirdStatusIntrospectorMixin:
         version: str,
         session: Optional[SessionInfo] = None,
     ) -> ServerOverview:
-        """Build ServerOverview from collected data."""
+        """Create ServerOverview from collected data."""
         return ServerOverview(
             server_version=version,
             server_vendor=self._get_vendor_name(),
@@ -460,7 +460,7 @@ class FirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AbstractStatus
         )
 
     def _exec_sql(self, statement: Tuple[str, tuple]) -> List[Dict[str, Any]]:
-        """Execute a rendered statement and return rows as lowercased dicts."""
+        """Execute a formatted statement and return rows as lowercased dicts."""
         sql, params = statement
         result = self._backend.execute(sql, params or None)
         if not isinstance(result, QueryResult):
@@ -684,7 +684,7 @@ class AsyncFirebirdStatusIntrospector(FirebirdStatusIntrospectorMixin, AsyncAbst
         )
 
     async def _exec_sql(self, statement: Tuple[str, tuple]) -> List[Dict[str, Any]]:
-        """Execute a rendered statement and return rows as lowercased dicts."""
+        """Execute a formatted statement and return rows as lowercased dicts."""
         sql, params = statement
         result = await self._backend.execute(sql, params or None)
         if not isinstance(result, QueryResult):

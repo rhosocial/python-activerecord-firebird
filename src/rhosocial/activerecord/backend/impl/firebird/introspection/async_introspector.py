@@ -197,7 +197,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     Namespaces
     ----------
     Firebird has one namespace per database file, so the dialect refuses a
-    non-empty ``schema`` when it renders a statement
+    non-empty ``schema`` when it formats a statement
     (:meth:`FirebirdIntrospectionMixin.reject_namespace`) rather than
     ignoring it. Silently discarding it would return the whole database's
     tables for a request that asked for one schema's tables -- an answer that
@@ -266,7 +266,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     # Generators and domains have no core entry point: the core's scopes name
     # them (SEQUENCE; and SCHEMA for a database-wide type catalogue), but the
     # questions and their results are Firebird's own. Each factory returns a
-    # statement with every parameter already collected; the dialect renders
+    # statement with every parameter already collected; the dialect formats
     # it, the executor runs it, and the parser below reads the rows.
     # ------------------------------------------------------------------
 
@@ -422,7 +422,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
         ``RDB$INDEX_TYPE`` is the index's ordering, not its access method: ``0``
         ascending, ``1`` descending, and Firebird orders every segment of one
         index the same way. ``index_type`` is therefore ``IndexType.BTREE`` for
-        every record rather than ``UNKNOWN``: the engine builds B-tree indexes
+        every record rather than ``UNKNOWN``: the engine creates B-tree indexes
         only and neither ``RDB$INDICES`` nor ``CREATE INDEX`` names an access
         method (there is no ``USING`` clause to read).
 
@@ -737,7 +737,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     #
     # Each of these is the method the core base class calls; the ``_make_*``
     # helpers above hold the SQL. Every one of them routes ``schema`` through
-    # ``_reject_namespace`` before the SQL is built, so the core's habit of
+    # ``_reject_namespace`` before the SQL is formatted, so the core's habit of
     # substituting ``default_schema`` for a missing schema cannot turn
     # into a silently accepted namespace.
     # ------------------------------------------------------------------
@@ -752,7 +752,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     #
     # Every factory takes the whole question -- the system filter, the object
     # name, the type filter -- so the statement is complete before it is
-    # rendered and the formatter never has to guess a default.
+    # formatted and the formatter never has to guess a default.
     # ------------------------------------------------------------------
 
     def exception_list_statement(self, include_system: bool = False):
@@ -882,7 +882,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_exceptions(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdExceptionInfo]:
-        """Build the exception list from ``RDB$EXCEPTIONS`` rows."""
+        """Create the exception list from ``RDB$EXCEPTIONS`` rows."""
         result: List[FirebirdExceptionInfo] = []
         for row in rows:
             name = self._row_name(row, "EXCEPTION_NAME")
@@ -903,7 +903,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_procedures(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdProcedureInfo]:
-        """Build the procedure list from ``RDB$PROCEDURES`` rows."""
+        """Create the procedure list from ``RDB$PROCEDURES`` rows."""
         result: List[FirebirdProcedureInfo] = []
         for row in rows:
             name = self._row_name(row, "PROCEDURE_NAME")
@@ -930,7 +930,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_procedure_parameters(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdProcedureParameterInfo]:
-        """Build one procedure's parameter list.
+        """Create one procedure's parameter list.
 
         Inputs and outputs arrive in one ordered read; ``kind`` keeps them apart
         without the caller having to re-read the numeric type code.
@@ -963,7 +963,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_functions(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdFunctionInfo]:
-        """Build the function list from ``RDB$FUNCTIONS`` rows."""
+        """Create the function list from ``RDB$FUNCTIONS`` rows."""
         result: List[FirebirdFunctionInfo] = []
         for row in rows:
             name = self._row_name(row, "FUNCTION_NAME")
@@ -993,7 +993,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_function_arguments(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdFunctionArgumentInfo]:
-        """Build one function's argument list, return slot included."""
+        """Create one function's argument list, return slot included."""
         result: List[FirebirdFunctionArgumentInfo] = []
         for row in rows:
             result.append(
@@ -1019,7 +1019,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_constraints(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdConstraintInfo]:
-        """Build the constraint list, CHECK text included when the row has one."""
+        """Create the constraint list, CHECK text included when the row has one."""
         result: List[FirebirdConstraintInfo] = []
         for row in rows:
             name = self._row_name(row, "CONSTRAINT_NAME")
@@ -1042,7 +1042,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
         return result
 
     def parse_roles(self, rows: List[Dict[str, Any]]) -> List[FirebirdRoleInfo]:
-        """Build the role list from ``RDB$ROLES`` rows."""
+        """Create the role list from ``RDB$ROLES`` rows."""
         result: List[FirebirdRoleInfo] = []
         for row in rows:
             name = self._row_name(row, "ROLE_NAME")
@@ -1064,7 +1064,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_privileges(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdPrivilegeInfo]:
-        """Build the grant list from ``RDB$USER_PRIVILEGES`` rows.
+        """Create the grant list from ``RDB$USER_PRIVILEGES`` rows.
 
         ``privilege`` is left as the catalogue's letter: the SQL privileges are
         ``S``/``I``/``U``/``D``/``R``, while Firebird 4's system privileges use
@@ -1088,7 +1088,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
         return result
 
     def parse_charsets(self, rows: List[Dict[str, Any]]) -> List[FirebirdCharsetInfo]:
-        """Build the character-set list."""
+        """Create the character-set list."""
         result: List[FirebirdCharsetInfo] = []
         for row in rows:
             name = self._row_name(row, "CHARACTER_SET_NAME")
@@ -1114,7 +1114,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_collations(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdCollationInfo]:
-        """Build the collation list."""
+        """Create the collation list."""
         result: List[FirebirdCollationInfo] = []
         for row in rows:
             name = self._row_name(row, "COLLATION_NAME")
@@ -1139,7 +1139,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_dependencies(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdDependencyInfo]:
-        """Build the dependency edge list."""
+        """Create the dependency edge list."""
         result: List[FirebirdDependencyInfo] = []
         for row in rows:
             result.append(
@@ -1156,7 +1156,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_view_relations(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdViewRelationInfo]:
-        """Build the view-relation list."""
+        """Create the view-relation list."""
         result: List[FirebirdViewRelationInfo] = []
         for row in rows:
             result.append(
@@ -1173,7 +1173,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def parse_publications(
         self, rows: List[Dict[str, Any]]
     ) -> List[FirebirdPublicationInfo]:
-        """Build the publication list."""
+        """Create the publication list."""
         result: List[FirebirdPublicationInfo] = []
         for row in rows:
             name = self._row_name(row, "PUBLICATION_NAME")
@@ -1206,11 +1206,11 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
         Firebird folds *unquoted* identifiers to upper case, so a caller who
         wrote ``"orders"`` and one who wrote ``"ORDERS"`` are asking about the
         same table -- and the catalogue holds it once, folded. Every other
-        identifier this dialect renders goes through that folding; the column
+        identifier this dialect formats goes through that folding; the column
         question does not, because its relation name travels as a bind
         parameter rather than as a quoted identifier, and
         :meth:`column_info_statement` keeps the caller's spelling verbatim by
-        design (its own builder test pins the raw parameter). A profile must
+        design (its own construction test pins the raw parameter). A profile must
         therefore fold before asking, or a table a caller named in lower case
         would answer with no columns at all -- an empty profile that reads
         exactly like "this table has no columns".
@@ -1236,7 +1236,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
         catalogue, not the SQL: the *names* come from the column listing this
         introspector already read, and the *types* -- which decide whether
         ``MIN``, ``MAX`` and ``COUNT(DISTINCT ...)`` may be asked of a column
-        at all -- come from the same rows. The dialect only renders what it is
+        at all -- come from the same rows. The dialect only formats what it is
         handed.
 
         Args:
@@ -1248,7 +1248,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
                 whether the aggregates may be asked of it.
 
         Returns:
-            The statement. Render it with ``to_sql()``.
+            The statement. Format it with ``to_sql()``.
         """
         from ..expression.introspection import (
             FirebirdColumnDataProfileQueryStatement,
@@ -1273,7 +1273,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
     def _lower_keys(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """The same rows with lower-cased keys.
 
-        Firebird quotes every identifier it renders, so the result names come
+        Firebird quotes every identifier it formats, so the result names come
         back in the case the formatter spelled -- upper case, because this
         dialect folds names. Core's parsers read lower-case slot names, and
         normalising here keeps that one rule rather than teaching each parser a
@@ -1380,7 +1380,7 @@ class FirebirdAsyncIntrospectorMixin(IntrospectorMixin):
 
         Firebird folds *unquoted* identifiers to upper case, and the relation
         name of the new state questions is a bind parameter rather than a
-        rendered identifier -- so a caller who wrote ``"orders"`` would be
+        formatted identifier -- so a caller who wrote ``"orders"`` would be
         compared, case-sensitively, against the catalogue's ``"ORDERS"`` and
         find nothing. Trying the spelling as written first keeps a quoted
         mixed-case name reachable (the catalogue stores it verbatim), and the

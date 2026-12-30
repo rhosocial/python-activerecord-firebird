@@ -15,7 +15,7 @@ report comes from the per-option probe the ``IdentityClause`` formatter
 consults, so a suggested clause is one the server accepts or an option is
 reported refused -- never dropped silently.
 
-The suggestion layer renders no SQL and reads no database: the returned clause
+The suggestion layer formats no SQL and reads no database: the returned clause
 is a node, and the sequence answer is a recipe the caller executes.
 """
 

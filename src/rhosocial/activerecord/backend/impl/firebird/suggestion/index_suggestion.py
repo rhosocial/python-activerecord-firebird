@@ -5,7 +5,7 @@ Firebird creates B-tree indexes only and its ``CREATE INDEX`` grammar has no
 ``USING`` access-method clause; what a column of an index may declare is its
 ordering, ``ASC`` or ``DESC`` (``RDB$INDEX_TYPE`` 0 and 1). Those two words are
 therefore the catalogue this dialect publishes, and the ``using_clause``
-property is answered as not honoured: there is no clause to render.
+property is answered as not honoured: there is no clause to format.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions.index_type import (

@@ -2,7 +2,7 @@
 """Firebird BLOB column and literal expressions.
 
 ``FirebirdBlobColumnExpression`` generates a ``BLOB SUB_TYPE …`` column definition
-suitable for DDL.  ``FirebirdBlobLiteralExpression`` renders an inline hex literal
+suitable for DDL.  ``FirebirdBlobLiteralExpression`` formats an inline hex literal
 for DML (``X'…'``).
 """
 

@@ -8,7 +8,7 @@ generation to the dialect's ``format_*_routine_statement`` methods,
 following the Expression-Dialect separation pattern.
 
 Whether a body already *is* a ``BEGIN ... END`` block is carried as a
-:class:`FirebirdRoutineBodyKind` member, fixed when the node is built (from
+:class:`FirebirdRoutineBodyKind` member, fixed when the node is created (from
 what the caller stated, or from the body's own opening word if they stated
 nothing), so the formatter compares members rather than reading the text.
 """
@@ -43,7 +43,7 @@ def _normalize_routine_mode(mode: FirebirdRoutineMode) -> FirebirdRoutineMode:
 
     The artifact carries the plain word (a string enum *is* a JSON string), so
     the constructor accepts the word back and normalizes it.  Anything else is
-    refused here, by name, rather than at render time.
+    refused here, by name, rather than at format time.
     """
     if isinstance(mode, FirebirdRoutineMode):
         return mode
@@ -63,13 +63,13 @@ class FirebirdRoutineBodyKind(str, Enum):
 
     A stored routine's body is either the whole block or the statements inside
     one, and Firebird needs the block around it either way. The answer is a
-    member of this enum, fixed when the node is built; the formatter compares
+    member of this enum, fixed when the node is created; the formatter compares
     members and never reads the body's spelling.
     """
 
     __str__ = str.__str__
 
-    #: The body is a complete block and renders as written.
+    #: The body is a complete block and formats as written.
     WRAPPED = "WRAPPED"
     #: The body is the statements inside the block; the formatter adds the block.
     BARE = "BARE"
@@ -84,7 +84,7 @@ class FirebirdRoutineBodyKind(str, Enum):
 
         A caller who knows says so. A caller who does not gets the reading every
         existing caller already relied on, decided once here rather than at
-        render time: a body whose first *word* is ``BEGIN`` already carries its
+        format time: a body whose first *word* is ``BEGIN`` already carries its
         block. (The word is read, not matched as a prefix -- ``BEGINNER`` is one
         identifier, not a block opener.)
 

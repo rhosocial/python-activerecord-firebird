@@ -4,7 +4,7 @@
 Firebird DDL is transactional, so a multi-step chain is promised ``ATOMIC``.
 The table statement carries the columns and the constraints (primary key,
 unique, check, foreign key); indexes and comments are separate statements
-because Firebird renders neither inline.  A generated key is either an
+because Firebird formats neither inline.  A generated key is either an
 identity column (3.0+) or a standalone sequence, so a named sequence plan is
 ordered before the table.  Firebird has no table partitioning, so no partition
 child is ever planned.
@@ -118,7 +118,7 @@ class FirebirdCreateTableSuggestionMixin:
     def _comment_statements(self, table, comments):
         """Firebird's own COMMENT ON steps.
 
-        Firebird's formatter renders :class:`FirebirdCommentOnStatement`
+        Firebird's formatter formats :class:`FirebirdCommentOnStatement`
         (object name as text); the core comment expression's ``object`` slot is
         not its contract, so the native expression is what keeps the plan
         executable.

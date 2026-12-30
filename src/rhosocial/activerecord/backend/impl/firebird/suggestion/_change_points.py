@@ -10,7 +10,7 @@ suggestion can decline instead of guessing an expression kind or a predicate
 that the projection no longer carries. A caller may also pass the original
 expression node; its ``get_params()`` is the same fact surface.
 
-The answer builders fill the shared ``ChangePointAnswerBase`` shape: a
+The answer helpers fill the shared ``ChangePointAnswerBase`` shape: a
 satisfied answer is valued exactly when it carries an operation chain, and a
 refusal is absent, names its alternatives and explains itself.
 """
@@ -124,7 +124,7 @@ def declaration_params(value: Any) -> Optional[Dict[str, Any]]:
 
 
 def projection(value: Any) -> Any:
-    """Comparable projection of a declaration value, without rendering SQL.
+    """Comparable projection of a declaration value, without formatting SQL.
 
     This mirrors core's ``_freeze`` so an old/new pair can be compared by the
     same facts the change planner used to decide that the point exists.
@@ -148,5 +148,5 @@ def projection(value: Any) -> Any:
 
 
 def reusable_expression(value: Any) -> bool:
-    """Whether ``value`` is a live node a statement can render directly."""
+    """Whether ``value`` is a live node a statement can format directly."""
     return isinstance(value, BaseExpression)

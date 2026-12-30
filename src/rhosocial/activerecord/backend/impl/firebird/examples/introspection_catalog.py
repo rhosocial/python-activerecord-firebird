@@ -1,11 +1,11 @@
 # src/rhosocial/activerecord/backend/impl/firebird/examples/introspection_catalog.py
-"""Every introspection question this backend can ask, rendered and executed.
+"""Every introspection question this backend can ask, formatted and executed.
 
 The expression layer is the contract: a catalogue question is a statement
-object, the dialect owns the SQL, and the introspector only builds, executes
+object, the dialect owns the SQL, and the introspector only constructs, executes
 and parses. This example exercises that contract without the introspector --
-it constructs each statement itself, renders it through the dialect, and runs
-it against a live server. A family whose statement renders but does not
+it constructs each statement itself, formats it through the dialect, and runs
+it against a live server. A family whose statement formats but does not
 execute is a defect the expression layer owns, and this script fails on it.
 
 Two things are deliberately *not* done here:
@@ -105,7 +105,7 @@ def connect_from_env():
 
 
 def fetch(cur, statement) -> List[Dict[str, Any]]:
-    """Render a statement through the dialect, run it, return named rows."""
+    """Format a statement through the dialect, run it, return named rows."""
     sql, params = statement.to_sql()
     cursor = cur.execute(sql, params or ())
     names = [d[0] for d in (cursor.description or ())]

@@ -51,6 +51,6 @@ class FirebirdBlobMixin:
 
     def format_blob_literal_expression(self, expr: "FirebirdBlobLiteralExpression") -> Tuple[str, tuple]:
         self.validate_blob_gate(expr)
-        # The value is a node; its own rendering is the one place that decides
+        # The value is a node; its own formatting is the one place that decides
         # how a value reaches SQL (here: the dialect's inline hex spelling).
         return expr.value.to_sql()

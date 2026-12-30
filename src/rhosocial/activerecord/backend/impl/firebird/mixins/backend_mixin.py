@@ -111,7 +111,7 @@ class FirebirdBackendMixin(
     QUERY_SQLCODES = frozenset({104, 204, 206, 207})
 
     # SQLSTATE is checked before driver codes: it is stable across Firebird
-    # versions and driver builds.
+    # versions and driver releases.
     SQLSTATE_INTEGRITY = ("23000", "23505")
     SQLSTATE_NOT_NULL = ("22004", "22000")
     SQLSTATE_DEADLOCK = ("40001",)
@@ -349,7 +349,7 @@ class FirebirdBackendMixin(
 
     # SQLDataType.BLOB and its text sub-type, as reported by the driver's
     # prepared-statement input metadata. Firebird's unbounded character type
-    # (``BLOB SUB_TYPE TEXT``) is what :class:`TextType` renders to.
+    # (``BLOB SUB_TYPE TEXT``) is what :class:`TextType` formats to.
     _FB_BLOB_DATATYPE = 520
     _FB_BLOB_TEXT_SUBTYPE = 1
 

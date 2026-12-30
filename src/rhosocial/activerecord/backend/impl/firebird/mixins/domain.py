@@ -26,7 +26,7 @@ from .version_boundaries import FIREBIRD_VERSION_BOUNDARIES
 
 
 class FirebirdDomainMixin(DomainMixin):
-    """Render Firebird DOMAIN DDL and enforce its version boundaries."""
+    """Format Firebird DOMAIN DDL and enforce its version boundaries."""
 
     #: This module aggregates domain DDL statement kinds; it answers no single question.
     __capability_kind__ = "container"
@@ -90,14 +90,14 @@ class FirebirdDomainMixin(DomainMixin):
         self,
         expr: CreateDomainStatement,
     ) -> Tuple[str, tuple]:
-        """Render CREATE DOMAIN <name> AS <type> [...checks].
+        """Format CREATE DOMAIN <name> AS <type> [...checks].
 
         Raises:
             TypeError: ``CreateDomainStatement.domain`` is not a Domain. A table
-                or a sequence would have had its own name rendered as the domain.
+                or a sequence would have had its own name formatted as the domain.
             UnsupportedFeatureError: The clause requested is not one Firebird
                 spells, or this engine version does not have DOMAINs.
-            ValueError: A DEFAULT or collation that cannot be rendered without
+            ValueError: A DEFAULT or collation that cannot be formatted without
                 bind parameters, or a collation with an empty segment.
         """
         if not self.supports_domains() or not self.supports_create_domain():
@@ -159,11 +159,11 @@ class FirebirdDomainMixin(DomainMixin):
         self,
         expr: AlterDomainStatement,
     ) -> Tuple[str, tuple]:
-        """Render ALTER DOMAIN <name> <actions>.
+        """Format ALTER DOMAIN <name> <actions>.
 
         Raises:
             TypeError: ``AlterDomainStatement.domain`` is not a Domain. Another
-                object kind would have had its own name rendered as the domain
+                object kind would have had its own name formatted as the domain
                 being altered.
             UnsupportedFeatureError: The action set is not one Firebird accepts,
                 or this engine version does not have DOMAINs.
@@ -198,7 +198,7 @@ class FirebirdDomainMixin(DomainMixin):
         self,
         expr: DomainAlterAction,
     ) -> Tuple[str, tuple]:
-        """Render one ALTER DOMAIN action, or refuse the kind by name.
+        """Format one ALTER DOMAIN action, or refuse the kind by name.
 
         The kind vocabulary is Firebird's, so an action class this formatter
         does not know is not a capability question -- it is a node with no
@@ -259,7 +259,7 @@ class FirebirdDomainMixin(DomainMixin):
     def _collation_atoms(collation: str) -> List[str]:
         """Split one declared qualified collation name into its identifier atoms.
 
-        The collation is a declared attribute, not rendered SQL; splitting it
+        The collation is a declared attribute, not formatted SQL; splitting it
         here lets the formatter concatenate already-escaped atoms and keeps
         empty segments refused by name.
         """

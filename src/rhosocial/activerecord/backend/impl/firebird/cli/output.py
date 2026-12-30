@@ -80,7 +80,7 @@ def format_csv(expr: List[Dict[str, Any]]) -> str:
 OUTPUT_CHOICES = ["table", "json", "csv", "tsv"]
 
 
-#: Whether the optional ``rich`` dependency can provide the table renderer.
+#: Whether the optional ``rich`` dependency can provide the table formatter.
 #:
 #: Probing once, at import time, gives the tests and the factory the same
 #: answer: "table" means the rich table when this is true and JSON when it is

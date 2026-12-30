@@ -3,7 +3,7 @@
 
 * :mod:`~.features` -- the Firebird-only support switches and formatters.
 * :mod:`~.namespace` -- Firebird's answer on namespaces: none exist.
-* :mod:`~.sources` -- rendering a row source.
+* :mod:`~.sources` -- formatting a row source.
 
 Everything is re-exported here so callers keep writing
 ``from .protocols import FirebirdSomeSupport`` whatever the internal split.

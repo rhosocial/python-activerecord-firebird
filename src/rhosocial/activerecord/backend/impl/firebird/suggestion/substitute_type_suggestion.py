@@ -1,9 +1,9 @@
 # src/rhosocial/activerecord/backend/impl/firebird/suggestion/substitute_type_suggestion.py
 """Firebird's cross-backend type-consistency suggestions (D9).
 
-Every concept the framework models must be either rendered by
+Every concept the framework models must be either formatted by
 :class:`~...impl.firebird.mixins.types.FirebirdTypeSupportMixin` or named here.
-Firebird renders the scalar types and its own ``firebird_*`` family; what it
+Firebird formats the scalar types and its own ``firebird_*`` family; what it
 cannot spell it says so, rather than letting a caller discover the gap from a
 bare "unsupported".
 
@@ -41,16 +41,16 @@ class FirebirdSubstituteTypeSuggestionMixin:
         """Cross-backend type-consistency suggestions for Firebird.
 
         Values are the suggested replacement ``DataType`` **classes**, each one a
-        type this dialect really renders — suggesting a class it cannot write
+        type this dialect really formats — suggesting a class it cannot write
         would trade a clear "not supported" for a worse one whose advice does not
         work.
 
         ``boolean``
             **Before 3.0 Firebird has no ``BOOLEAN`` type at all**, so the
-            concept is neither rendered nor, currently, substituted -- D9's
+            concept is neither formatted nor, currently, substituted -- D9's
             "silence is not an answer" on every 2.5 server. A flag is stored
             as ``SMALLINT`` 0/1 there, which is the honest replacement; from
-            3.0 the renderer owns the concept and no substitute is given.
+            3.0 the formatter owns the concept and no substitute is given.
 
         ``json`` / ``jsonb``
             Firebird has no JSON type. ``BLOB SUB_TYPE TEXT`` holding JSON text is
@@ -68,7 +68,7 @@ class FirebirdSubstituteTypeSuggestionMixin:
             Firebird has no XML type either: no document model, no XPath over it,
             no schema validation. The document is stored as text, so the
             substitute is :class:`TextType` — the same answer as for JSON, and for
-            the same reason. This dialect also renders ``CustomType``, so a caller
+            the same reason. This dialect also formats ``CustomType``, so a caller
             who wants a hand-written declaration can reach for that instead.
 
         ``array``
@@ -80,7 +80,7 @@ class FirebirdSubstituteTypeSuggestionMixin:
             *type* is an array, so naming :class:`BlobType` here would be the
             one claim in this method that is simply untrue.
 
-            What cannot be done instead is to render it, and the reason is
+            What cannot be done instead is to format it, and the reason is
             worth writing down: Firebird's grammar makes the bounds part of
             the type — ``array_type: non_charset_simple_type '[' array_spec
             ']'``, where every dimension needs at least one integer — while
@@ -89,7 +89,7 @@ class FirebirdSubstituteTypeSuggestionMixin:
             ``INTEGER [1]`` would silently create a one-element column. The
             escape hatch is the same one Oracle uses for ``array``: the
             declaration written by name through :class:`CustomType`, because a
-            declaration is a name here and ``format_data_type_custom`` renders
+            declaration is a name here and ``format_data_type_custom`` formats
             one unchanged. Note the gap that leaves — ``validate_type_name``
             admits only *empty* ``[]`` array markers, so ``INTEGER [4]`` does
             not validate and the door is narrower than it should be. That is a
@@ -108,28 +108,28 @@ class FirebirdSubstituteTypeSuggestionMixin:
             any way to spell them *from these concepts*: the two short words are
             Firebird's **unzoned** types — §3.4, in a note under the chapter
             heading: *"TIME and TIMESTAMP are synonymous to their respective
-            WITHOUT TIME ZONE data types."* So a renderer here could only have
+            WITHOUT TIME ZONE data types."* So a formatter here could only have
             answered with a column that discards the zone offset, which is the one
             property that made these concepts distinct, and it would have done so
             while reporting success.
 
             The substitute is therefore the unzoned concept of the same family —
             :class:`TimeType` for ``timetz``, :class:`TimestampType` for
-            ``timestamptz`` — which is what this backend will render if the zone
+            ``timestamptz`` — which is what this backend will format if the zone
             does not matter. **It is lossy and the loss is the zone**: Firebird
             stores the zoned forms at UTC plus two bytes of offset-or-named-zone
             (§3.4, *Storage of Time Zone Types*), and the unzoned form stores
             neither, converting through the session zone on the way in and out.
 
             A caller who needs the zone does not get a substitute at all — it gets
-            a Firebird-named concept, which this dialect owns and renders:
+            a Firebird-named concept, which this dialect owns and formats:
             :class:`~...expression.types.FirebirdTimeTzType` and
             :class:`~...expression.types.FirebirdTimeStampTzType`, i.e.
             ``FirebirdTimeTzType()`` and ``FirebirdTimeStampTzType()``. That is
             also what the backend's introspection parser answers with for the
             words the catalog reports (``RDB$FIELD_TYPE`` 28 and 29), which is
             why these two keys
-            are substitutes rather than renderers: a ``timestamptz`` renderer
+            are substitutes rather than formatters: a ``timestamptz`` formatter
             would emit words that parse straight back into a different class.
 
             Neither concept's ``precision`` survives the substitution, and it could
@@ -137,7 +137,7 @@ class FirebirdSubstituteTypeSuggestionMixin:
             ``TIME``/``TIMESTAMP`` declaration takes one (§3.4, §3.12). The
             unzoned concepts refuse a declared precision by name, so a
             ``TimestampTzType(precision=6)`` is answered twice and loudly — first
-            "this dialect does not render ``timestamptz``, it suggests
+            "this dialect does not format ``timestamptz``, it suggests
             ``TimestampType``", then "a ``TIMESTAMP`` takes no precision argument".
             Nothing is dropped.
         """
@@ -156,7 +156,7 @@ class FirebirdSubstituteTypeSuggestionMixin:
             "timestamptz": TimestampType,
         }
         # 2.5 has no BOOLEAN; the flag is a SMALLINT there. From 3.0 the
-        # renderer owns the concept, so listing it here too would be a second
+        # formatter owns the concept, so listing it here too would be a second
         # contradictory answer.
         if _norm_version(self.version_or_none or (3, 0, 0)) < (3, 0, 0):
             substitutes["boolean"] = SmallIntType

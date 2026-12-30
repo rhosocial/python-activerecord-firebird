@@ -12,7 +12,7 @@ grammar rather than a live server: a boolean literal is ``TRUE`` /
 Firebird 3.0; a date, time or timestamp literal is a quoted string in the
 server's canonical form (``'2026-10-17'``, ``'10:30:00'``,
 ``'2026-10-17 10:00:00'``), which is exactly the ISO text the base
-renders; and unlike MySQL the backslash is *not* an escape character, so
+formats; and unlike MySQL the backslash is *not* an escape character, so
 the base's doubled single quotes are the whole string story. **Not
 server-verified in this run**: the machine this wave was written on has
 no Firebird client library (the driver answers "The location of Firebird
@@ -25,7 +25,7 @@ grammar's doing:
 
 * **binary** -- ``X'0102FF'``, the hexadecimal binary string literal
   (upper- or lower-case ``x`` accepted; the upper-case spelling is what
-  this dialect renders). Quoting the bytes as text would produce a string
+  this dialect formats). Quoting the bytes as text would produce a string
   that reads back as text -- the wrong value in a ``BLOB`` column and the
   wrong length besides.
 * **UUID** -- the bare quoted canonical text. Firebird has no UUID type:
@@ -57,7 +57,7 @@ class FirebirdLiteralValueMixin:
     __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
-        """Render *value* as inline SQL text, Firebird's spelling where it
+        """Format *value* as inline SQL text, Firebird's spelling where it
         has one.
 
         Args:

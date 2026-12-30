@@ -43,9 +43,9 @@ class FirebirdDataTypeSuggestionMixin:
 
         table = dict(FIREBIRD_DATA_TYPE_SUGGESTIONS)
         # TIMESTAMP WITH TIME ZONE is a Firebird 4.0 type. If this dialect
-        # targets 3.x, the zoned declaration cannot be rendered, but a bare
+        # targets 3.x, the zoned declaration cannot be formatted, but a bare
         # field must still get a declaration -- fall back to the unzoned
-        # timestamp rather than promising SQL the renderer cannot keep.
+        # timestamp rather than promising SQL the formatter cannot keep.
         if not self.version_at_least((4, 0, 0)):
             table[AwareDatetime] = TimestampType(precision=4)
         entries = {

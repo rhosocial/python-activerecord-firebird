@@ -2,7 +2,7 @@
 """Firebird's table-constraint change answer.
 
 The Firebird 5.0 Language Reference lists ``ALTER TABLE ... ADD <tconstraint>``
-and ``ALTER TABLE ... DROP CONSTRAINT <name>``; this dialect has rendered both
+and ``ALTER TABLE ... DROP CONSTRAINT <name>``; this dialect has formatted both
 for some time through the core ``AddTableConstraintAction`` /
 ``DropTableConstraintAction`` nodes (``supports_add_constraint`` /
 ``supports_drop_constraint`` are True, and ``RDB$RELATION_CONSTRAINTS`` is the

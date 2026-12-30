@@ -5,7 +5,7 @@ Firebird's DSQL has **no** ``EXPLAIN`` statement. A query plan is a feature of
 the ``isql`` *client*, not the engine: ``SET PLANONLY ON`` prints the plan for
 the next statement without running it, ``SET PLAN`` prints it around execution,
 and ``SET EXPLAIN`` toggles plan output. The engine rejects SQL beginning with
-``EXPLAIN`` with SQLSTATE -104 ("token unknown - EXPLAIN"), so rendering
+``EXPLAIN`` with SQLSTATE -104 ("token unknown - EXPLAIN"), so formatting
 ``EXPLAIN PLAN FOR <statement>`` produced text every server refuses. The
 backend API cannot obtain the plan either: there is no result set to read, and
 this backend does not wire the driver's statement information into an explain
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 
 class FirebirdExplainMixin:
-    """Firebird refuses EXPLAIN rendering and answers every probe with False.
+    """Firebird refuses EXPLAIN formatting and answers every probe with False.
 
     ``EXPLAIN PLAN FOR`` is an isql client command, not a DSQL statement: the
     engine rejects it with SQLSTATE -104 ("Token unknown - EXPLAIN"). There is
@@ -100,7 +100,7 @@ class FirebirdExplainMixin:
         return False
 
     def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
-        """Refuse to render EXPLAIN: Firebird DSQL has no such statement.
+        """Refuse to format EXPLAIN: Firebird DSQL has no such statement.
 
         The plan belongs to the isql client (``SET PLANONLY`` / ``SET PLAN``),
         not to the wire protocol, and a statement beginning with ``EXPLAIN``
@@ -109,7 +109,7 @@ class FirebirdExplainMixin:
         explicit and carries the client-side recipe as its suggestion.
 
         Raises:
-            UnsupportedFeatureError: Always; there is nothing to render.
+            UnsupportedFeatureError: Always; there is nothing to format.
         """
         raise UnsupportedFeatureError(
             self.name,

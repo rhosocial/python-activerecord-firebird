@@ -5,7 +5,7 @@ Procedures exist since Firebird 1.0 and are gated here at ``(2, 5, 0)``;
 stored functions were introduced in Firebird 3.0.  The PSQL body is
 received as a string, and whether that string already carries its
 ``BEGIN ... END`` block is a :class:`FirebirdRoutineBodyKind` member fixed
-on the node when it was built.  The formatter compares the member -- a body
+on the node when it was created.  The formatter compares the member -- a body
 that does not already have the block is wrapped in one (mirroring
 ``FirebirdDMLOperationMixin.format_execute_block_statement``) -- and never
 reads the body's spelling.
@@ -48,7 +48,7 @@ class FirebirdRoutineMixin:
     def format_create_function_statement(self, expr: "FirebirdCreateFunctionStatement") -> Tuple[str, tuple]:
         """Format CREATE [OR ALTER | RECREATE] FUNCTION ... RETURNS type AS <body>.
 
-        Overrides the core ``FunctionMixin`` renderer so the Firebird PSQL
+        Overrides the core ``FunctionMixin`` formatter so the Firebird PSQL
         function syntax (``AS`` + raw body, no ``LANGUAGE``/``$$``) is
         produced.  Stored functions require Firebird 3.0 or later.
         """
@@ -92,10 +92,10 @@ class FirebirdRoutineMixin:
         return " ".join(parts), ()
 
     def _routine_name_renderer(self, routine_type: str):
-        """The renderer for a routine name, chosen by the kind the caller named.
+        """The formatter for a routine name, chosen by the kind the caller named.
 
         Firebird spells a procedure and a function the same way, but the object
-        still says which it is, so a caller reading a rendered name back out of
+        still says which it is, so a caller reading a formatted name back out of
         a statement cannot mistake one for the other.
         """
         kind = Function if routine_type == "FUNCTION" else Procedure
@@ -112,9 +112,9 @@ class FirebirdRoutineMixin:
         return ", ".join(formatted)
 
     def _format_routine_return_type(self, returns: Any) -> str:
-        """Render a single return type (str or DataType)."""
+        """Format a single return type (str or DataType)."""
         # The question is what the slot holds, answered by the class rather
-        # than by probing: a DataType (or any other expression) renders as
+        # than by probing: a DataType (or any other expression) formats as
         # itself, and anything else is a type name spelled as a string.
         if isinstance(returns, BaseExpression):
             type_sql, _ = returns.to_sql()
@@ -122,7 +122,7 @@ class FirebirdRoutineMixin:
         return str(returns)
 
     def _format_psql_body(self, body: str, body_kind: FirebirdRoutineBodyKind) -> str:
-        """Render a PSQL body, adding a BEGIN ... END block unless it has one.
+        """Format a PSQL body, adding a BEGIN ... END block unless it has one.
 
         Whether the body already carries its block is the node's fact, carried
         as a :class:`FirebirdRoutineBodyKind` member; this strips the tidy-up

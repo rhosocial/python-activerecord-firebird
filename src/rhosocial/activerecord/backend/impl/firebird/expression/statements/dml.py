@@ -21,7 +21,7 @@ class FirebirdUpdateOrInsertStatement(BaseExpression):
 
     The target is a table *reference*, not a bare string: ``table`` accepts a
     :class:`~...expression.objects.Table` or a plain name, and the dialect
-    renders whichever it is handed through the object layer. A bare
+    formats whichever it is handed through the object layer. A bare
     ``_table_name`` attribute made the string the only thing the formatter could
     read, and hid whatever the caller had actually attached to the target.
     """

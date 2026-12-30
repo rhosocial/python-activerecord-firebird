@@ -125,7 +125,7 @@ __all__ = [
 
 
 class FirebirdAlterSuggestionBase:
-    """Shared value builders for Firebird's per-operation ALTER answers."""
+    """Shared value helpers for Firebird's per-operation ALTER answers."""
 
     __slots__ = ()
 
@@ -419,8 +419,8 @@ class FirebirdAlterColumnSuggestionMixin(FirebirdAlterSuggestionBase):
         elif old_default is no_default or new_default is no_default:
             default_differs = True
         else:
-            # Compare the rendered clause: the backend's own spelling
-            # (escaping, quoting, expression rendering) decides what "the same
+            # Compare the formatted clause: the backend's own spelling
+            # (escaping, quoting, expression formatting) decides what "the same
             # default" means.
             old_sql = AlterColumnAction(
                 self,
@@ -816,7 +816,7 @@ class FirebirdAlterCommentSuggestionMixin(FirebirdAlterSuggestionBase):
     """Answer the comment ALTER operation with Firebird's COMMENT ON."""
 
     def suggest_alter_comment(self, request: AlterCommentRequest) -> AlterCommentSuggestion:
-        """Render a table or column comment, or its explicit clearing."""
+        """Format a table or column comment, or its explicit clearing."""
         refusal = self._table_refusal(request, AlterCommentSuggestion)
         if refusal is not None:
             return refusal

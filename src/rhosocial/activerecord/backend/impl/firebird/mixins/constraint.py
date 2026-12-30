@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/firebird/mixins/constraint.py
-"""Firebird constraint capability declarations and their render-time gates.
+"""Firebird constraint capability declarations and their format-time gates.
 
 Every switch here is declared **in this backend's package**, even where core's
 ``ConstraintMixin`` / ``DDLColumnMixin`` already defaults it to the same
@@ -76,7 +76,7 @@ pinned locally with a functional measurement (see
 :meth:`supports_fk_on_update`) so a change made for a backend without the
 clause cannot quietly remove it here.
 
-The gates the rendering path consults live here too, so the whole constraint
+The gates the formatting path consults live here too, so the whole constraint
 contract of this backend reads in one module: :meth:`_require_no_constraint_
 deferral` and :meth:`_require_constraint_enforcement` narrow the shared
 whitelists to "nothing, for this server" while keeping the refusal named by
@@ -259,7 +259,7 @@ class FirebirdConstraintMixin:
         """True: ``FOREIGN KEY`` is supported at column and table level.
 
         Firebird 5.0.4.  The two levels spell it differently, which is the one
-        place a naive renderer trips::
+        place a naive formatter trips::
 
             -- column level: REFERENCES, no FOREIGN KEY keyword
             CREATE TABLE t (c INT CONSTRAINT fk_c REFERENCES r(id))
@@ -326,7 +326,7 @@ class FirebirdConstraintMixin:
 
         So the clause is honoured, not merely parsed.  Left riding on a shared
         core default, a change made for a backend without the clause would
-        start dropping it from Firebird's rendering without anything failing
+        start dropping it from Firebird's formatting without anything failing
         here.  Declared here rather than inherited from ``DDLColumnMixin`` for
         the same reason.
         """
@@ -376,13 +376,13 @@ class FirebirdConstraintMixin:
         Not a single ``MATCH`` spelling is accepted, and the refusal is at the
         parser -- unlike MySQL, which parses ``MATCH FULL`` and then silently
         discards it.  That difference is what makes the ``False`` the right
-        answer rather than a pessimistic one: a renderer that emitted ``MATCH``
+        answer rather than a pessimistic one: a formatter that emitted ``MATCH``
         would fail loudly instead of misleading the caller.
 
         A requested match type is refused by name in
         :meth:`~rhosocial.activerecord.backend.dialect.mixins.ddl_column.
         DDLColumnMixin.format_references_clause`, which every column- and
-        table-level foreign key renders through, rather than dropped.
+        table-level foreign key formats through, rather than dropped.
         """
         return False
 
@@ -487,7 +487,7 @@ class FirebirdConstraintMixin:
         enforcement specifically -- the whole verb is absent.  This is the same
         answer core's ``ConstraintMixin`` gives, and like every other switch in
         this module it is declared here so a move of that core default cannot
-        change what Firebird renders.
+        change what Firebird formats.
         """
         return False
 
@@ -626,7 +626,7 @@ class FirebirdConstraintMixin:
             ALTER TABLE t DROP CONSTRAINT IF EXISTS c
             -> -104: Token unknown - line 1, column 39 -EXISTS
 
-        The render-time guard lives on
+        The format-time guard lives on
         :class:`~.FirebirdAlterTableModifierMixin.supports_drop_constraint_if_exists`
         because that is the formatter's own mixin; the value is repeated here
         so the whole constraint contract reads in one place, and the two are
@@ -673,7 +673,7 @@ class FirebirdConstraintMixin:
 
         This value is the backend's own declaration rather than core's
         ``False`` default: the answer is a measurement about Firebird, and a
-        moved core default must not change what this backend renders.
+        moved core default must not change what this backend formats.
         """
         return False
 
@@ -690,7 +690,7 @@ class FirebirdConstraintMixin:
         because Firebird
         certainly *does* have character sets -- it has a database-level
         ``DEFAULT CHARACTER SET``, per-column sets, and ``OCTETS`` -- and the
-        backend already renders ``CHARACTER SET`` in
+        backend already formats ``CHARACTER SET`` in
         :class:`~....expression.column_types.FirebirdColumnDefinition`.  What it does
         not have is a standalone ``<col_clause>`` slot for it.  In
         ``<regular_col_def>`` the only clause after the constraints is
@@ -713,7 +713,7 @@ class FirebirdConstraintMixin:
         That is why this switch is ``False`` even though Firebird can and does
         carry a per-column character set: the supported route on this backend
         is the Firebird-only ``FirebirdColumnDefinition.character_set`` slot,
-        which renders in the type position.  Routing the generic channel here
+        which formats in the type position.  Routing the generic channel here
         would produce a statement the parser refuses.
 
         Core already defaults this to ``False`` (character sets being a
@@ -739,7 +739,7 @@ class FirebirdConstraintMixin:
           COLLATION UNICODE for CHARACTER SET NONE is not defined``, so the
           charset has to be given too;
         * it may not be moved earlier.  ``<col_clause>`` comes after
-          ``<col_constraint>``, so a renderer that emits it right after the
+          ``<col_constraint>``, so a formatter that emits it right after the
           datatype, as the generic MySQL-shaped clause does, is wrong.
 
         Core already defaults this to ``True``; the declaration pins it to the
@@ -748,14 +748,14 @@ class FirebirdConstraintMixin:
         return True
 
     # ------------------------------------------------------------------
-    # Render-time gates: the refusals, named by the spelling requested
+    # Format-time gates: the refusals, named by the spelling requested
     # ------------------------------------------------------------------
 
     def _require_no_constraint_deferral(self, constraint: Any) -> None:
         """Refuse a deferral trait by the exact spelling that was asked for.
 
         The probe (:meth:`supports_deferrable_constraint`) is a whole-family
-        ``False``, and core's shared renderer refuses the family with one
+        ``False``, and core's shared formatter refuses the family with one
         message.  The clause-pair guard, and a caller reading a traceback,
         need ``DEFERRABLE`` told apart from ``NOT DEFERRABLE`` and
         ``INITIALLY DEFERRED`` from ``INITIALLY IMMEDIATE``, so the refusal is
@@ -821,13 +821,13 @@ class FirebirdConstraintMixin:
         )
 
     # ------------------------------------------------------------------
-    # Render-time gates over core's formatters
+    # Format-time gates over core's formatters
     # ------------------------------------------------------------------
 
     def format_constraint_traits(self, expr: "ColumnConstraint") -> Tuple[str, str]:
-        """Render the column clause's traits after this backend's gates.
+        """Format the column clause's traits after this backend's gates.
 
-        Core's renderer would refuse the deferral family with one generic
+        Core's formatter would refuse the deferral family with one generic
         message; the narrowing runs first here so the refusal names the
         spelling, and everything else (including core's own check of the
         enforcement probe) is delegated.
@@ -837,7 +837,7 @@ class FirebirdConstraintMixin:
         return super().format_constraint_traits(expr)
 
     def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, Tuple]:
-        """Render a table-level constraint through this backend's gates.
+        """Format a table-level constraint through this backend's gates.
 
         Firebird's grammar has no tail clause after a constraint body, so both
         trait families the production level can carry are refusals here rather
@@ -849,7 +849,7 @@ class FirebirdConstraintMixin:
           unknown - ENFORCED`` / ``- NOT``.
 
         Both are refused **by name, with the exact spelling requested**, before
-        the branch body renders, so a caller is told which half of a pair they
+        the branch body formats, so a caller is told which half of a pair they
         asked for rather than getting one generic family message. The kind
         comes from the branch class (``_constraint_kind_sql``), since the
         ``TableConstraintType`` tag is gone.
@@ -866,7 +866,7 @@ class FirebirdConstraintMixin:
         express: CHECK IS NOT a DDL-time validation. Adding one to a table that
         already violates it succeeds and the row survives -- measured with
         ``ALTER TABLE d1 ADD CONSTRAINT ck CHECK (c > 0)`` against a row with
-        c = -1. Do not render an ADD CONSTRAINT and assume the data was checked.
+        c = -1. Do not format an ADD CONSTRAINT and assume the data was checked.
 
         This declaration must precede ``DDLColumnMixin`` in the dialect's MRO,
         which is what keeps this override on the dispatch path; the rest of the
@@ -901,9 +901,9 @@ class FirebirdConstraintMixin:
         return super().format_table_constraint(expr)
 
     def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, tuple]:
-        """Render a ``REFERENCES`` clause with Firebird's separating space.
+        """Format a ``REFERENCES`` clause with Firebird's separating space.
 
-        Byte-for-byte the shared renderer except for the space between the
+        Byte-for-byte the shared formatter except for the space between the
         referenced table and its column list: Firebird's grammar is written
         ``REFERENCES <table> ( <col list> )`` and this backend has always
         emitted ``REFERENCES "R" ("C")``. The shared default emits
@@ -912,13 +912,13 @@ class FirebirdConstraintMixin:
 
         This is the one place both foreign-key levels spell their reference --
         :meth:`DDLColumnMixin.format_column_fk_constraint` and
-        :meth:`DDLColumnMixin.format_table_foreign_key_constraint` both build a
-        ``ReferencesClause`` and render it through here -- so the space cannot
+        :meth:`DDLColumnMixin.format_table_foreign_key_constraint` both create a
+        ``ReferencesClause`` and format it through here -- so the space cannot
         diverge between the two, and the definition must precede
         ``DDLColumnMixin`` in the dialect's MRO for this override to win.
 
         The clause is assembled from the node's declared fields rather than by
-        post-processing core's rendered string: once a clause is a string, the
+        post-processing core's formatted string: once a clause is a string, the
         only way to move a space is to rewrite SQL text, which this rule set
         forbids. Everything else keeps core's decisions: the referential
         actions, the ``MATCH`` refusal through :meth:`supports_fk_match`, and

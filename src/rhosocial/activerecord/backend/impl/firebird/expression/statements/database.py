@@ -60,7 +60,7 @@ class FirebirdCreateDatabaseStatement(BaseExpression):
         self.sql_dialect: Optional[int] = sql_dialect
         self.force_write: bool = force_write
         # ``sql_security`` already accepts the word as well as the member; a
-        # word the enum does not name is refused here rather than at render
+        # word the enum does not name is refused here rather than at format
         # time (§6: the failure belongs to the constructor, by name).
         if sql_security is not None and not isinstance(
             sql_security, FirebirdDatabaseSecurityMode

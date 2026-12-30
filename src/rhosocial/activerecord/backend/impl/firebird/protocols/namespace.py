@@ -17,7 +17,7 @@ such concept.
   records who created a relation. It is authorisation bookkeeping and cannot
   appear in a name, so it is not a namespace.
 
-So every name Firebird renders carries no namespace slot, and there are **zero
+So every name Firebird formats carries no namespace slot, and there are **zero
 levels to join** -- not two slots that happen to be empty. Three things express
 that, and they are kept in step by
 :class:`~...mixins.namespace.FirebirdNamespaceMixin`:
@@ -27,7 +27,7 @@ that, and they are kept in step by
   object is reported rather than dropped, whatever statement is holding it;
 * ``validate_schema_name`` / ``validate_catalog_name`` state the same refusal
   under the names callers reach for directly, so the answer is available
-  without rendering; and
+  without formatting; and
 * ``format_qualified_name`` spells exactly one identifier and refuses a carried
   level itself, so no call order can produce a shorter name.
 
@@ -38,7 +38,7 @@ have different owners, and an engine can answer the two differently; here it
 answers both the same way, for the same reason.
 
 :class:`FirebirdNamespaceSupport` is the single place this answer lives, so
-that the switches and the renderer cannot drift apart.
+that the switches and the formatter cannot drift apart.
 """
 
 from typing import Tuple, Protocol, runtime_checkable
@@ -53,7 +53,7 @@ class FirebirdNamespaceSupport(Protocol):
     Satisfied by
     :class:`~...mixins.namespace.FirebirdNamespaceMixin` together with the core
     ``SchemaMixin``: the switches answer the engine's question, so a caller that
-    sees False knows the qualification cannot be rendered at all and does not
+    sees False knows the qualification cannot be formatted at all and does not
     have to try.
     """
 

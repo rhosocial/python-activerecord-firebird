@@ -3,12 +3,12 @@
 
 A ``FROM`` clause in Firebird reads an unqualified relation, optionally under
 an alias. There is no schema to qualify the relation with, no temporal clause
-to render after the name, and no special source syntax beyond the core set.
+to format after the name, and no special source syntax beyond the core set.
 
 :func:`FirebirdRowSourceSupport.format_named_relation` is the core
-``RelationSourceMixin`` rendering with Firebird's one addition: a reference that
+``RelationSourceMixin`` formatting with Firebird's one addition: a reference that
 carries temporal options is refused, because there is no time-travel clause to
-render and dropping it would read the wrong rows. The relation's own name comes
+format and dropping it would read the wrong rows. The relation's own name comes
 from the object; the alias is the query's, and both are the core's business.
 
 :func:`FirebirdRowSourceSupport.row_source_name` exists because
@@ -27,10 +27,10 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class FirebirdRowSourceSupport(Protocol):
-    """Rendering contract for a Firebird row source."""
+    """Formatting contract for a Firebird row source."""
 
     def format_named_relation(self, expr: "NamedRelationRef") -> Tuple[str, tuple]:
-        """Render a ``FROM`` reference to a named relation."""
+        """Format a ``FROM`` reference to a named relation."""
         ...  # pragma: no cover
 
     def row_source_name(self, source: object) -> Optional[str]:

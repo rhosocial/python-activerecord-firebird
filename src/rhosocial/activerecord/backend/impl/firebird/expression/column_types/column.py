@@ -9,7 +9,7 @@ have no generic equivalent:
 * ``COLLATE <name>`` — column collation (Firebird spelling at column level).
 
 These live on ``FirebirdColumnDefinition`` (deriving the generic
-``ColumnDefinition``) and are rendered by the Firebird
+``ColumnDefinition``) and are formatted by the Firebird
 ``format_column_definition`` override; they are declared through
 ``FirebirdColumnOptions`` (deriving the generic ``ColumnOptions``).
 """
@@ -80,7 +80,7 @@ class FirebirdColumnOptions(ColumnOptions):
         self.collation = collation
 
     def column_definition_class(self):
-        """Build a ``FirebirdColumnDefinition`` for these options."""
+        """Create a ``FirebirdColumnDefinition`` for these options."""
         return FirebirdColumnDefinition
 
     def apply_to(self, column) -> None:

@@ -279,7 +279,7 @@ def _refuse_unused_arguments(args: argparse.Namespace) -> None:
     probe takes a column read ``--column``, and only ``join-coverage`` reads
     the two right-hand names, so only they may be given them.
 
-    Read with ``getattr`` because the handler is also driven with hand-built
+    Read with ``getattr`` because the handler is also driven with hand-created
     namespaces (the offline tests), which carry no flags at all -- an absent
     attribute is "not given", not an error.
     """
@@ -552,7 +552,7 @@ def _handle_introspect_sync(args, backend: FirebirdBackend, provider):
     try:
         backend.connect()
         # Adapting is part of answering, not setup: several formatters read the
-        # dialect's version (and refuse to render on an unadapted one). Doing it
+        # dialect's version (and refuse to format on an unadapted one). Doing it
         # once here is what lets every branch below stay a plain question;
         # without it `table` and `database` raised DialectNotAdaptedException
         # while the other families happened to work.
@@ -868,7 +868,7 @@ async def _handle_introspect_async(args, backend: AsyncFirebirdBackend, provider
     try:
         await backend.connect()
         # Same reason as the sync handler: the dialect must know the server
-        # version before a formatter can render.
+        # version before a formatter can format.
         await backend.introspect_and_adapt()
         _require_capability(backend, args)
         _refuse_unused_arguments(args)

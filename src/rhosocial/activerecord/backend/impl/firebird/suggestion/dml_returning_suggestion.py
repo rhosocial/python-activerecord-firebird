@@ -3,7 +3,7 @@
 
 Firebird 3.0 and later expose a ``RETURNING`` clause on INSERT, UPDATE and
 DELETE. Because it produces a result set, the answer is the immediate
-mechanism with ``result=ROW``: the clause's spelling belongs to the renderer,
+mechanism with ``result=ROW``: the clause's spelling belongs to the formatter,
 not to the suggestion.
 
 The answer is operation-aware. On 3.0+ all three writes return their row
@@ -20,7 +20,7 @@ set. No multi-row statement is promised, and a follow-up read is defined for one
 row at a time (``SINGLE``), even when the request is bulk.
 
 The answer is assembled from the dialect's version and the request's operation
-and key facts; the suggestion layer renders no SQL and reads no database. Every
+and key facts; the suggestion layer formats no SQL and reads no database. Every
 answer reports the six request facts (``object_kind``, ``primary_key``,
 ``natural_key``, ``caller_key``, ``bulk``, ``operation``) as honoured or
 refused; an answer with no mechanism also carries its ``reason`` and the

@@ -83,15 +83,15 @@ class FirebirdFunctionMixin(FirebirdFunctionSuggestionMixin):
     def _format_pinned_aggregate(
         self, name: str, expr: "bases.BaseExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``NAME(...)`` wrapped in the DECIMAL(18,2) result pin.
+        """Format ``NAME(...)`` wrapped in the DECIMAL(18,2) result pin.
 
         Firebird 5 / 6-snapshot fails to infer the result type of ``SUM`` /
         ``AVG`` over a ``DECIMAL`` column ("Data type unknown" at prepare
         time), so the aggregate is explicitly cast to ``DECIMAL(18,2)`` to pin
         the return type -- the precision the testsuite schemas use.
 
-        Built here rather than by wrapping the core helper's output, because
-        the alias must sit outside the ``CAST`` and the helper renders it
+        Created here rather than by wrapping the core helper's output, because
+        the alias must sit outside the ``CAST`` and the helper formats it
         inside; mutating ``expr.alias`` around a delegated call is the shape
         this replaces.
         """
@@ -132,16 +132,16 @@ class FirebirdFunctionMixin(FirebirdFunctionSuggestionMixin):
         type of ``SUM`` / ``AVG`` over a ``DECIMAL`` column ("Data type
         unknown" at prepare time, on Firebird 5 and the 6.0 snapshot) -- is a
         fact about the aggregate, not about which node class spelled it. A
-        plain ``FunctionCall`` reaches the core's generic renderer with the
-        same grammar, and that renderer spells ``SUM(args)`` bare: the
-        testsuite's window tests build exactly that node -- ``FunctionCall(
+        plain ``FunctionCall`` reaches the core's generic formatter with the
+        same grammar, and that formatter spells ``SUM(args)`` bare: the
+        testsuite's window tests create exactly that node -- ``FunctionCall(
         dialect, "SUM", column, window_spec=...)`` -- and the prepare of the
-        rendered statement fails on the server with the same refusal.
+        formatted statement fails on the server with the same refusal.
 
         So the pin is applied here too: the alias is stripped for the inner
-        render (the base would print it inside the call) and rides outside
+        format (the base would print it inside the call) and rides outside
         the CAST, the same outside-alias shape the classed entry points use.
-        A window clause renders inside the CAST, which is where the engine
+        A window clause formats inside the CAST, which is where the engine
         expects the aggregate expression to end.
 
         Every other name passes through to the core unchanged: what remains

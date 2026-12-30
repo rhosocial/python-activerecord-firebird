@@ -27,10 +27,10 @@ _DEFAULT_STRING_CONCATENATION_REQUEST = StringConcatenationRequest()
 
 
 class FirebirdCreateTableLayoutSuggestionMixin:
-    """Firebird renders neither inline indexes nor inline comments in CREATE TABLE.
+    """Firebird formats neither inline indexes nor inline comments in CREATE TABLE.
 
     The answer is assembled from the dialect's own capability probes so it cannot
-    drift from what the renderer actually accepts: both probes default to False
+    drift from what the formatter actually accepts: both probes default to False
     on Firebird, which yields a split layout with separate statements.
     """
 
@@ -79,7 +79,7 @@ class FirebirdStringConcatenationSuggestionMixin:
     trace otherwise.
     """
 
-    #: Firebird concatenates with ``||``; no named function is rendered.
+    #: Firebird concatenates with ``||``; no named function is formatted.
     STRING_CONCATENATION = None
 
     def suggest_string_concatenation(

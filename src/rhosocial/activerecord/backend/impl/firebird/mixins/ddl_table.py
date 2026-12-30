@@ -2,7 +2,7 @@
 """Firebird table DDL mixin.
 
 Every relation name this mixin emits -- ``CREATE TABLE``, ``REFERENCES``,
-``ALTER TABLE`` -- is rendered from the :class:`Table` object the statement
+``ALTER TABLE`` -- is formatted from the :class:`Table` object the statement
 holds, so a name that carries a namespace slot is reported instead of quietly
 reaching the parser, which has no qualified-name syntax.
 """
@@ -66,7 +66,7 @@ class FirebirdTableMixin:
     format_drop_table_statement = TableMixin.format_drop_table_statement
 
     def format_alter_table_statement(self, expr: "AlterTableStatement") -> Tuple[str, tuple]:
-        """Render ALTER TABLE, naming the relation through a schema object.
+        """Format ALTER TABLE, naming the relation through a schema object.
 
         Firebird's ALTER TABLE grammar has no table name inside an action, so
         the relation is named once here and each action -- including the
@@ -74,7 +74,7 @@ class FirebirdTableMixin:
         ``FirebirdAlterTableModifierMixin``, which are action text without a
         table -- is appended after it.
 
-        The one-action rule is the core's: one expression renders one action, so
+        The one-action rule is the core's: one expression formats one action, so
         a statement carrying several fails fast regardless of whether the engine
         could parse a comma-separated list. What changes here is only where the
         table name comes from: a :class:`Table` schema object rather than a bare
@@ -82,10 +82,10 @@ class FirebirdTableMixin:
 
         Raises:
             TypeError: ``AlterTableStatement.table`` is not a Table. Another
-                object kind would have had its own name rendered as the relation
+                object kind would have had its own name formatted as the relation
                 being altered.
             UnsupportedFeatureError: More than one action was requested on a
-                dialect that cannot combine them. One expression must render one
+                dialect that cannot combine them. One expression must format one
                 SQL statement; semicolon-joining would hand ``cursor.execute()``
                 an unexecutable string of two statements.
         """
@@ -99,11 +99,11 @@ class FirebirdTableMixin:
         return f"ALTER TABLE {table_sql} {action_sql}", tuple(action_params)
 
     def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
-        """Render CREATE TABLE, naming the relation through a schema object.
+        """Format CREATE TABLE, naming the relation through a schema object.
 
         Raises:
             TypeError: ``CreateTableStatement.table`` is not a Table. A view or a
-                sequence would have had its own name rendered as the relation
+                sequence would have had its own name formatted as the relation
                 being created.
             UnsupportedFeatureError: A Firebird-unreadable clause was requested --
                 TABLESPACE, INHERITS, PARTITION BY, an inline comment, or
@@ -157,7 +157,7 @@ class FirebirdTableMixin:
             parts.append("CREATE TABLE")
         if expr.if_not_exists:
             # Capability gate: Firebird has no IF NOT EXISTS on CREATE TABLE,
-            # so rendering it anyway would produce broken DDL.
+            # so formatting it anyway would produce broken DDL.
             if not self.supports_if_not_exists_table():
                 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
                 raise UnsupportedFeatureError(
@@ -167,7 +167,7 @@ class FirebirdTableMixin:
                 )
             parts.append("IF NOT EXISTS")
         # ``expr.table`` is the Table object itself, not a flat string, and it
-        # renders itself -- so a namespace slot it carries is reported by the
+        # formats itself -- so a namespace slot it carries is reported by the
         # object layer rather than dropped here.
         parts.append(expr.table.to_sql()[0])
 
@@ -216,13 +216,13 @@ class FirebirdTableMixin:
 
         Accepts both the generic ``ColumnDefinition`` and the Firebird
         ``FirebirdColumnDefinition``; the latter's Firebird-only attributes
-        (``computed_by`` / ``character_set`` / ``collation``) are rendered here.
+        (``computed_by`` / ``character_set`` / ``collation``) are formatted here.
 
         Each constraint is dispatched on its **branch class** rather than on a
         ``constraint_type`` tag: the two-level nodes name the kind in a class
-        now, so the renderer reads the same thing it did before without the
+        now, so the formatter reads the same thing it did before without the
         enum. The spellings this method emits are unchanged -- the branch split
-        is a shape change, not a rendering change.
+        is a shape change, not a formatting change.
         """
         from rhosocial.activerecord.backend.expression.statements import (
             ColumnDefaultConstraint,
@@ -275,7 +275,7 @@ class FirebirdTableMixin:
         for constraint in expr.constraints:
             branch = constraint.branch
             if isinstance(branch, ColumnDefaultConstraint):
-                # ``DEFAULT`` is rendered through its own branch value rather
+                # ``DEFAULT`` is formatted through its own branch value rather
                 # than through the constraint clause, because Firebird requires
                 # the DEFAULT clause to follow the data type directly -- it must
                 # be emitted *before* NOT NULL / UNIQUE (see below), which is
@@ -294,14 +294,14 @@ class FirebirdTableMixin:
             # no ``GENERATED ALWAYS AS`` spelling at all, so a
             # ``ColumnGeneratedConstraint`` that arrives through the constraint
             # list (the ``generated_expression`` channel is handled above) must
-            # not be delegated to core's ``GENERATED ALWAYS`` renderer.
+            # not be delegated to core's ``GENERATED ALWAYS`` formatter.
             if isinstance(branch, ColumnGeneratedConstraint):
                 gen_sql, gen_params = branch.expression.to_sql()
                 constraint_parts.append(f"COMPUTED BY ({gen_sql})")
                 params.extend(gen_params)
                 continue
             # Everything else -- PRIMARY KEY, UNIQUE, NOT NULL, NULL, CHECK,
-            # REFERENCES, a generated column -- is rendered by the shared
+            # REFERENCES, a generated column -- is formatted by the shared
             # ``format_column_constraint``, which owns the production-level
             # ``CONSTRAINT <name>`` prefix and the branch dispatch. Routing them
             # through it rather than re-spelling each kind here is what keeps a
@@ -311,7 +311,7 @@ class FirebirdTableMixin:
             suffix, suffix_params = self.format_column_constraint(constraint)
             suffix = suffix.strip()
             # A constraint this dialect intentionally drops -- the explicit
-            # NULL clause, which Firebird's grammar rejects -- renders as an
+            # NULL clause, which Firebird's grammar rejects -- formats as an
             # empty suffix. Appending it would leave a stray space in the
             # joined column definition ("DEFAULT 0 )"), so skip it entirely.
             if suffix:

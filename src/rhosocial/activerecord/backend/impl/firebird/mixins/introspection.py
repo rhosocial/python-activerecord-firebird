@@ -90,7 +90,7 @@ class FirebirdIntrospectionMixin:
 
     The support switches answer for the dialect; the formatters write the
     SQL. They were previously spread over a ``INTROSPECTION_QUERIES`` mapping
-    and a set of ``_make_*`` builders on the introspector, which meant the
+    and a set of ``_make_*`` helpers on the introspector, which meant the
     same query existed twice and the formatters -- the only copy the
     expression layer can reach -- did not exist at all.
     """
@@ -329,7 +329,7 @@ class FirebirdIntrospectionMixin:
     def format_database_info_query_statement(
         self, expr: "DatabaseInfoQueryStatement"
     ) -> tuple:
-        """Render the database informational query.
+        """Format the database informational query.
 
         ``MON$DATABASE_NAME`` is the attachment's file path, which is the
         only name a Firebird database has.
@@ -345,7 +345,7 @@ class FirebirdIntrospectionMixin:
     def format_table_list_query_statement(
         self, expr: "TableListQueryStatement"
     ) -> tuple:
-        """Render the table (and view) listing.
+        """Format the table (and view) listing.
 
         ``RDB$SYSTEM_FLAG = 0`` drops the catalogue's own relations and
         ``RDB$VIEW_BLR IS NULL`` drops views; both are conditions of the
@@ -398,7 +398,7 @@ class FirebirdIntrospectionMixin:
     def format_table_info_query_statement(
         self, expr: "TableInfoQueryStatement"
     ) -> tuple:
-        """Render the single-relation question.
+        """Format the single-relation question.
 
         The core's ``get_table_info`` synthesizes its answer from the list,
         column, index and foreign-key questions, so this one is not on that
@@ -436,7 +436,7 @@ class FirebirdIntrospectionMixin:
     def format_column_info_query_statement(
         self, expr: "ColumnInfoQueryStatement"
     ) -> tuple:
-        """Render one relation's columns, with the domain each is built on.
+        """Format one relation's columns, with the domain each is declared on.
 
         ``RDB$RELATION_FIELDS`` holds the per-column facts and ``RDB$FIELDS``
         the domain the column was declared from, so the two are joined
@@ -488,7 +488,7 @@ class FirebirdIntrospectionMixin:
     def format_index_info_query_statement(
         self, expr: "IndexInfoQueryStatement"
     ) -> tuple:
-        """Render one relation's indexes with their key columns, in key order.
+        """Format one relation's indexes with their key columns, in key order.
 
         The constraint read is a left join on the same relation and index: a
         primary-key index and the constraint that owns it are two rows about
@@ -502,7 +502,7 @@ class FirebirdIntrospectionMixin:
         ``RDB$EXPRESSION_SOURCE`` the text of an expression index (whose
         segment rows carry no ``RDB$FIELD_NAME``). All three are read by the
         parser; the access method is not in the catalogue because Firebird
-        builds B-tree indexes only.
+        creates B-tree indexes only.
         """
         params = expr.get_params()
         self.reject_namespace(params.get("schema"))
@@ -568,7 +568,7 @@ class FirebirdIntrospectionMixin:
     def format_foreign_key_query_statement(
         self, expr: "ForeignKeyQueryStatement"
     ) -> tuple:
-        """Render one relation's outgoing foreign keys, with their targets.
+        """Format one relation's outgoing foreign keys, with their targets.
 
         A foreign key is spelled across four relations and read as eight
         joins:
@@ -717,7 +717,7 @@ class FirebirdIntrospectionMixin:
     def format_view_list_query_statement(
         self, expr: "ViewListQueryStatement"
     ) -> tuple:
-        """Render the database's views.
+        """Format the database's views.
 
         ``RDB$VIEW_BLR IS NOT NULL`` is what makes a relation a view;
         ``RDB$VIEW_SOURCE`` carries its text.
@@ -744,7 +744,7 @@ class FirebirdIntrospectionMixin:
     def format_view_info_query_statement(
         self, expr: "ViewInfoQueryStatement"
     ) -> tuple:
-        """Render the single-view question, narrowed by name."""
+        """Format the single-view question, narrowed by name."""
         params = expr.get_params()
         self.reject_namespace(params.get("schema"))
         return select_sql(
@@ -769,7 +769,7 @@ class FirebirdIntrospectionMixin:
     def format_trigger_list_query_statement(
         self, expr: "TriggerListQueryStatement"
     ) -> tuple:
-        """Render the trigger listing, optionally for one relation.
+        """Format the trigger listing, optionally for one relation.
 
         ``RDB$RELATION_NAME IS NOT NULL`` excludes database-level triggers:
         their rows have no table, and the result type is a table trigger's.
@@ -806,7 +806,7 @@ class FirebirdIntrospectionMixin:
     def format_trigger_info_query_statement(
         self, expr: "TriggerInfoQueryStatement"
     ) -> tuple:
-        """Render the single-trigger question, narrowed by name."""
+        """Format the single-trigger question, narrowed by name."""
         params = expr.get_params()
         self.reject_namespace(params.get("schema"))
         return select_sql(
@@ -839,7 +839,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_generator_list_query_statement(
         self, expr: "FirebirdGeneratorListQueryStatement"
     ) -> tuple:
-        """Render the generator (sequence) listing.
+        """Format the generator (sequence) listing.
 
         ``RDB$GENERATORS`` records the name and the system flag, but **not
         the value**: the number a generator has reached is engine state, not
@@ -905,11 +905,11 @@ class FirebirdIntrospectionMixin:
     def format_firebird_generator_value_query_statement(
         self, expr: "FirebirdGeneratorValueQueryStatement"
     ) -> tuple:
-        """Render one generator's current value.
+        """Format one generator's current value.
 
         ``GEN_ID(<name>, 0)`` increments by zero and returns the result, so
         it is a read. A generator name cannot be a bind parameter, which is
-        why the name is rendered as an identifier while the step stays a
+        why the name is formatted as an identifier while the step stays a
         literal -- both are arguments of the function, and this is the one
         function whose name argument is not data.
         """
@@ -931,7 +931,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_domain_list_query_statement(
         self, expr: "FirebirdDomainListQueryStatement"
     ) -> tuple:
-        """Render the domain listing.
+        """Format the domain listing.
 
         One relation, not two. ``RDB$FIELDS`` is where Firebird keeps "the
         definitions of columns and domains, both system and custom"; there
@@ -1012,7 +1012,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_domain_info_query_statement(
         self, expr: "FirebirdDomainInfoQueryStatement"
     ) -> tuple:
-        """Render one domain.
+        """Format one domain.
 
         The listing's projection and joins, narrowed by name. Sharing the shape
         rather than writing a second one keeps "what a domain is" stated once:
@@ -1061,7 +1061,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_exception_list_query_statement(
         self, expr: "FirebirdExceptionListQueryStatement"
     ) -> tuple:
-        """Render the exception listing.
+        """Format the exception listing.
 
         ``RDB$EXCEPTIONS`` holds the name, the number a ``WHEN`` clause names
         and the message text, so one read answers the whole family.
@@ -1095,7 +1095,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_exception_info_query_statement(
         self, expr: "FirebirdExceptionInfoQueryStatement"
     ) -> tuple:
-        """Render one exception, with the listing's projection."""
+        """Format one exception, with the listing's projection."""
         params = expr.get_params()
         return select_sql(
             self,
@@ -1119,7 +1119,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_procedure_list_query_statement(
         self, expr: "FirebirdProcedureListQueryStatement"
     ) -> tuple:
-        """Render the stored-procedure listing.
+        """Format the stored-procedure listing.
 
         ``RDB$PROCEDURE_SOURCE`` is selected only when asked for: it is a blob
         holding the whole PSQL body, and a listing that carries every body is a
@@ -1170,7 +1170,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_procedure_parameter_query_statement(
         self, expr: "FirebirdProcedureParameterQueryStatement"
     ) -> tuple:
-        """Render one procedure's parameters.
+        """Format one procedure's parameters.
 
         Inputs and outputs share ``RDB$PROCEDURE_PARAMETERS``; the type column
         and the position order them, so the caller reads one ordered list
@@ -1220,7 +1220,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_function_list_query_statement(
         self, expr: "FirebirdFunctionListQueryStatement"
     ) -> tuple:
-        """Render the function listing, PSQL and legacy UDF alike.
+        """Format the function listing, PSQL and legacy UDF alike.
 
         ``RDB$LEGACY_FLAG`` is what tells the two apart: a legacy UDF names a
         ``RDB$MODULE_NAME`` and an ``RDB$ENTRYPOINT``, a PSQL function carries
@@ -1275,7 +1275,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_function_argument_query_statement(
         self, expr: "FirebirdFunctionArgumentQueryStatement"
     ) -> tuple:
-        """Render one function's arguments.
+        """Format one function's arguments.
 
         ``RDB$FUNCTION_ARGUMENTS`` carries the type descriptor inline rather
         than through ``RDB$FIELD_SOURCE``, which is why this projection names
@@ -1311,7 +1311,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_constraint_list_query_statement(
         self, expr: "FirebirdConstraintListQueryStatement"
     ) -> tuple:
-        """Render constraints of every kind, with the CHECK predicate when any.
+        """Format constraints of every kind, with the CHECK predicate when any.
 
         ``RDB$RELATION_CONSTRAINTS`` states the constraint; the CHECK predicate
         is the source of the trigger ``RDB$CHECK_CONSTRAINTS`` points at, so
@@ -1402,7 +1402,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_role_list_query_statement(
         self, expr: "FirebirdRoleListQueryStatement"
     ) -> tuple:
-        """Render the role listing.
+        """Format the role listing.
 
         ``RDB$SYSTEM_PRIVILEGES`` says whether the role carries system
         privileges, which is a different fact from owning ordinary grants and
@@ -1445,7 +1445,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_privilege_query_statement(
         self, expr: "FirebirdPrivilegeQueryStatement"
     ) -> tuple:
-        """Render grants, from ``RDB$USER_PRIVILEGES``.
+        """Format grants, from ``RDB$USER_PRIVILEGES``.
 
         One relation holds both halves of ``GRANT``: SQL privileges on a
         relation, view or procedure, and system privileges, which Firebird 4
@@ -1521,7 +1521,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_charset_list_query_statement(
         self, expr: "FirebirdCharsetListQueryStatement"
     ) -> tuple:
-        """Render the character-set listing.
+        """Format the character-set listing.
 
         No system filter: ``RDB$CHARACTER_SETS`` is almost entirely built-in
         sets, and a listing that hid them would answer nothing a caller wants.
@@ -1546,7 +1546,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_collation_list_query_statement(
         self, expr: "FirebirdCollationListQueryStatement"
     ) -> tuple:
-        """Render collations, with their character set's name.
+        """Format collations, with their character set's name.
 
         The relation only stores ``RDB$CHARACTER_SET_ID``; the name a caller
         recognises lives one join away, and an id alone would make the caller
@@ -1595,7 +1595,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_dependency_query_statement(
         self, expr: "FirebirdDependencyQueryStatement"
     ) -> tuple:
-        """Render dependency edges, optionally narrowed to one object.
+        """Format dependency edges, optionally narrowed to one object.
 
         The filter matches either end, because "what does this depend on" and
         "what depends on this" are the same table read in opposite directions,
@@ -1645,7 +1645,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_view_relation_query_statement(
         self, expr: "FirebirdViewRelationQueryStatement"
     ) -> tuple:
-        """Render the relations a view reads.
+        """Format the relations a view reads.
 
         ``RDB$VIEW_CONTEXT`` is the number the view's compiled ``BLR`` uses for
         that relation, and ``RDB$CONTEXT_NAME`` is the alias its ``SELECT``
@@ -1684,7 +1684,7 @@ class FirebirdIntrospectionMixin:
     def format_firebird_publication_list_query_statement(
         self, expr: "FirebirdPublicationListQueryStatement"
     ) -> tuple:
-        """Render the publication listing (Firebird 4 and later).
+        """Format the publication listing (Firebird 4 and later).
 
         The relation is absent on older servers, which the support switch
         reports; the formatter is written once and does not branch on version.
@@ -1851,7 +1851,7 @@ class FirebirdIntrospectionMixin:
         at prepare time on them. Their null count and the table's row count are
         answerable and are answered.
 
-        An empty column list renders the row with the table's own facts and no
+        An empty column list formats the row with the table's own facts and no
         column groups; the parser reads it as an empty profile, which is the
         truth about a table with no columns and not an error.
         """
@@ -1885,7 +1885,7 @@ class FirebirdIntrospectionMixin:
         listing -- NULL is a legitimate member of a column's domain.
 
         The row bound goes through the dialect's own ``LIMIT``/``OFFSET``
-        renderer, which spells ``FETCH NEXT ... ROWS ONLY`` from Firebird 3 and
+        formatter, which spells ``FETCH NEXT ... ROWS ONLY`` from Firebird 3 and
         ``ROWS m TO n`` before it. Writing either word here would pin the family
         to a version floor this backend does not otherwise impose, and the
         caller's integer stays a bind parameter rather than being spliced into
@@ -2002,7 +2002,7 @@ class FirebirdIntrospectionMixin:
         tables rather than one ``RDB$`` relation: the question is a relation
         between two objects, so both sides are carried explicitly and their
         identifiers are the dialect's to quote. The aliases ``l`` and ``r`` are
-        what keep the two columns apart in the rendered statement, and they are
+        what keep the two columns apart in the formatted statement, and they are
         quoted like every other identifier.
 
         The row carries both fractions because neither is meaningful alone. A

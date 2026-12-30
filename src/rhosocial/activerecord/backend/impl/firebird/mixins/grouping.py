@@ -37,10 +37,10 @@ class FirebirdGroupingMixin:
         return False
 
     def format_grouping_clause(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
-        """Render a grouping clause, refusing the operations Firebird lacks.
+        """Format a grouping clause, refusing the operations Firebird lacks.
 
         The shared formatter already consults each probe before spelling, so
-        Firebird declares the member here and delegates the rendering rather
+        Firebird declares the member here and delegates the formatting rather
         than copying the implementation.
         """
         return AdvancedGroupingMixin.format_grouping_clause(self, expr)

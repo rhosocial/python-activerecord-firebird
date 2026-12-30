@@ -42,7 +42,7 @@ class FirebirdLockingMixin:
         # Firebird's only row-lock clause is ``WITH LOCK``. The standard
         # ``FOR UPDATE`` spelling is not a lock: an unfetched cursor holds
         # nothing, and even a fetched one does not block other transactions.
-        # Rendering it would promise a lock the server never takes, so the
+        # Formatting it would promise a lock the server never takes, so the
         # clause is always ``WITH LOCK``. NOWAIT has no statement-level
         # spelling either: immediacy on conflict comes from the transaction's
         # ``NO WAIT`` wait mode, so it does not change the clause.

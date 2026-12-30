@@ -39,7 +39,7 @@ def _norm_version(version: Optional[Tuple[int, ...]]) -> Optional[Tuple[int, ...
     Python compares tuples element-wise and treats a shorter tuple as less
     than a longer one when they are equal prefixes, so ``(4, 0) < (4, 0, 0)``
     is ``True``. Without normalization every capability gate rejected
-    dialects built from two-component versions such as
+    dialects created from two-component versions such as
     ``FirebirdDialect((4, 0))``. All version comparisons must go through
     this helper before being evaluated against a boundary constant.
     """

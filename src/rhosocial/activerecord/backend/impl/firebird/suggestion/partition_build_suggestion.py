@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/firebird/suggestion/partition_build_suggestion.py
-"""Firebird's partition build suggestion.
+"""Firebird's partition suggestion.
 
 Firebird has no table partitioning, so there is no mechanism to suggest for any
 strategy. The refusal is explicit, not silence: the caller can report it as
@@ -17,7 +17,7 @@ from ._common import FirebirdPartitionSuggestionBase, _refused
 
 
 class FirebirdPartitionBuildSuggestionMixin(FirebirdPartitionSuggestionBase):
-    """Answer Firebird's lack of partitioning explicitly at partition build."""
+    """Answer Firebird's lack of partitioning explicitly, when a partition is requested."""
 
     def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         return _refused(

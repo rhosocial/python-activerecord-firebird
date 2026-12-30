@@ -73,7 +73,7 @@ class FirebirdTypeParser:
     One concept in, one class out: every member of a concept's ``SPELLINGS``
     maps to that concept's class, so ``character varying`` is a ``VarCharType``
     and never a ``CharType``. Every returned type is bound to the dialect so
-    it can be rendered straight back into a column definition.
+    it can be formatted straight back into a column definition.
     """
 
     def __init__(self, dialect):
@@ -108,8 +108,8 @@ class FirebirdTypeParser:
     # The optional precision group is matched **so it can be refused**, not so
     # it can be read: no Firebird ``TIME``/``TIMESTAMP`` declaration carries
     # one, so ``TIMESTAMP(4) WITH TIME ZONE`` is not a Firebird type name and
-    # turning it into a class whose renderer then raises would leave the
-    # parser accepting a declaration it cannot render back.
+    # turning it into a class whose formatter then raises would leave the
+    # parser accepting a declaration it cannot format back.
     _ZONED_TIME_TYPES = (
         ("TIMESTAMP", ("WITH", "TIME", "ZONE"), FirebirdTimeStampTzType),
         ("TIME", ("WITH", "TIME", "ZONE"), FirebirdTimeTzType),

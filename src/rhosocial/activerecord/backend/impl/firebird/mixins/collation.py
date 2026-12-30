@@ -29,7 +29,7 @@ class FirebirdCollationMixin:
         and it travels there as a named parameter, so there is no open set
         left for this hook to vet -- only the name, and the schema.
 
-        The schema is refused by name rather than silently dropped: rendering
+        The schema is refused by name rather than silently dropped: formatting
         ``COLLATE UNICODE_CI`` for a request that asked for ``PUBLIC.
         UNICODE_CI`` would answer a question the caller did not ask.
         Firebird's expression-level COLLATE takes a single collation
