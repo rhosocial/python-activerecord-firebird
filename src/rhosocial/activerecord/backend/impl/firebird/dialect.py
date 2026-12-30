@@ -480,7 +480,20 @@ class FirebirdDialect(
         return self.version_at_least((4, 0, 0))
 
     def supports_merge_statement(self) -> bool:
-        return True
+        """Firebird gained the MERGE statement in version 5.0.
+
+        Earlier versions express the upsert with ``UPDATE OR INSERT ... MATCHING``,
+        which is a separate statement (see ``supports_update_or_insert``).
+        """
+        return self.version_at_least((5, 0, 0))
+
+    def supports_merge_do_nothing(self) -> bool:
+        """False: Firebird's WHEN branches act; there is no DO NOTHING."""
+        return False
+
+    def supports_merge_when_not_matched_by_source(self) -> bool:
+        """BY SOURCE arrived with the statement itself (Firebird 5.0)."""
+        return self.supports_merge_statement()
 
     def supports_for_update_skip_locked(self) -> bool:
         return self.supports_skip_locked()
@@ -507,7 +520,8 @@ class FirebirdDialect(
         return True
 
     def supports_merge(self) -> bool:
-        return True
+        """Legacy total answer; the statement gate is the version-aware one."""
+        return self.supports_merge_statement()
 
     def supports_execute_block(self) -> bool:
         return True

@@ -1,11 +1,11 @@
 # tests/rhosocial/activerecord_firebird_test/feature/backend/construct/statements/test_merge_statement.py
 """Tests for the Firebird-specific MERGE statement formatter.
 
-Firebird supports MERGE since 2.1, ``WHEN MATCHED THEN DELETE`` / the
-SQL:2008 multi-WHEN form since 3.0, and ``WHEN NOT MATCHED BY SOURCE``
-since 5.0. DELETE is only legal in the ``WHEN MATCHED`` and ``WHEN NOT
-MATCHED BY SOURCE`` branches; the ``WHEN NOT MATCHED`` branch may only
-INSERT. All tests are pure construction — no database connection.
+Firebird has two upsert routes: ``UPDATE OR INSERT ... MATCHING`` (2.1+, the
+statement this backend has always had) and ``MERGE`` (5.0+ only). ``WHEN
+MATCHED`` takes UPDATE SET or DELETE, ``WHEN NOT MATCHED`` takes INSERT only,
+and ``WHEN NOT MATCHED BY SOURCE`` takes UPDATE SET or DELETE. There is no
+``DO NOTHING``. All tests are pure construction -- no database connection.
 """
 
 import pytest
@@ -45,9 +45,7 @@ def _update_action(dialect, **assignments):
     return MergeAction(
         dialect,
         MergeActionType.UPDATE,
-        assignments={
-            col: Column(dialect, col, "src") for col in assignments
-        },
+        assignments={col: Column(dialect, col, "src") for col in assignments},
     )
 
 
@@ -55,9 +53,7 @@ def _insert_action(dialect, **assignments):
     return MergeAction(
         dialect,
         MergeActionType.INSERT,
-        assignments={
-            col: Column(dialect, col, "src") for col in assignments
-        },
+        assignments={col: Column(dialect, col, "src") for col in assignments},
     )
 
 
@@ -67,10 +63,16 @@ class TestMergeResolution:
         resolved = type(dialect).format_merge_statement
         assert resolved == FirebirdDMLOperationMixin.format_merge_statement
 
-    def test_merge_support_declared(self):
+    def test_merge_support_declared_at_five(self):
         dialect = FirebirdDialect((5, 0, 0))
         assert dialect.supports_merge_statement() is True
         assert dialect.supports_merge() is True
+
+    def test_merge_support_is_absent_before_five(self):
+        for version in ((2, 5, 0), (3, 0, 0), (4, 0, 0)):
+            dialect = FirebirdDialect(version)
+            assert dialect.supports_merge_statement() is False, version
+            assert dialect.supports_merge() is False, version
 
 
 class TestMergeMatchedBranches:
@@ -103,8 +105,8 @@ class TestMergeMatchedBranches:
         )
         assert params == (True,)
 
-    def test_matched_delete_fb3(self):
-        dialect = FirebirdDialect((3, 0, 0))
+    def test_matched_delete(self):
+        dialect = FirebirdDialect((5, 0, 0))
         expr = _make_merge(
             dialect,
             when_matched=[MergeAction(dialect, MergeActionType.DELETE)],
@@ -116,13 +118,22 @@ class TestMergeMatchedBranches:
         )
         assert params == ()
 
-    def test_matched_delete_fb2_5_raises(self):
-        dialect = FirebirdDialect((2, 5, 0))
+    def test_matched_insert_raises(self):
+        dialect = FirebirdDialect((5, 0, 0))
         expr = _make_merge(
             dialect,
-            when_matched=[MergeAction(dialect, MergeActionType.DELETE)],
+            when_matched=[_insert_action(dialect, id=True)],
         )
-        with pytest.raises(UnsupportedFeatureError):
+        with pytest.raises(UnsupportedFeatureError, match="WHEN MATCHED branch accepts only"):
+            expr.to_sql()
+
+    def test_do_nothing_raises(self):
+        dialect = FirebirdDialect((5, 0, 0))
+        expr = _make_merge(
+            dialect,
+            when_matched=[MergeAction(dialect, MergeActionType.DO_NOTHING)],
+        )
+        with pytest.raises(UnsupportedFeatureError, match="no DO NOTHING action"):
             expr.to_sql()
 
 
@@ -147,7 +158,16 @@ class TestMergeNotMatchedBranches:
             dialect,
             when_not_matched=[MergeAction(dialect, MergeActionType.DELETE)],
         )
-        with pytest.raises(UnsupportedFeatureError):
+        with pytest.raises(UnsupportedFeatureError, match="WHEN NOT MATCHED branch accepts only"):
+            expr.to_sql()
+
+    def test_not_matched_update_raises(self):
+        dialect = FirebirdDialect((5, 0, 0))
+        expr = _make_merge(
+            dialect,
+            when_not_matched=[_update_action(dialect, name=True)],
+        )
+        with pytest.raises(UnsupportedFeatureError, match="WHEN NOT MATCHED branch accepts only"):
             expr.to_sql()
 
     def test_not_matched_insert_default_values_raises(self):
@@ -156,12 +176,12 @@ class TestMergeNotMatchedBranches:
             dialect,
             when_not_matched=[MergeAction(dialect, MergeActionType.INSERT)],
         )
-        with pytest.raises(UnsupportedFeatureError):
+        with pytest.raises(UnsupportedFeatureError, match="explicit INSERT column list"):
             expr.to_sql()
 
 
 class TestMergeBySource:
-    def test_by_source_update_fb5(self):
+    def test_by_source_update(self):
         dialect = FirebirdDialect((5, 0, 0))
         expr = _make_merge(
             dialect,
@@ -174,7 +194,7 @@ class TestMergeBySource:
         )
         assert params == ()
 
-    def test_by_source_delete_fb5(self):
+    def test_by_source_delete(self):
         dialect = FirebirdDialect((5, 0, 0))
         expr = _make_merge(
             dialect,
@@ -187,22 +207,24 @@ class TestMergeBySource:
         )
         assert params == ()
 
-    def test_by_source_fb3_raises(self):
-        dialect = FirebirdDialect((3, 0, 0))
+    def test_by_source_insert_raises(self):
+        dialect = FirebirdDialect((5, 0, 0))
         expr = _make_merge(
             dialect,
-            by_source=[MergeAction(dialect, MergeActionType.DELETE)],
+            by_source=[_insert_action(dialect, id=True)],
         )
-        with pytest.raises(UnsupportedFeatureError):
+        with pytest.raises(
+            UnsupportedFeatureError, match="WHEN NOT MATCHED BY SOURCE branch accepts only"
+        ):
             expr.to_sql()
 
-    def test_by_source_fb2_5_raises(self):
-        dialect = FirebirdDialect((2, 5, 0))
+    def test_by_source_before_five_raises_at_the_gate(self):
+        dialect = FirebirdDialect((4, 0, 0))
         expr = _make_merge(
             dialect,
             by_source=[MergeAction(dialect, MergeActionType.DELETE)],
         )
-        with pytest.raises(UnsupportedFeatureError):
+        with pytest.raises(UnsupportedFeatureError, match="does not support MERGE"):
             expr.to_sql()
 
 
@@ -229,30 +251,21 @@ class TestMergeVersionBoundaries:
         )
         assert params == ()
 
-    def test_fb2_5_delete_branch_raises_before_by_source(self):
-        dialect = FirebirdDialect((2, 5, 0))
+    def test_merge_on_fb4_raises_at_the_gate(self):
+        dialect = FirebirdDialect((4, 0, 0))
         expr = _make_merge(
             dialect,
-            when_matched=[MergeAction(dialect, MergeActionType.DELETE)],
+            when_matched=[_update_action(dialect, name=True)],
             when_not_matched=[_insert_action(dialect, id=True)],
-            by_source=[MergeAction(dialect, MergeActionType.DELETE)],
         )
-        with pytest.raises(UnsupportedFeatureError):
+        with pytest.raises(UnsupportedFeatureError, match="does not support MERGE"):
             expr.to_sql()
 
-    def test_fb3_delete_ok_by_source_raises(self):
-        dialect = FirebirdDialect((3, 0, 0))
-        expr = _make_merge(
-            dialect,
-            when_matched=[MergeAction(dialect, MergeActionType.DELETE)],
-            when_not_matched=[_insert_action(dialect, id=True)],
-            by_source=[MergeAction(dialect, MergeActionType.DELETE)],
-        )
-        with pytest.raises(UnsupportedFeatureError):
-            expr.to_sql()
 
-    def test_update_or_insert_unaffected(self):
+class TestUpdateOrInsert:
+    def test_update_or_insert_is_the_pre_five_route(self):
         dialect = FirebirdDialect((2, 5, 0))
+        assert dialect.supports_update_or_insert() is True
         expr = FirebirdUpdateOrInsertStatement(
             dialect,
             Table(dialect, "products"),
@@ -262,6 +275,6 @@ class TestMergeVersionBoundaries:
             returning_columns=["id"],
         )
         sql, params = expr.to_sql()
-        assert sql.startswith("UPDATE OR INSERT INTO \"PRODUCTS\"")
+        assert sql.startswith('UPDATE OR INSERT INTO "PRODUCTS"')
         assert "MATCHING" in sql
         assert params == (1, "Product A", 19.99)

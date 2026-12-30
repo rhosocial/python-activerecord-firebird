@@ -195,21 +195,21 @@ class FirebirdDMLOperationMixin:
         return ' '.join(parts), tuple(all_params)
 
     def format_merge_statement(self, expr: "MergeStatement") -> Tuple[str, tuple]:
-        """Format MERGE statement using Firebird's supported syntax.
+        """Format MERGE using Firebird 5's grammar.
 
-        Firebird supports MERGE since 2.1. The ``WHEN MATCHED THEN
-        DELETE`` branch and the SQL:2008 multi-WHEN form require Firebird
-        3.0, and ``WHEN NOT MATCHED BY SOURCE`` requires Firebird 5.0.
-        DELETE is only legal in the ``WHEN MATCHED`` and ``WHEN NOT
-        MATCHED BY SOURCE`` branches; the ``WHEN NOT MATCHED`` branch may
-        only INSERT.
+        ``WHEN MATCHED`` takes UPDATE SET or DELETE, ``WHEN NOT MATCHED [BY
+        TARGET]`` takes INSERT only, and ``WHEN NOT MATCHED BY SOURCE`` takes
+        UPDATE SET or DELETE. There is no DO NOTHING action. Firebird 3 and 4
+        have no MERGE statement at all -- they use ``UPDATE OR INSERT ... MATCHING``
+        -- so the statement is gated at 5.0.
 
         Raises:
             TypeError: ``MergeStatement.target_table`` is not a Table. Another
                 object kind would have had its own name rendered as the merge
                 target.
-            UnsupportedFeatureError: The branch structure is not one Firebird's
-                grammar accepts at this engine version.
+            UnsupportedFeatureError: The statement is unavailable (before 5.0),
+                a DO NOTHING or BY SOURCE action is unavailable, or an action is
+                illegal in its branch.
         """
         from rhosocial.activerecord.backend.expression.statements import MergeActionType
 
@@ -218,8 +218,7 @@ class FirebirdDMLOperationMixin:
                 f"MergeStatement.target_table must be a Table, "
                 f"got {type(expr.target_table).__name__}"
             )
-
-        version = self.version_or_none or (2, 5, 0)
+        self.validate_merge_statement_gate(expr)
 
         all_params: List[Any] = []
         target_sql, target_params = expr.target_table.to_sql()
@@ -232,6 +231,7 @@ class FirebirdDMLOperationMixin:
         merge_sql_parts = [f"MERGE INTO {target_sql}", f"USING {source_sql}", f"ON {on_sql}"]
 
         for action in expr.when_matched:
+            self.validate_merge_action(action, "WHEN MATCHED")
             action_sql_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -248,17 +248,11 @@ class FirebirdDMLOperationMixin:
                     all_params.extend(as_params)
                 action_sql_parts.append(f"THEN UPDATE SET {', '.join(assignments)}")
             elif action.action_type == MergeActionType.DELETE:
-                if _norm_version(version) < (3, 0, 0):
-                    raise UnsupportedFeatureError(
-                        self.name,
-                        "MERGE ... WHEN MATCHED THEN DELETE",
-                        "Firebird 3.0 or later is required for the DELETE "
-                        "branch in a MERGE statement.",
-                    )
                 action_sql_parts.append("THEN DELETE")
             merge_sql_parts.append(" ".join(action_sql_parts))
 
         for action in expr.when_not_matched:
+            self.validate_merge_action(action, "WHEN NOT MATCHED")
             action_sql_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
@@ -284,24 +278,10 @@ class FirebirdDMLOperationMixin:
                 action_sql_parts.append(
                     f"THEN INSERT ({', '.join(insert_cols)}) VALUES ({', '.join(insert_vals)})"
                 )
-            else:
-                raise UnsupportedFeatureError(
-                    self.name,
-                    "MERGE ... WHEN NOT MATCHED THEN DELETE",
-                    "Firebird only allows INSERT in the WHEN NOT MATCHED "
-                    "branch. Use WHEN NOT MATCHED BY SOURCE THEN DELETE "
-                    "(Firebird 5.0) for deletes.",
-                )
             merge_sql_parts.append(" ".join(action_sql_parts))
 
         for action in expr.when_not_matched_by_source:
-            if _norm_version(version) < (5, 0, 0):
-                raise UnsupportedFeatureError(
-                    self.name,
-                    "MERGE ... WHEN NOT MATCHED BY SOURCE",
-                    "Firebird 5.0 or later is required for WHEN NOT MATCHED "
-                    "BY SOURCE.",
-                )
+            self.validate_merge_action(action, "WHEN NOT MATCHED BY SOURCE")
             action_sql_parts = []
             if action.condition:
                 cond_sql, cond_params = action.condition.to_sql()
