@@ -6,6 +6,10 @@ statement this backend has always had) and ``MERGE`` (5.0+ only). ``WHEN
 MATCHED`` takes UPDATE SET or DELETE, ``WHEN NOT MATCHED`` takes INSERT only,
 and ``WHEN NOT MATCHED BY SOURCE`` takes UPDATE SET or DELETE. There is no
 ``DO NOTHING``. All tests are pure construction -- no database connection.
+
+Each case constructs the statement it exercises -- ``MergeStatement`` with its
+target, source and ``MergeAction`` branches -- at the point of use, so the node
+under test is the one written in the test.
 """
 
 import pytest
@@ -24,37 +28,6 @@ from rhosocial.activerecord.backend.impl.firebird.expression.statements import (
     FirebirdUpdateOrInsertStatement,
 )
 from rhosocial.activerecord.backend.impl.firebird.mixins.dml import FirebirdDMLOperationMixin
-
-
-def _make_merge(dialect, when_matched=None, when_not_matched=None, by_source=None):
-    """Build a MERGE expression over a simple two-column target/source pair."""
-    return MergeStatement(
-        dialect,
-        target_table=Table(dialect, "tgt"),
-        source=NamedRelationRef(dialect, Table(dialect, "src")),
-        on_condition=ComparisonPredicate(
-            dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
-        ),
-        when_matched=when_matched or [],
-        when_not_matched=when_not_matched or [],
-        when_not_matched_by_source=by_source or [],
-    )
-
-
-def _update_action(dialect, **assignments):
-    return MergeAction(
-        dialect,
-        MergeActionType.UPDATE,
-        assignments={col: Column(dialect, col, "src") for col in assignments},
-    )
-
-
-def _insert_action(dialect, **assignments):
-    return MergeAction(
-        dialect,
-        MergeActionType.INSERT,
-        assignments={col: Column(dialect, col, "src") for col in assignments},
-    )
 
 
 class TestMergeResolution:
@@ -78,9 +51,23 @@ class TestMergeResolution:
 class TestMergeMatchedBranches:
     def test_matched_update(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            when_matched=[_update_action(dialect, name=True, price=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={
+                        "name": Column(dialect, "name", "src"),
+                        "price": Column(dialect, "price", "src"),
+                    },
+                )
+            ],
         )
         sql, params = expr.to_sql()
         assert sql == (
@@ -92,11 +79,23 @@ class TestMergeMatchedBranches:
 
     def test_matched_update_with_condition(self):
         dialect = FirebirdDialect((5, 0, 0))
-        action = _update_action(dialect, name=True)
+        action = MergeAction(
+            dialect,
+            MergeActionType.UPDATE,
+            assignments={"name": Column(dialect, "name", "src")},
+        )
         action.condition = ComparisonPredicate(
             dialect, "=", Column(dialect, "active", "src"), Parameter(dialect, True)
         )  # noqa: E712
-        expr = _make_merge(dialect, when_matched=[action])
+        expr = MergeStatement(
+            dialect,
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_matched=[action],
+        )
         sql, params = expr.to_sql()
         assert sql == (
             'MERGE INTO "TGT" USING "SRC" ON "TGT"."ID" = "SRC"."ID" '
@@ -107,8 +106,13 @@ class TestMergeMatchedBranches:
 
     def test_matched_delete(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
             when_matched=[MergeAction(dialect, MergeActionType.DELETE)],
         )
         sql, params = expr.to_sql()
@@ -120,17 +124,33 @@ class TestMergeMatchedBranches:
 
     def test_matched_insert_raises(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            when_matched=[_insert_action(dialect, id=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={"id": Column(dialect, "id", "src")},
+                )
+            ],
         )
         with pytest.raises(UnsupportedFeatureError, match="WHEN MATCHED branch accepts only"):
             expr.to_sql()
 
     def test_do_nothing_raises(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
             when_matched=[MergeAction(dialect, MergeActionType.DO_NOTHING)],
         )
         with pytest.raises(UnsupportedFeatureError, match="no DO NOTHING action"):
@@ -140,9 +160,23 @@ class TestMergeMatchedBranches:
 class TestMergeNotMatchedBranches:
     def test_not_matched_insert(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            when_not_matched=[_insert_action(dialect, id=True, name=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={
+                        "id": Column(dialect, "id", "src"),
+                        "name": Column(dialect, "name", "src"),
+                    },
+                )
+            ],
         )
         sql, params = expr.to_sql()
         assert sql == (
@@ -154,8 +188,13 @@ class TestMergeNotMatchedBranches:
 
     def test_not_matched_delete_raises(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
             when_not_matched=[MergeAction(dialect, MergeActionType.DELETE)],
         )
         with pytest.raises(UnsupportedFeatureError, match="WHEN NOT MATCHED branch accepts only"):
@@ -163,17 +202,33 @@ class TestMergeNotMatchedBranches:
 
     def test_not_matched_update_raises(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            when_not_matched=[_update_action(dialect, name=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "src")},
+                )
+            ],
         )
         with pytest.raises(UnsupportedFeatureError, match="WHEN NOT MATCHED branch accepts only"):
             expr.to_sql()
 
     def test_not_matched_insert_default_values_raises(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
             when_not_matched=[MergeAction(dialect, MergeActionType.INSERT)],
         )
         with pytest.raises(UnsupportedFeatureError, match="explicit INSERT column list"):
@@ -183,9 +238,20 @@ class TestMergeNotMatchedBranches:
 class TestMergeBySource:
     def test_by_source_update(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            by_source=[_update_action(dialect, name=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_not_matched_by_source=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "src")},
+                )
+            ],
         )
         sql, params = expr.to_sql()
         assert sql == (
@@ -196,9 +262,14 @@ class TestMergeBySource:
 
     def test_by_source_delete(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            by_source=[MergeAction(dialect, MergeActionType.DELETE)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_not_matched_by_source=[MergeAction(dialect, MergeActionType.DELETE)],
         )
         sql, params = expr.to_sql()
         assert sql == (
@@ -209,9 +280,20 @@ class TestMergeBySource:
 
     def test_by_source_insert_raises(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            by_source=[_insert_action(dialect, id=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_not_matched_by_source=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={"id": Column(dialect, "id", "src")},
+                )
+            ],
         )
         with pytest.raises(
             UnsupportedFeatureError, match="WHEN NOT MATCHED BY SOURCE branch accepts only"
@@ -220,9 +302,14 @@ class TestMergeBySource:
 
     def test_by_source_before_five_raises_at_the_gate(self):
         dialect = FirebirdDialect((4, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            by_source=[MergeAction(dialect, MergeActionType.DELETE)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_not_matched_by_source=[MergeAction(dialect, MergeActionType.DELETE)],
         )
         with pytest.raises(UnsupportedFeatureError, match="does not support MERGE"):
             expr.to_sql()
@@ -231,14 +318,32 @@ class TestMergeBySource:
 class TestMergeVersionBoundaries:
     def test_full_merge_fb5(self):
         dialect = FirebirdDialect((5, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
             when_matched=[
-                _update_action(dialect, name=True),
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "src")},
+                ),
                 MergeAction(dialect, MergeActionType.DELETE),
             ],
-            when_not_matched=[_insert_action(dialect, id=True, name=True)],
-            by_source=[MergeAction(dialect, MergeActionType.DELETE)],
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={
+                        "id": Column(dialect, "id", "src"),
+                        "name": Column(dialect, "name", "src"),
+                    },
+                )
+            ],
+            when_not_matched_by_source=[MergeAction(dialect, MergeActionType.DELETE)],
         )
         sql, params = expr.to_sql()
         assert sql == (
@@ -253,10 +358,27 @@ class TestMergeVersionBoundaries:
 
     def test_merge_on_fb4_raises_at_the_gate(self):
         dialect = FirebirdDialect((4, 0, 0))
-        expr = _make_merge(
+        expr = MergeStatement(
             dialect,
-            when_matched=[_update_action(dialect, name=True)],
-            when_not_matched=[_insert_action(dialect, id=True)],
+            target_table=Table(dialect, "tgt"),
+            source=NamedRelationRef(dialect, Table(dialect, "src")),
+            on_condition=ComparisonPredicate(
+                dialect, "=", Column(dialect, "id", "tgt"), Column(dialect, "id", "src")
+            ),
+            when_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.UPDATE,
+                    assignments={"name": Column(dialect, "name", "src")},
+                )
+            ],
+            when_not_matched=[
+                MergeAction(
+                    dialect,
+                    MergeActionType.INSERT,
+                    assignments={"id": Column(dialect, "id", "src")},
+                )
+            ],
         )
         with pytest.raises(UnsupportedFeatureError, match="does not support MERGE"):
             expr.to_sql()
