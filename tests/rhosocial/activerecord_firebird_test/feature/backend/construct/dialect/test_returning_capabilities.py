@@ -46,7 +46,7 @@ class TestDialectFormatting:
 
     def test_returning_into_is_refused(self, dialect):
         clause = ReturningClause(
-            dialect, expressions=[Column(dialect, "id")], output_into=":new_id"
+            dialect, expressions=[Column(dialect, "id")], output_into=(":new_id",)
         )
         with pytest.raises(UnsupportedFeatureError, match="RETURNING ... INTO"):
             dialect.format_returning_clause(clause)
