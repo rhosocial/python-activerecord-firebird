@@ -80,7 +80,7 @@ class FirebirdGeneratorListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_generator_list_query_statement"
 
     def __repr__(self) -> str:
@@ -104,7 +104,7 @@ class FirebirdGeneratorValueQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_generator_value_query_statement"
 
     def __repr__(self) -> str:
@@ -129,7 +129,7 @@ class FirebirdDomainListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_domain_list_query_statement"
 
     def __repr__(self) -> str:
@@ -157,7 +157,7 @@ class FirebirdDomainInfoQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_domain_info_query_statement"
 
     def __repr__(self) -> str:
@@ -181,7 +181,7 @@ class FirebirdExceptionListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_exception_list_query_statement"
 
     def __repr__(self) -> str:
@@ -205,7 +205,7 @@ class FirebirdExceptionInfoQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_exception_info_query_statement"
 
     def __repr__(self) -> str:
@@ -239,7 +239,7 @@ class FirebirdProcedureListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_procedure_list_query_statement"
 
     def __repr__(self) -> str:
@@ -268,7 +268,7 @@ class FirebirdProcedureParameterQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_procedure_parameter_query_statement"
 
     def __repr__(self) -> str:
@@ -305,7 +305,7 @@ class FirebirdFunctionListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_function_list_query_statement"
 
     def __repr__(self) -> str:
@@ -330,7 +330,7 @@ class FirebirdFunctionArgumentQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_function_argument_query_statement"
 
     def __repr__(self) -> str:
@@ -379,7 +379,7 @@ class FirebirdConstraintListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_constraint_list_query_statement"
 
     def __repr__(self) -> str:
@@ -406,7 +406,7 @@ class FirebirdRoleListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_role_list_query_statement"
 
     def __repr__(self) -> str:
@@ -448,7 +448,7 @@ class FirebirdPrivilegeQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_privilege_query_statement"
 
     def __repr__(self) -> str:
@@ -475,7 +475,7 @@ class FirebirdCharsetListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_charset_list_query_statement"
 
     def __repr__(self) -> str:
@@ -500,7 +500,7 @@ class FirebirdCollationListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_collation_list_query_statement"
 
     def __repr__(self) -> str:
@@ -535,7 +535,7 @@ class FirebirdDependencyQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_dependency_query_statement"
 
     def __repr__(self) -> str:
@@ -567,7 +567,7 @@ class FirebirdViewRelationQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_view_relation_query_statement"
 
     def __repr__(self) -> str:
@@ -596,7 +596,7 @@ class FirebirdPublicationListQueryStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatter that formats this statement."""
+        """The dialect formatter for this statement."""
         return "format_firebird_publication_list_query_statement"
 
     def __repr__(self) -> str:
