@@ -12,7 +12,7 @@ Covers bugs found in rbac cross-backend testing:
 - BooleanType with DEFAULT True must be accepted.
 - TimestampType must map to TIMESTAMP.
 """
-from rhosocial.activerecord.base.derivation import TableDeriver
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 import pytest
 
@@ -35,7 +35,7 @@ def dialect():
 
 def _id_column(dialect, data_type, **kwargs):
     """Build an integer auto-increment id column from the backend suggestion."""
-    suggested_type, attributes = TableDeriver.integer_auto_increment_parts(dialect, data_type)
+    suggested_type, attributes = column_parts(dialect, data_type)
     return ColumnDefinition(
         dialect, "id", suggested_type,
         constraints=[ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect))],

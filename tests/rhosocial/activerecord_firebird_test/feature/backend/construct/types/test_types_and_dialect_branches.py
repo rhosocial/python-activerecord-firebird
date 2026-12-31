@@ -8,7 +8,7 @@ sub-type identity branches, the RETURNING / SKIP LOCKED / SEQUENCE dialect
 branches, and CREATE TABLE rebuild-statement rendering from mixins/table.py —
 all via exact to_sql() snapshots with no database connection.
 """
-from rhosocial.activerecord.base.derivation import TableDeriver
+from rhosocial.activerecord.backend.suggestion import column_parts
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -998,7 +998,7 @@ class TestCreateTableRebuildSnapshots:
         )
 
     def test_auto_increment_constraint_flag(self, dialect):
-        data_type, attributes = TableDeriver.integer_auto_increment_parts(dialect, IntegerType(dialect))
+        data_type, attributes = column_parts(dialect, IntegerType(dialect))
         col = _column(
             dialect, "id", data_type,
             ColumnConstraint(dialect, branch=ColumnPrimaryKeyConstraint(dialect)),
