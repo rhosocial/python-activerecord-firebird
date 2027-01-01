@@ -29,10 +29,16 @@ class FirebirdDQLMixin:
 
     def default_nulls_order(self, direction):
         """Firebird 2.0+: NULL smallest (ASC->FIRST, DESC->LAST). 1.5: both LAST."""
+        from rhosocial.activerecord.backend.dialect.exceptions import DialectNotAdaptedException
         from rhosocial.activerecord.backend.expression.query_parts.query_parts import NullsOrder, SortDirection
 
         direction = SortDirection(direction) if isinstance(direction, str) else direction
-        if not self.version_at_least((2, 0)):
+        try:
+            version = self.version
+        except DialectNotAdaptedException:
+            version = None
+        if version and version < (2, 0):
+            # Firebird 1.5 placed NULLs at the bottom for both directions.
             return NullsOrder.LAST
         return NullsOrder.LAST if direction == SortDirection.DESC else NullsOrder.FIRST
 
