@@ -11,10 +11,10 @@ if TYPE_CHECKING:
 
 
 class FirebirdDQLMixin:
+
     def supports_having_without_group_by(self) -> bool:
         """Firebird requires HAVING to be used in conjunction with GROUP BY."""
         return False
-
 
     #: No group-level master gate: fetch-with-ties and null ordering are separate questions.
     __capability_gate__ = False
