@@ -27,6 +27,15 @@ class FirebirdDQLMixin:
         """Firebird supports explicit NULLS FIRST / NULLS LAST ordering."""
         return True
 
+    def default_nulls_order(self, direction):
+        """Firebird 2.0+: NULL smallest (ASC->FIRST, DESC->LAST). 1.5: both LAST."""
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import NullsOrder, SortDirection
+
+        direction = SortDirection(direction) if isinstance(direction, str) else direction
+        if not self.version_at_least((2, 0)):
+            return NullsOrder.LAST
+        return NullsOrder.LAST if direction == SortDirection.DESC else NullsOrder.FIRST
+
     def format_query_statement(self, expr: "QueryStatement") -> Tuple[str, tuple]:
         """Format a SELECT statement, qualifying a bare wildcard when mixed with columns.
 
